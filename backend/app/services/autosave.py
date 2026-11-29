@@ -42,7 +42,10 @@ def keep_previous() -> None:
 
 
 def _recoverable() -> Path:
-    keep_previous()
+    try:
+        keep_previous()
+    except OSError:
+        pass
     previous = previous_path()
     return previous if previous.is_file() else path()
 
