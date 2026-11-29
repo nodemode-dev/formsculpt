@@ -1480,5 +1480,8 @@
  "The engine service still does not answer.": "บริการเอนจินยังไม่ตอบสนอง",
  "The library needs the engine service; this window is running the browser engine.": "คลังต้องใช้บริการเอนจิน หน้าต่างนี้กำลังทำงานด้วยเอนจินของเบราว์เซอร์",
  "formsculpt is running on the browser engine because the engine service did not answer. Sculpting works here; the library, Recover, plugins, hand-offs and agents need the service.": "formsculpt กำลังทำงานด้วยเอนจินของเบราว์เซอร์เพราะบริการเอนจินไม่ตอบสนอง ยังปั้นงานได้ตามปกติ แต่คลัง การกู้คืน ปลั๊กอิน การส่งต่อไปยังแอปอื่น และเอเจนต์ต้องใช้บริการนี้",
- "This sculpt has changes that are not saved. Save them first?": "งานปั้นนี้มีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก ต้องการบันทึกก่อนหรือไม่"
+ "This sculpt has changes that are not saved. Save them first?": "งานปั้นนี้มีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก ต้องการบันทึกก่อนหรือไม่",
+ "Third-party notices": "ประกาศของบุคคลที่สาม",
+ "Loading the notices...": "กำลังโหลดประกาศ...",
+ "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "โหลดประกาศไม่ได้ THIRD-PARTY-NOTICES.txt ที่อยู่ข้างแอปมีข้อความเดียวกัน"
 }

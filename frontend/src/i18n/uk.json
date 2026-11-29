@@ -1480,5 +1480,8 @@
  "The engine service still does not answer.": "Служба рушія досі не відповідає.",
  "The library needs the engine service; this window is running the browser engine.": "Бібліотеці потрібна служба рушія; це вікно працює на браузерному рушії.",
  "formsculpt is running on the browser engine because the engine service did not answer. Sculpting works here; the library, Recover, plugins, hand-offs and agents need the service.": "formsculpt працює на браузерному рушії, бо служба рушія не відповіла. Ліпити тут можна; бібліотеці, відновленню, плагінам, передаванню в інші застосунки та агентам потрібна служба.",
- "This sculpt has changes that are not saved. Save them first?": "У цій скульптурі є незбережені зміни. Спершу зберегти їх?"
+ "This sculpt has changes that are not saved. Save them first?": "У цій скульптурі є незбережені зміни. Спершу зберегти їх?",
+ "Third-party notices": "Повідомлення третіх сторін",
+ "Loading the notices...": "Завантаження повідомлень...",
+ "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "Не вдалося завантажити повідомлення. Той самий текст містить файл THIRD-PARTY-NOTICES.txt поруч із застосунком."
 }

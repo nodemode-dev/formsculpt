@@ -1480,5 +1480,8 @@
  "The engine service still does not answer.": "엔진 서비스가 여전히 응답하지 않습니다.",
  "The library needs the engine service; this window is running the browser engine.": "라이브러리에는 엔진 서비스가 필요합니다. 이 윈도우는 브라우저 엔진으로 실행 중입니다.",
  "formsculpt is running on the browser engine because the engine service did not answer. Sculpting works here; the library, Recover, plugins, hand-offs and agents need the service.": "엔진 서비스가 응답하지 않아 formsculpt가 브라우저 엔진으로 실행 중입니다. 여기서도 스컬프팅은 되지만 라이브러리, 복구, 플러그인, 다른 앱으로 보내기, 에이전트에는 서비스가 필요합니다.",
- "This sculpt has changes that are not saved. Save them first?": "이 스컬프트에 저장되지 않은 변경 사항이 있습니다. 먼저 저장하시겠습니까?"
+ "This sculpt has changes that are not saved. Save them first?": "이 스컬프트에 저장되지 않은 변경 사항이 있습니다. 먼저 저장하시겠습니까?",
+ "Third-party notices": "타사 고지",
+ "Loading the notices...": "고지를 불러오는 중...",
+ "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "고지를 불러올 수 없습니다. 앱 옆의 THIRD-PARTY-NOTICES.txt에 같은 내용이 있습니다."
 }

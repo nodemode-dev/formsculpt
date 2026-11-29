@@ -1480,5 +1480,8 @@
  "The engine service still does not answer.": "Dịch vụ engine vẫn chưa phản hồi.",
  "The library needs the engine service; this window is running the browser engine.": "Thư viện cần dịch vụ engine; cửa sổ này đang chạy bằng engine của trình duyệt.",
  "formsculpt is running on the browser engine because the engine service did not answer. Sculpting works here; the library, Recover, plugins, hand-offs and agents need the service.": "formsculpt đang chạy bằng engine của trình duyệt vì dịch vụ engine không phản hồi. Vẫn điêu khắc được ở đây; thư viện, Khôi phục, plugin, chuyển sang ứng dụng khác và tác nhân cần dịch vụ.",
- "This sculpt has changes that are not saved. Save them first?": "Tác phẩm điêu khắc này có thay đổi chưa lưu. Lưu trước?"
+ "This sculpt has changes that are not saved. Save them first?": "Tác phẩm điêu khắc này có thay đổi chưa lưu. Lưu trước?",
+ "Third-party notices": "Thông báo của bên thứ ba",
+ "Loading the notices...": "Đang tải thông báo...",
+ "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "Không thể tải thông báo. THIRD-PARTY-NOTICES.txt bên cạnh ứng dụng có cùng nội dung."
 }

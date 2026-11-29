@@ -1480,5 +1480,8 @@
  "The engine service still does not answer.": "Služba enginu stále neodpovídá.",
  "The library needs the engine service; this window is running the browser engine.": "Knihovna potřebuje službu enginu; toto okno běží na enginu prohlížeče.",
  "formsculpt is running on the browser engine because the engine service did not answer. Sculpting works here; the library, Recover, plugins, hand-offs and agents need the service.": "formsculpt běží na enginu prohlížeče, protože služba enginu neodpověděla. Modelování tu funguje; knihovna, obnovení, zásuvné moduly, předávání a agenti potřebují službu.",
- "This sculpt has changes that are not saved. Save them first?": "Tato socha obsahuje neuložené změny. Chcete je nejprve uložit?"
+ "This sculpt has changes that are not saved. Save them first?": "Tato socha obsahuje neuložené změny. Chcete je nejprve uložit?",
+ "Third-party notices": "Oznámení třetích stran",
+ "Loading the notices...": "Načítání oznámení...",
+ "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "Oznámení se nepodařilo načíst. Stejný text obsahuje soubor THIRD-PARTY-NOTICES.txt vedle aplikace."
 }

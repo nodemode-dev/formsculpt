@@ -1558,3 +1558,11 @@ The build minifies `#000000` in a stylesheet to `#000`, and `hexColor` took six 
 - kind: rationale
 - logged: v1.27.0 · 2026-11-20
 The command's description read "Shows or hides the terminal dock under the viewport; ...", true only while the panel sits at the bottom; since 1.26.0 its side button moves it to a column at the viewport's right. It now reads "Shows or hides the terminal dock, under the viewport or at its right; programs keep running while it is hidden.", which is true on both sides. The English is the tables' key, so the key and every table changed together, each translation by hand from its own earlier wording with only the place widened (under the viewport or to its right); `fr-CA` carries its own copy (it drops the space before the semicolon), `es-MX` has none and follows `es`. `./formsculpt i18n check` reports no placeholder mismatch and every full table at 1480 of 1480; `./formsculpt i18n extract` on a scratch copy finds the new key and not the old one. No native speaker has read the new sentences.
+
+## formsculpt (next release) · third-party notices in About
+
+### src/ui/notices.ts, src/ui/app-dialogs.ts, src/styles/menu.css, src/i18n · About formsculpt shows the licence texts
+- refers-to: src/ui/notices.ts (new) :: thirdPartyNotices; src/ui/app-dialogs.ts :: AboutDialog; src/styles/menu.css :: .fs-notices, .fs-notices-text; src/i18n/strings.json and the 23 full tables :: three new keys
+- kind: rationale
+- logged: next release · 2026-11-29
+About formsculpt (Help menu) gains a closed "Third-party notices" section. The first time it opens it fetches `/api/notices` (THIRD-PARTY-NOTICES.txt, served by the engine) into a scrolling preformatted block; when the fetch fails it says the same text is in THIRD-PARTY-NOTICES.txt beside the app and tries again on the next open. The text itself is not translated (`translate="no"`); the summary, the loading line and the failure line are in every full table. strings.json gained only these three keys: a fresh `./formsculpt i18n extract` on main also adds and drops other keys that are out of date there, which this change leaves alone.

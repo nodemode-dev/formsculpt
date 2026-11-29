@@ -1480,5 +1480,8 @@
  "The engine service still does not answer.": "Motortjenesten svarer fortsatt ikke.",
  "The library needs the engine service; this window is running the browser engine.": "Biblioteket trenger motortjenesten; dette vinduet kjører på nettlesermotoren.",
  "formsculpt is running on the browser engine because the engine service did not answer. Sculpting works here; the library, Recover, plugins, hand-offs and agents need the service.": "formsculpt kjører på nettlesermotoren fordi motortjenesten ikke svarte. Skulpturering virker her; biblioteket, gjenoppretting, programtillegg, overleveringer og agenter trenger tjenesten.",
- "This sculpt has changes that are not saved. Save them first?": "Denne skulpturen har endringer som ikke er lagret. Vil du lagre dem først?"
+ "This sculpt has changes that are not saved. Save them first?": "Denne skulpturen har endringer som ikke er lagret. Vil du lagre dem først?",
+ "Third-party notices": "Tredjepartsmerknader",
+ "Loading the notices...": "Laster inn merknadene...",
+ "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "Merknadene kunne ikke lastes inn. THIRD-PARTY-NOTICES.txt ved siden av appen inneholder den samme teksten."
 }

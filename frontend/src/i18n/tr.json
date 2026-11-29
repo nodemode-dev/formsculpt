@@ -1480,5 +1480,8 @@
  "The engine service still does not answer.": "Motor hizmeti hâlâ yanıt vermiyor.",
  "The library needs the engine service; this window is running the browser engine.": "Kitaplık motor hizmetine ihtiyaç duyar; bu pencere tarayıcı motoruyla çalışıyor.",
  "formsculpt is running on the browser engine because the engine service did not answer. Sculpting works here; the library, Recover, plugins, hand-offs and agents need the service.": "Motor hizmeti yanıt vermediği için formsculpt tarayıcı motoruyla çalışıyor. Burada yontma çalışır; kitaplık, kurtarma, eklentiler, aktarımlar ve ajanlar hizmete ihtiyaç duyar.",
- "This sculpt has changes that are not saved. Save them first?": "Bu heykelde kaydedilmemiş değişiklikler var. Önce kaydedilsin mi?"
+ "This sculpt has changes that are not saved. Save them first?": "Bu heykelde kaydedilmemiş değişiklikler var. Önce kaydedilsin mi?",
+ "Third-party notices": "Üçüncü taraf bildirimleri",
+ "Loading the notices...": "Bildirimler yükleniyor...",
+ "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "Bildirimler yüklenemedi. Uygulamanın yanındaki THIRD-PARTY-NOTICES.txt aynı metni içerir."
 }

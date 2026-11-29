@@ -4,12 +4,13 @@ import sys
 import zipfile
 
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import Response
+from fastapi.responses import PlainTextResponse, Response
 
 from app.core import config
 from app.services import engine
 
 router = APIRouter()
+NOTICES_CAP = 16 * 1024 * 1024
 
 
 @router.get("/integrations/blender")
@@ -42,6 +43,19 @@ def gof_receiver(app: str) -> Response:
                 archive.write(path, path.relative_to(folder).as_posix())
     name = f"formsculpt_gof_{app}-{config.VERSION}.zip"
     return Response(buffer.getvalue(), media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+@router.get("/notices", response_class=PlainTextResponse)
+def notices() -> PlainTextResponse:
+    """THIRD-PARTY-NOTICES.txt as text, for About formsculpt (404 when this build lacks it)."""
+    try:
+        with open(config.notices_path(), encoding="utf-8") as handle:
+            text = handle.read(NOTICES_CAP + 1)
+    except OSError:
+        raise HTTPException(status_code=404, detail="the third-party notices are not in this build") from None
+    if len(text) > NOTICES_CAP:
+        raise HTTPException(status_code=500, detail="the third-party notices file is larger than expected")
+    return PlainTextResponse(text, headers={"Cache-Control": "no-store"})
 
 
 @router.get("/health")
