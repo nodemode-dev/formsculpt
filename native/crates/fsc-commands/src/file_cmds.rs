@@ -32,7 +32,21 @@ fn write_whole(path: &Path, bytes: &[u8]) -> Result<(), CommandError> {
 
 fn inside_folder(uri: &str) -> bool {
     let uri = uri.replace('\\', "/");
-    !uri.contains("://") && Path::new(&uri).components().all(|c| matches!(c, Component::Normal(_) | Component::CurDir))
+    !uri.contains(':')
+        && Path::new(&uri).components().all(|c| match c {
+            Component::CurDir => true,
+            Component::Normal(name) => !name.to_string_lossy().trim_end_matches([' ', '.']).is_empty(),
+            _ => false,
+        })
+}
+
+fn read_beside(dir: &Path, name: &str) -> std::io::Result<Vec<u8>> {
+    let folder = if dir.as_os_str().is_empty() { Path::new(".") } else { dir };
+    let found = folder.join(name).canonicalize()?;
+    if !found.starts_with(folder.canonicalize()?) {
+        return Err(std::io::Error::new(std::io::ErrorKind::PermissionDenied, "it is linked from outside the folder"));
+    }
+    std::fs::read(found)
 }
 
 fn path_arg(args: &Value) -> Result<&str, CommandError> {
@@ -258,7 +272,7 @@ pub(crate) fn import(s: &mut Session, args: &Value) -> Result<Value, CommandErro
         if !inside_folder(&decoded) {
             return Err(format!("the glTF points at {uri}, which is not a file beside it"));
         }
-        std::fs::read(dir.join(&decoded)).map_err(|e| format!("could not read {decoded} beside the glTF: {e}"))
+        read_beside(&dir, &decoded).map_err(|e| format!("could not read {decoded} beside the glTF: {e}"))
     };
     let ex = exchange::parse(args)?;
     let mut reply = import_resolved(s, path, &bytes, args.get("name").and_then(Value::as_str), &beside, &ex)?;

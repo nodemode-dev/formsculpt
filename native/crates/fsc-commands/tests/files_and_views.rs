@@ -84,8 +84,14 @@ fn a_gltf_buffer_is_read_only_from_the_gltf_folder() {
     call(&mut s, "export_mesh", json!({"path": path}));
     let inner = std::path::Path::new(&path).with_file_name("inner");
     std::fs::create_dir_all(&inner).unwrap();
+    let bin = std::path::Path::new(&path).with_file_name("outer.bin");
+    for name in [".. /outer.bin", "... /outer.bin", "C:outer.bin", "outer.bin:stream"] {
+        let spot = inner.join(name);
+        std::fs::create_dir_all(spot.parent().unwrap()).unwrap();
+        let _ = std::fs::copy(&bin, spot);
+    }
     let mut doc: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    for uri in ["../outer.bin", "..\\outer.bin", "sub/../../outer.bin"] {
+    for uri in ["../outer.bin", "..\\outer.bin", "sub/../../outer.bin", ".. /outer.bin", "... /outer.bin", "C:outer.bin", "outer.bin:stream"] {
         doc["buffers"][0]["uri"] = json!(uri);
         let moved = inner.join("moved.gltf");
         std::fs::write(&moved, serde_json::to_vec(&doc).unwrap()).unwrap();
@@ -96,6 +102,21 @@ fn a_gltf_buffer_is_read_only_from_the_gltf_folder() {
     let beside = inner.join("beside.gltf");
     std::fs::write(&beside, serde_json::to_vec(&doc).unwrap()).unwrap();
     call(&mut s, "import_mesh", json!({"path": beside.to_string_lossy()}));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_gltf_buffer_linked_from_outside_its_folder_is_not_read() {
+    let mut s = Session::default();
+    add(&mut s, "sphere", json!({"detail": 2}));
+    let path = temp("linked.gltf");
+    call(&mut s, "export_mesh", json!({"path": path}));
+    let inner = std::path::Path::new(&path).with_file_name("linked_inner");
+    std::fs::create_dir_all(&inner).unwrap();
+    let _ = std::fs::remove_file(inner.join("linked.bin"));
+    std::os::unix::fs::symlink(std::path::Path::new(&path).with_file_name("linked.bin"), inner.join("linked.bin")).unwrap();
+    std::fs::copy(&path, inner.join("linked.gltf")).unwrap();
+    assert_eq!(fails(&mut s, "import_mesh", json!({"path": inner.join("linked.gltf").to_string_lossy()})), "bad_file");
 }
 
 #[test]
