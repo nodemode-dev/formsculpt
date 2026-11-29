@@ -379,8 +379,8 @@ def shim_target(path: str, env: dict | None = None) -> list[str] | None:
     found = SHIM_TARGET.findall(text)
     if not found:
         return None
-    parts = [p for p in found[-1].split("\\") if p]
-    if ".." in parts:
+    parts = [p for p in re.split(r"[\\/]", found[-1]) if p]
+    if any(":" in p or not p.rstrip(". ") for p in parts):
         return None
     target = shim.parent.joinpath(*parts)
     if not target.is_file():
@@ -391,7 +391,7 @@ def shim_target(path: str, env: dict | None = None) -> list[str] | None:
         return None
     beside = shim.parent / "node.exe"
     node = str(beside) if beside.is_file() else shutil.which("node", path=(env or {}).get("PATH") or os.environ.get("PATH"))
-    return [node, str(target)] if node else None
+    return [node, str(target)] if node and not _batch(node) else None
 
 
 def _cmd_safe(words: list[str]) -> None:
@@ -403,6 +403,10 @@ def _cmd_safe(words: list[str]) -> None:
             raise Unsafe('quotes and the characters & | < > ^ ( ) ! cannot be passed to a .cmd or .bat program on Windows unless the word has a space')
 
 
+def _batch(word: str) -> bool:
+    return word.rstrip(". ").lower().endswith((".cmd", ".bat"))
+
+
 def start_argv(cmd: list, env: dict | None = None, platform: str | None = None) -> list[str]:
     """How a program is started, the same for a tab, Chat and a check: through the person's login shell on macOS and Linux
     (exec, so the process is the program), directly on Windows. A .cmd or .bat npm shim is started as the program it
@@ -410,7 +414,7 @@ def start_argv(cmd: list, env: dict | None = None, platform: str | None = None) 
     words = [str(c) for c in cmd]
     env = os.environ if env is None else env
     if windows(platform):
-        if not words[0].lower().endswith((".cmd", ".bat")):
+        if not _batch(words[0]):
             return words
         direct = shim_target(words[0], env)
         if direct:

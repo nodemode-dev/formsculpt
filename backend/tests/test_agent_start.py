@@ -92,3 +92,33 @@ def test_chat_passes_its_tool_token_only_in_the_environment_and_ends_it_after_th
     assert seen["token"] not in seen["argv"] and agents.INAPP_TOKEN not in seen["argv"]
     assert "${" + agents.INAPP_VAR + "}" in claude_code.mcp_config()
     assert not agents.is_inapp(seen["token"])
+
+
+@pytest.mark.parametrize("name", ["plain.cmd.", "plain.CMD ", "plain.bat. ."])
+def test_a_cmd_named_with_trailing_dots_or_spaces_is_still_checked(tmp_path, name):
+    path = tmp_path / "plain.cmd"
+    path.write_text("@echo %*\r\n", encoding="utf-8")
+    with pytest.raises(agent_lookup.Unsafe):
+        agent_lookup.start_argv([str(tmp_path / name), "x&y"], ENV, WIN)
+
+
+@pytest.mark.parametrize("target", ["node_modules/../../cli.js", "C:cli.js", ".. \\cli.js"])
+def test_a_shim_target_with_other_separators_or_a_drive_is_not_followed(tmp_path, target):
+    inner = tmp_path / "inner"
+    inner.mkdir()
+    for spot in (tmp_path / "cli.js", inner / "C:cli.js", inner / ".. " / "cli.js"):
+        spot.parent.mkdir(exist_ok=True)
+        spot.write_text("", encoding="utf-8")
+    path = shim(inner, NPM_SHIM.replace("node_modules\\pkg\\cli.js", target))
+    with pytest.raises(agent_lookup.Unsafe):
+        agent_lookup.start_argv([path, "x&y"], ENV, WIN)
+
+
+def test_a_shim_whose_node_is_itself_a_cmd_is_not_started_directly(tmp_path, monkeypatch):
+    path = shim(tmp_path, node=False)
+    node = tmp_path / "bin" / "node.cmd"
+    node.parent.mkdir()
+    node.write_text("@echo %*\r\n", encoding="utf-8")
+    monkeypatch.setattr(agent_lookup.shutil, "which", lambda name, path=None: str(node))
+    with pytest.raises(agent_lookup.Unsafe):
+        agent_lookup.start_argv([path, "x&y"], ENV, WIN)

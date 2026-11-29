@@ -23,7 +23,7 @@ DOCK_DIR = ROOT / "frontend" / "src" / "dock"
 DOCK_VERSION = "2.2.1"
 LOOKUP = ROOT / "backend" / "app" / "services" / "agent_lookup.py"
 LOOKUP_HASHES = {"1.0.1": "62667f9b68b7d101e1896ce617240424e33b7e498c560bc79d45f0ab26c77d51",
-                 "1.0.2": "dcc84fa5d6f9bf606c96ba20e6e7f58bccdbf4d226096381397b2d94c69837f4"}
+                 "1.0.2": "1038420caaa74226f11cb57b633a0a6cd4071e92c81e6c1eebe8d3afcb80d5ae"}
 GROUP_TITLES = {
     "system": "Engine",
     "scene": "Scene",
