@@ -26,7 +26,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-VERSION = "1.0.1"
+VERSION = "1.0.2"
 PROGRAMS: dict = {
     "claude": {"title": "Claude Code", "names": ("claude",), "setting": "claudeBin",
                "install": "curl -fsSL https://claude.ai/install.sh | bash", "install_windows": "irm https://claude.ai/install.ps1 | iex",
@@ -359,13 +359,64 @@ def _quote(word: str, fish: bool) -> str:
     return "'" + word.replace("'", "'\"'\"'") + "'"
 
 
+class Unsafe(ValueError):
+    """A word the Windows command interpreter would not pass through to the program unchanged."""
+
+
+CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+CMD_SPECIAL = set('&|<>^()!"')
+SHIM_TARGET = re.compile(r'"%~?dp0%?\\([^"%\r\n]+)"\s*%\*')
+
+
+def shim_target(path: str, env: dict | None = None) -> list[str] | None:
+    """The program an npm .cmd shim runs, as words to start without the command interpreter: the .exe it names, or the
+    node beside it (or on PATH) with the script it names. None when the shim is not one of these."""
+    shim = Path(path)
+    try:
+        text = shim.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    found = SHIM_TARGET.findall(text)
+    if not found:
+        return None
+    parts = [p for p in found[-1].split("\\") if p]
+    if ".." in parts:
+        return None
+    target = shim.parent.joinpath(*parts)
+    if not target.is_file():
+        return None
+    if target.suffix.lower() == ".exe":
+        return [str(target)]
+    if target.suffix.lower() in (".cmd", ".bat"):
+        return None
+    beside = shim.parent / "node.exe"
+    node = str(beside) if beside.is_file() else shutil.which("node", path=(env or {}).get("PATH") or os.environ.get("PATH"))
+    return [node, str(target)] if node else None
+
+
+def _cmd_safe(words: list[str]) -> None:
+    for word in words:
+        if CONTROL.search(word) or "%" in word:
+            raise Unsafe("a line break, control character or % cannot be passed to a .cmd or .bat program on Windows")
+        quoted = not word or " " in word or "\t" in word
+        if '"' in word or (not quoted and CMD_SPECIAL & set(word)):
+            raise Unsafe('quotes and the characters & | < > ^ ( ) ! cannot be passed to a .cmd or .bat program on Windows unless the word has a space')
+
+
 def start_argv(cmd: list, env: dict | None = None, platform: str | None = None) -> list[str]:
     """How a program is started, the same for a tab, Chat and a check: through the person's login shell on macOS and Linux
-    (exec, so the process is the program), directly on Windows with the command interpreter in front of a .cmd or .bat."""
+    (exec, so the process is the program), directly on Windows. A .cmd or .bat npm shim is started as the program it
+    names; any other .cmd or .bat goes through the command interpreter and refuses words it would change (Unsafe)."""
     words = [str(c) for c in cmd]
     env = os.environ if env is None else env
     if windows(platform):
-        return [env.get("COMSPEC") or "cmd.exe", "/c", *words] if words[0].lower().endswith((".cmd", ".bat")) else words
+        if not words[0].lower().endswith((".cmd", ".bat")):
+            return words
+        direct = shim_target(words[0], env)
+        if direct:
+            return direct + words[1:]
+        _cmd_safe(words)
+        return [env.get("COMSPEC") or "cmd.exe", "/c", *words]
     shell = login_shell(env, platform)
     fish = Path(shell).name == "fish"
     return [shell, "-l", "-c", "exec " + " ".join(_quote(w, fish) for w in words)]
@@ -416,6 +467,8 @@ def check(found: Found, env: dict | None = None, timeout: float = 15.0, fresh: b
             kept = ("broken", None, f"it gave no answer to --version in {timeout:g} seconds", time.monotonic())
         except OSError as exc:
             kept = ("broken", None, exc.strerror or str(exc), time.monotonic())
+        except Unsafe as exc:
+            kept = ("broken", None, str(exc), time.monotonic())
         with _lock:
             _checked[key] = kept
     found.state, found.version, found.error = kept[0], kept[1], kept[2]

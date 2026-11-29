@@ -22,7 +22,8 @@ DOCK = {"present": True, "positions": ["bottom"], "tabs": ["chat", "terminal", "
 DOCK_DIR = ROOT / "frontend" / "src" / "dock"
 DOCK_VERSION = "2.2.1"
 LOOKUP = ROOT / "backend" / "app" / "services" / "agent_lookup.py"
-LOOKUP_HASHES = {"1.0.1": "62667f9b68b7d101e1896ce617240424e33b7e498c560bc79d45f0ab26c77d51"}
+LOOKUP_HASHES = {"1.0.1": "62667f9b68b7d101e1896ce617240424e33b7e498c560bc79d45f0ab26c77d51",
+                 "1.0.2": "dcc84fa5d6f9bf606c96ba20e6e7f58bccdbf4d226096381397b2d94c69837f4"}
 GROUP_TITLES = {
     "system": "Engine",
     "scene": "Scene",
