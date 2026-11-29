@@ -2,6 +2,19 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.27.1 · 2026-11-29
+
+Safer saves, a kept autosave from the last session, and stricter checks when FormSculpt opens files and starts agent programs.
+
+### Fixed
+
+- The first autosave of a new session no longer replaces the one the last session left: it is kept as `autosave.previous.fsc`, and Recover Autosave opens it. Recover Autosave also works when that earlier file cannot be kept.
+- With `FSC_DATA_DIR` set, the autosave folder lives in that data folder, so two data folders no longer share one autosave.
+- Saving a sculpt, exporting a mesh and saving a LightCube shelf now write the whole file first and then put it in place, so a failed save keeps the earlier file.
+- Importing a glTF reads its side files only from the glTF's own folder, and refuses side file names it cannot place there safely.
+- Chat now uses a token of its own for each answer, which ends when the answer does, as the agent tabs already do. The window's own token stays inside FormSculpt.
+- On Windows, agent programs installed through npm start directly instead of through the command interpreter. Other `.cmd` and `.bat` programs still run through it, and any argument holding a character the interpreter would treat specially is refused, with a message that points to standard input or a file for long text.
+
 ## 1.27.0 · 2026-11-21
 
 A true-black theme for OLED screens, AMOLED Black, as in the other Form apps.
