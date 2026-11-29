@@ -364,7 +364,8 @@ class Unsafe(ValueError):
 
 
 CONTROL = re.compile(r"[\x00-\x1f\x7f]")
-CMD_SPECIAL = set('&|<>^()!"')
+CMD_REFUSED = frozenset('&|<>^()!%"')
+PATH_ALLOWED = frozenset("()")
 SHIM_TARGET = re.compile(r'"%~?dp0%?\\([^"%\r\n]+)"\s*%\*')
 
 
@@ -395,12 +396,14 @@ def shim_target(path: str, env: dict | None = None) -> list[str] | None:
 
 
 def _cmd_safe(words: list[str]) -> None:
-    for word in words:
-        if CONTROL.search(word) or "%" in word:
-            raise Unsafe("a line break, control character or % cannot be passed to a .cmd or .bat program on Windows")
-        quoted = not word or " " in word or "\t" in word
-        if '"' in word or (not quoted and CMD_SPECIAL & set(word)):
-            raise Unsafe('quotes and the characters & | < > ^ ( ) ! cannot be passed to a .cmd or .bat program on Windows unless the word has a space')
+    """Refuse what the command interpreter would change. A .cmd or .bat re-reads its arguments through %*, where quoting
+    protects nothing, so an argument may not hold & | < > ^ ( ) ! % " or a control character at all. The program's own
+    path is checked the same way except for ( ), which install folders such as Program Files (x86) carry."""
+    for index, word in enumerate(words):
+        refused = CMD_REFUSED - PATH_ALLOWED if index == 0 else CMD_REFUSED
+        if CONTROL.search(word) or refused & set(word):
+            raise Unsafe("an argument with a control character or any of & | < > ^ ( ) ! % \" cannot be passed to a .cmd or "
+                         ".bat program on Windows; pass long text through standard input or a file if the program accepts one")
 
 
 def _batch(word: str) -> bool:
