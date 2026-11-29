@@ -13,7 +13,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 
 from app.core import config
-from app.services import engine
+from app.services import engine, library
 
 router = APIRouter()
 
@@ -60,14 +60,15 @@ def preview(name: str) -> Response:
 def _save(name: str) -> dict:
     data = engine.save_bytes()
     folder = _folder()
-    (folder / f"{name}.fsc").write_bytes(data)
     # The picture is the scene as the headless render sees it; a scene with nothing in it keeps no picture.
     reply = engine.dispatch("get_view", {"width": 160, "height": 160, "background": "transparent", "shading": "clay"})
     picture = folder / f"{name}.png"
-    if reply.get("ok") and reply["result"].get("png_base64"):
-        picture.write_bytes(base64.b64decode(reply["result"]["png_base64"]))
-    elif picture.exists():
-        picture.unlink()
+    with library._lock:
+        library._write(folder / f"{name}.fsc", data)
+        if reply.get("ok") and reply["result"].get("png_base64"):
+            library._write(picture, base64.b64decode(reply["result"]["png_base64"]))
+        elif picture.exists():
+            picture.unlink()
     return {"name": name, "bytes": len(data), "saved": time.time(), "preview": picture.is_file()}
 
 

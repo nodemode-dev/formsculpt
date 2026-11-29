@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Component, Path};
 
 use fsc_core::ObjectId;
 use fsc_io::{Format, GltfObject, Target};
@@ -18,6 +18,35 @@ fn bad(msg: impl Into<String>) -> CommandError {
 
 fn io(msg: impl Into<String>) -> CommandError {
     CommandError::new("io_failed", msg)
+}
+
+fn write_whole(path: &Path, bytes: &[u8]) -> Result<(), CommandError> {
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let temp = path.with_file_name(format!(".{name}.{}.part", std::process::id()));
+    let written = std::fs::write(&temp, bytes).and_then(|()| std::fs::rename(&temp, path));
+    if written.is_err() {
+        let _ = std::fs::remove_file(&temp);
+    }
+    written.map_err(|e| io(format!("could not write {}: {e}", path.display())))
+}
+
+fn inside_folder(uri: &str) -> bool {
+    let uri = uri.replace('\\', "/");
+    !uri.contains(':')
+        && Path::new(&uri).components().all(|c| match c {
+            Component::CurDir => true,
+            Component::Normal(name) => !name.to_string_lossy().trim_end_matches([' ', '.']).is_empty(),
+            _ => false,
+        })
+}
+
+fn read_beside(dir: &Path, name: &str) -> std::io::Result<Vec<u8>> {
+    let folder = if dir.as_os_str().is_empty() { Path::new(".") } else { dir };
+    let found = folder.join(name).canonicalize()?;
+    if !found.starts_with(folder.canonicalize()?) {
+        return Err(std::io::Error::new(std::io::ErrorKind::PermissionDenied, "it is linked from outside the folder"));
+    }
+    std::fs::read(found)
 }
 
 fn path_arg(args: &Value) -> Result<&str, CommandError> {
@@ -217,7 +246,7 @@ pub(crate) fn save(s: &mut Session, args: &Value) -> Result<Value, CommandError>
         return Err(bad("a project path ends in .fsc"));
     }
     let bytes = save_data(s)?;
-    std::fs::write(path, &bytes).map_err(|e| io(format!("could not write {path}: {e}")))?;
+    write_whole(Path::new(path), &bytes)?;
     Ok(json!({"path": path, "bytes": bytes.len(), "objects": s.scene.objects.len()}))
 }
 
@@ -240,10 +269,10 @@ pub(crate) fn import(s: &mut Session, args: &Value) -> Result<Value, CommandErro
     let dir = Path::new(path).parent().map(Path::to_path_buf).unwrap_or_default();
     let beside = move |uri: &str| -> Result<Vec<u8>, String> {
         let decoded = uri.replace("%20", " ");
-        if decoded.contains("://") || Path::new(&decoded).is_absolute() {
+        if !inside_folder(&decoded) {
             return Err(format!("the glTF points at {uri}, which is not a file beside it"));
         }
-        std::fs::read(dir.join(&decoded)).map_err(|e| format!("could not read {decoded} beside the glTF: {e}"))
+        read_beside(&dir, &decoded).map_err(|e| format!("could not read {decoded} beside the glTF: {e}"))
     };
     let ex = exchange::parse(args)?;
     let mut reply = import_resolved(s, path, &bytes, args.get("name").and_then(Value::as_str), &beside, &ex)?;
@@ -372,12 +401,12 @@ pub(crate) fn export(s: &mut Session, args: &Value) -> Result<Value, CommandErro
         let prepared = prepare(s, &ids, ex.scale, false, false);
         let (doc, bin) = fsc_io::export_gltf(&objects(s, &ids, &prepared, &textured), &bin_name);
         let bin_path = p.with_file_name(&bin_name);
-        std::fs::write(&bin_path, &bin).map_err(|e| io(format!("could not write {}: {e}", bin_path.display())))?;
-        std::fs::write(path, &doc).map_err(|e| io(format!("could not write {path}: {e}")))?;
+        write_whole(&bin_path, &bin)?;
+        write_whole(p, &doc)?;
         return Ok(json!({"path": path, "bin": bin_path.to_string_lossy(), "bytes": doc.len() + bin.len(), "objects": ids.len(), "options": options}));
     }
     let bytes = export_data_with(s, path, &ids, &ex)?;
-    std::fs::write(path, &bytes).map_err(|e| io(format!("could not write {path}: {e}")))?;
+    write_whole(Path::new(path), &bytes)?;
     Ok(json!({"path": path, "bytes": bytes.len(), "objects": ids.len(), "options": options}))
 }
 

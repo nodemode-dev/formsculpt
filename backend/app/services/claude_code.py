@@ -90,7 +90,7 @@ def info(fresh: bool = False) -> dict:
 
 
 def mcp_config() -> str:
-    return json.dumps({"mcpServers": {"formsculpt": {"type": "http", "url": config.engine_url() + "/mcp", "headers": {agents.INAPP_HEADER: agents.INAPP_TOKEN}}}})
+    return json.dumps({"mcpServers": {"formsculpt": {"type": "http", "url": config.engine_url() + "/mcp", "headers": {agents.INAPP_HEADER: "${" + agents.INAPP_VAR + "}"}}}})
 
 
 def workdir() -> Path:
@@ -113,7 +113,10 @@ def argv(path: str, prompt: str | None, resume: str | None = None) -> list[str]:
         cmd += ["--resume", resume]
     if prompt:
         cmd += ["--", prompt]
-    return agent_lookup.start_argv(cmd)
+    try:
+        return agent_lookup.start_argv(cmd)
+    except agent_lookup.Unsafe as exc:
+        raise CommandError(f"Claude Code could not start: {exc}", 400) from None
 
 
 @command("claudecode.status", "Claude Code",

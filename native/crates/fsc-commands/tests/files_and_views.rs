@@ -77,6 +77,72 @@ fn gltf_is_written_with_its_bin_and_needs_it_to_read() {
 }
 
 #[test]
+fn a_gltf_buffer_is_read_only_from_the_gltf_folder() {
+    let mut s = Session::default();
+    add(&mut s, "sphere", json!({"detail": 2}));
+    let path = temp("outer.gltf");
+    call(&mut s, "export_mesh", json!({"path": path}));
+    let inner = std::path::Path::new(&path).with_file_name("inner");
+    std::fs::create_dir_all(&inner).unwrap();
+    let bin = std::path::Path::new(&path).with_file_name("outer.bin");
+    for name in [".. /outer.bin", "... /outer.bin", "C:outer.bin", "outer.bin:stream"] {
+        let spot = inner.join(name);
+        std::fs::create_dir_all(spot.parent().unwrap()).unwrap();
+        let _ = std::fs::copy(&bin, spot);
+    }
+    let mut doc: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    for uri in ["../outer.bin", "..\\outer.bin", "sub/../../outer.bin", ".. /outer.bin", "... /outer.bin", "C:outer.bin", "outer.bin:stream"] {
+        doc["buffers"][0]["uri"] = json!(uri);
+        let moved = inner.join("moved.gltf");
+        std::fs::write(&moved, serde_json::to_vec(&doc).unwrap()).unwrap();
+        assert_eq!(fails(&mut s, "import_mesh", json!({"path": moved.to_string_lossy()})), "bad_file", "{uri} was read");
+    }
+    std::fs::copy(std::path::Path::new(&path).with_file_name("outer.bin"), inner.join("outer.bin")).unwrap();
+    doc["buffers"][0]["uri"] = json!("./outer.bin");
+    let beside = inner.join("beside.gltf");
+    std::fs::write(&beside, serde_json::to_vec(&doc).unwrap()).unwrap();
+    call(&mut s, "import_mesh", json!({"path": beside.to_string_lossy()}));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_gltf_buffer_linked_from_outside_its_folder_is_not_read() {
+    let mut s = Session::default();
+    add(&mut s, "sphere", json!({"detail": 2}));
+    let path = temp("linked.gltf");
+    call(&mut s, "export_mesh", json!({"path": path}));
+    let inner = std::path::Path::new(&path).with_file_name("linked_inner");
+    std::fs::create_dir_all(&inner).unwrap();
+    let _ = std::fs::remove_file(inner.join("linked.bin"));
+    std::os::unix::fs::symlink(std::path::Path::new(&path).with_file_name("linked.bin"), inner.join("linked.bin")).unwrap();
+    std::fs::copy(&path, inner.join("linked.gltf")).unwrap();
+    assert_eq!(fails(&mut s, "import_mesh", json!({"path": inner.join("linked.gltf").to_string_lossy()})), "bad_file");
+}
+
+#[test]
+fn saving_and_exporting_over_a_file_replace_it_whole_and_leave_nothing_beside_it() {
+    let mut s = Session::default();
+    add(&mut s, "torus", json!({}));
+    let dir = std::path::Path::new(&temp("whole")).to_path_buf();
+    std::fs::create_dir_all(&dir).unwrap();
+    for name in ["scene.fsc", "scene.obj", "scene.gltf", "scene.bin"] {
+        std::fs::write(dir.join(name), b"old").unwrap();
+    }
+    call(&mut s, "save_project", json!({"path": dir.join("scene.fsc").to_string_lossy()}));
+    call(&mut s, "export_mesh", json!({"path": dir.join("scene.obj").to_string_lossy()}));
+    call(&mut s, "export_mesh", json!({"path": dir.join("scene.gltf").to_string_lossy()}));
+    let mut names: Vec<String> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+    names.sort();
+    assert_eq!(names, ["scene.bin", "scene.fsc", "scene.gltf", "scene.obj"]);
+    for name in &names {
+        assert_ne!(std::fs::read(dir.join(name)).unwrap(), b"old", "{name} was not replaced");
+    }
+    let mut t = Session::default();
+    call(&mut t, "open_project", json!({"path": dir.join("scene.fsc").to_string_lossy()}));
+    call(&mut t, "import_mesh", json!({"path": dir.join("scene.gltf").to_string_lossy()}));
+}
+
+#[test]
 fn a_bridged_file_saved_elsewhere_comes_back_into_its_object() {
     let mut s = Session::default();
     let cube = add(&mut s, "cube", json!({"detail": 2}));

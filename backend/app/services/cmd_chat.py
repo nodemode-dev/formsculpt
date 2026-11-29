@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from app.core import config
-from app.services import claude_code, events, terminal
+from app.services import agent_lookup, agents, claude_code, events, terminal
 from app.services.commands import CommandError, command
 
 NOTE = (claude_code.NOTE + " You are answering in formsculpt's Chat tab, which shows Markdown to people who may never have used a terminal: "
@@ -83,7 +83,7 @@ def _argv(path: str, text: str, session: str | None) -> list[str]:
            "--mcp-config", claude_code.mcp_config(), "--allowedTools", "mcp__formsculpt", "--append-system-prompt", NOTE]
     if session:
         cmd += ["--resume", session]
-    return cmd if os.name == "nt" else terminal.login_shell() + ["-c", "exec " + shlex.join(cmd)]
+    return agent_lookup.start_argv(cmd) if os.name == "nt" else terminal.login_shell() + ["-c", "exec " + shlex.join(cmd)]
 
 
 def _run(text: str, path: str, folder: str) -> None:
@@ -94,8 +94,9 @@ def _run(text: str, path: str, folder: str) -> None:
     done_out = 0
     call_out = 0
     usage = STATE["usage"]
+    token = agents.issue()
     try:
-        proc = subprocess.Popen(_argv(path, text, STATE["session"]), cwd=folder, env=claude_code.child_env(), stdin=subprocess.DEVNULL,
+        proc = subprocess.Popen(_argv(path, text, STATE["session"]), cwd=folder, env=claude_code.child_env() | {agents.INAPP_VAR: token}, stdin=subprocess.DEVNULL,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1, encoding="utf-8", errors="replace")
         STATE["proc"] = proc
 
@@ -166,9 +167,10 @@ def _run(text: str, path: str, folder: str) -> None:
                 per = (ev.get("modelUsage") or {}).get(usage["model"]) or {}
                 usage["window"] = int(per.get("contextWindow") or usage["window"] or 0)
         proc.wait(timeout=30)
-    except (OSError, subprocess.SubprocessError) as e:
+    except (OSError, subprocess.SubprocessError, ValueError) as e:
         reply["error"] = f"Claude Code could not run: {e}"
     finally:
+        agents.revoke(token)
         STATE["proc"] = None
     if result is None and not reply["error"]:
         reply["error"] = "Stopped" if STATE.get("cancelled") else "Claude Code stopped before answering" + (f": {tail[-1]}" if tail else "")
