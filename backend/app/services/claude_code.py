@@ -115,7 +115,7 @@ def argv(path: str, prompt: str | None, resume: str | None = None) -> list[str]:
         cmd += ["--", prompt]
     try:
         return agent_lookup.start_argv(cmd)
-    except agent_lookup.Unsafe as exc:
+    except agent_lookup.CommandLineRefused as exc:
         raise CommandError(f"Claude Code could not start: {exc}", 400) from None
 
 
