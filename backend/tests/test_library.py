@@ -331,3 +331,24 @@ def test_a_rename_to_a_name_that_could_leave_the_library_is_refused_with_400(lib
     skip_without_rename(r)
     assert r.status_code == 400
     assert set(listed(lib)) == {"Stay"} and outside(tmp_path) == []
+
+
+def test_a_shelf_save_that_fails_part_way_keeps_the_project_it_was_replacing(lib, tmp_path, monkeypatch):
+    make(lib, "Keep", "torus")
+    target = project(tmp_path) / "Keep.fsc"
+    before = target.read_bytes()
+    call(lib, "add_primitive", kind="cone", detail=2)
+    real = type(target).write_bytes
+
+    def half(self, data):
+        if self.name.startswith("Keep.fsc"):
+            real(self, data[: len(data) // 2])
+            raise OSError(28, "No space left on device")
+        return real(self, data)
+
+    with monkeypatch.context() as m:
+        m.setattr(type(target), "write_bytes", half)
+        with pytest.raises(OSError):
+            lib.post("/api/lightbox/projects/Keep")
+    assert target.read_bytes() == before
+    assert sorted(p.name for p in project(tmp_path).glob("Keep.fsc*")) == ["Keep.fsc"]
