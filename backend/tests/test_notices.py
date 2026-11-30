@@ -92,3 +92,33 @@ def test_a_workspace_crate_s_dev_dependencies_do_not_ship(notices, tmp_path):
         '[[package]]\nname = "deep"\nversion = "1.2.0"\nsource = "registry+https://github.com/rust-lang/crates.io-index"\n\n'
         '[[package]]\nname = "testy"\nversion = "1.0.0"\nsource = "registry+https://github.com/rust-lang/crates.io-index"\n')
     assert sys.modules["notices_crates"].locked_crates(str(tmp_path), ("app",)) == [("deep", "1.2.0"), ("kept", "1.0.0")]
+
+
+def test_every_crate_without_a_licence_file_carries_a_kept_text_and_its_source(notices):
+    texts = sys.modules["notices_crates"].vendored_texts()
+    assert texts, "setup/licence_texts/INDEX.json is missing"
+    for (name, version), kept in texts.items():
+        assert (ROOT / "setup" / "licence_texts" / "crate" / f"{name}-{version}" / "SOURCE.txt").is_file()
+        assert kept["files"] and "SOURCE.txt" not in {file for file, _ in kept["files"]}
+    sections = {(s.name, s.version): s for s in notices._previous() if s.kind == "crate"}
+    for crate, kept in texts.items():
+        written = [(file, body.rstrip("\n")) for file, body in sections[crate].files]
+        assert written == [(file, body.rstrip("\n")) for file, body in kept["files"]]
+        assert "Details in setup/licence_texts/" in sections[crate].note
+
+
+def test_a_crate_with_no_licence_file_and_no_kept_text_fails_the_check(notices, tmp_path, monkeypatch):
+    bare = notices.Section("crate", "bare", "1.0.0", "MIT", "https://example.org/bare", [], notices.CRATE_NOTES["no-files"])
+    monkeypatch.setattr(notices, "_previous", lambda: [bare])
+    monkeypatch.setattr(notices, "OUT", str(tmp_path / "x.txt"))
+    (tmp_path / "x.txt").write_text("")
+    assert "crate bare 1.0.0 carries no licence file and setup/licence_texts has no text for it" in notices.check()
+
+
+def test_a_reconstructed_text_names_the_spdx_source(notices):
+    note = sys.modules["notices_crates"]._vendored_note({
+        "folder": "crate/x-1.0.0",
+        "source": {"kind": "reconstructed", "spdx": ["MIT"], "spdx_ref": "v3.29.0", "holders": ["A"],
+                   "holders_from": "authors in the crate's Cargo.toml",
+                   "urls": ["https://github.com/spdx/license-list-data/blob/v3.29.0/text/MIT.txt"]}})
+    assert "reconstructed from the SPDX MIT text" in note and "crate/x-1.0.0/SOURCE.txt" in note

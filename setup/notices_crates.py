@@ -8,6 +8,7 @@ import tomllib
 from typing import Dict, Iterable, List, Optional, Tuple
 
 LICENCE_PREFIXES = ("LICENSE", "LICENCE", "COPYING", "NOTICE", "COPYRIGHT", "UNLICENSE", "AUTHORS")
+TEXTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "licence_texts")
 Crate = Tuple[str, str]
 
 
@@ -86,12 +87,56 @@ def describe(crate: Crate, metadata: Dict[Crate, dict]) -> dict:
         meta = _from_manifest(manifest) if manifest else {}
     folder = os.path.dirname(meta["manifest_path"]) if meta.get("manifest_path") else None
     files = _licence_files(folder, meta.get("license_file")) if folder and os.path.isdir(folder) else []
+    state = "files" if files else ("no-files" if folder and os.path.isdir(folder) else "missing")
+    vendored = vendored_texts().get(crate) if not files else None
     return {
-        "licence": meta.get("license") or ("see licence file" if meta.get("license_file") else "unknown here"),
-        "source": meta.get("repository") or f"https://crates.io/crates/{crate[0]}/{crate[1]}",
-        "files": files,
-        "state": "files" if files else ("no-files" if folder and os.path.isdir(folder) else "missing"),
+        "licence": meta.get("license") or (vendored or {}).get("spdx")
+        or ("see licence file" if meta.get("license_file") else "unknown here"),
+        "source": meta.get("repository") or (vendored or {}).get("repository")
+        or f"https://crates.io/crates/{crate[0]}/{crate[1]}",
+        "files": vendored["files"] if vendored else files,
+        "state": "vendored" if vendored else state,
+        "note": vendored["note"] if vendored else "",
     }
+
+
+def vendored_texts(root: str = TEXTS) -> Dict[Crate, dict]:
+    """The licence texts kept in setup/licence_texts for crates whose published crate carries no licence file:
+    crate -> its SPDX licence, repository, files (SOURCE.txt left out) and a note naming where the text came from."""
+    index = os.path.join(root, "INDEX.json")
+    if not os.path.isfile(index):
+        return {}
+    with open(index, encoding="utf-8") as handle:
+        packages = json.load(handle)["packages"]
+    found = {}
+    for package in packages:
+        if package.get("ecosystem") != "crate":
+            continue
+        folder = os.path.join(root, package["folder"])
+        files = []
+        for name in sorted(package["files"]):
+            if name != "SOURCE.txt":
+                with open(os.path.join(folder, name), encoding="utf-8", errors="replace") as handle:
+                    files.append((name, handle.read()))
+        found[(package["name"], package["version"])] = {
+            "spdx": package.get("spdx"), "repository": package.get("repository"), "files": files,
+            "note": _vendored_note(package)}
+    return found
+
+
+def _vendored_note(package: dict) -> str:
+    source = package["source"]
+    where = f"setup/{os.path.basename(TEXTS)}/{package['folder']}/SOURCE.txt"
+    urls = ", ".join(source.get("urls", []))
+    if source["kind"] == "reconstructed":
+        return (f"The published crate carries no licence file and none exists upstream; the text below is reconstructed "
+                f"from the SPDX {' and '.join(source['spdx'])} text (spdx/license-list-data {source['spdx_ref']}: "
+                f"{urls}) with the holders taken from the {source['holders_from']} ({', '.join(source['holders'])}). "
+                f"Details in {where}.")
+    later = (f" Files from {', '.join(source['extra_refs'])} were added to the repository after this version."
+             if source.get("extra_refs") else "")
+    return (f"The published crate carries no licence file; the files below are the upstream licence files from "
+            f"{source['repository']} at {source['ref']} ({urls}).{later} Details in {where}.")
 
 
 def _licence_files(folder: str, named: Optional[str]) -> List[Tuple[str, str]]:

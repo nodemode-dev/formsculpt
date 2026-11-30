@@ -257,7 +257,7 @@ def crate_sections(offline: bool) -> List[Section]:
     sections = []
     for crate in shipped_crates():
         info = notices_crates.describe(crate, metadata)
-        note = CRATE_NOTES.get(info["state"], "")
+        note = info["note"] or CRATE_NOTES.get(info["state"], "")
         sections.append(Section("crate", crate[0], crate[1], info["licence"], info["source"], info["files"], note))
     return sections
 
@@ -394,6 +394,8 @@ def check() -> List[str]:
         problems.append(f"the Rust standard library {rust_toolchain()} has no notice (listed: {runtimes.get('rust-std')})")
     problems += [f"{s.kind} {s.name} {s.version} has no licence text and no note saying why"
                  for s in previous if not s.files and not s.note]
+    problems += [f"crate {s.name} {s.version} carries no licence file and setup/licence_texts has no text for it"
+                 for s in previous if s.kind == "crate" and not s.files and s.note == CRATE_NOTES["no-files"]]
     return problems
 
 
