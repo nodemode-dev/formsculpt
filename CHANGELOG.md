@@ -2,6 +2,22 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.28.0 · 2026-11-30
+
+Menus stay under the menu bar, are never taller than three quarters of the window, and show when there is more below.
+
+### Added
+
+- A menu with more rows than fit now fades its bottom rows and shows a small pill with a down arrow at its bottom edge. Both go away when you reach the last row and come back when you scroll up. This holds for the bar menus, their submenus, the right-click menus and the Home screen's sculpt card menu.
+- About formsculpt (Help menu) has a Third-party notices section with the full licence texts of everything bundled into the app. The same text ships beside the app as `THIRD-PARTY-NOTICES.txt`.
+
+### Fixed
+
+- A long menu from the menu bar (Sculpt, Mask, Object, View and others in a small window) no longer jumps up over the bar to the top of the window. It opens under its title and is at most three quarters of the window tall, and you scroll it for the rest. The ZUI layout's all-menus button does the same.
+- Submenus no longer climb above the menu bar, and take the same height limit.
+- Right-click menus (viewport, object list, panel buttons and toolbars) still open at the pointer, but no longer cover the menu bar, and a long one is at most three quarters of the window tall.
+- On Windows, agent programs installed through npm, pnpm or bun are found whatever the letter case of their launcher, and start directly.
+
 ## 1.27.1 · 2026-11-29
 
 Safer saves, a kept autosave from the last session, and stricter checks when FormSculpt opens files and starts agent programs.

@@ -46,6 +46,7 @@ frontend/
 - [Home and the title row after the 1.20.0 verification](#home-and-the-title-row-after-the-1200-verification)
 - [formsculpt 1.21.0 · the window and Home](#formsculpt-1210--the-window-and-home)
 - [formsculpt 1.22.0 · the agent dock 2.2.0](#formsculpt-1220--the-agent-dock-220)
+- [formsculpt 1.28.0 · menus under the bar](#formsculpt-1280--menus-under-the-bar)
 
 ## index.html
 
@@ -1566,3 +1567,55 @@ The command's description read "Shows or hides the terminal dock under the viewp
 - kind: rationale
 - logged: next release · 2026-11-29
 About formsculpt (Help menu) gains a closed "Third-party notices" section. The first time it opens it fetches `/api/notices` (THIRD-PARTY-NOTICES.txt, served by the engine) into a scrolling preformatted block; when the fetch fails it says the same text is in THIRD-PARTY-NOTICES.txt beside the app and tries again on the next open. The text itself is not translated (`translate="no"`); the summary, the loading line and the failure line are in every full table. strings.json gained only these three keys: a fresh `./formsculpt i18n extract` on main also adds and drops other keys that are out of date there, which this change leaves alone.
+
+## formsculpt 1.28.0 · menus under the bar
+
+FORM-MENU-OVERLAP-FIX (guide 1.2.0), ported from FormVis 2.8.3 and 2.8.4.
+
+### src/ui/menu.ts, src/app.ts · bar menus open under the bar, at most three quarters of the window
+- refers-to: src/ui/menu.ts :: MENU_SHARE, MENU_PAD, menuCap (new), PopupMenu.floor (new), PopupMenu.openUnder (new), PopupMenu.openBeside, MenuBar.open; src/app.ts :: wireChrome (allMenus)
+- kind: rationale
+- logged: v1.28.0 · 2026-11-30
+`MenuBar.open` placed its menus with `openAt`, the right-click routine: a menu taller than the room under the bar was flipped above its point and clamped to 4 px from the window top, over the bar, with only the stylesheet's `calc(100vh - 8px)` as a cap. Submenus clamped their top to 4 px the same way. Now the bar and the ZUI title strip's all-menus button call `openUnder`, which keeps the top at the button's bottom plus 4 and sets an inline `max-height` of `menuCap(top)` (75% of the window, never past its bottom less 4 px) while the panel is still `visibility: hidden`, so it never paints at the wrong size. `openBeside` reads the floor of the menu its row hangs from, takes the same cap before measuring, and never puts a submenu's top above that floor. The bar already closes its menu on `resize`. Removed:
+
+```ts
+    b.menu.openAt(r.left, r.bottom + 4);
+```
+
+```ts
+      allMenus.openAt(r.left, r.bottom + 4);
+```
+
+```ts
+    const pad = 4;
+    const y = Math.max(pad, Math.min(row.top - pad, window.innerHeight - h - pad));
+```
+
+### src/ui/menu.ts, src/ui/home.ts, src/styles/menu.css · the more-below hint
+- refers-to: src/ui/menu.ts :: MENU_MORE, showMenuMore (new), PopupMenu.list (new), constructor (scroll on the list), setItems, items, showSub (subTop), openAt, openUnder, openBeside, showMore (new); src/ui/home.ts :: Home.menuList (new), constructor, openMenu; src/styles/menu.css :: @property --menu-more, .fs-menu:not([hidden]), .fs-menu-list, .fs-menu-more, .has-more, .no-fade
+- kind: rationale
+- logged: v1.28.0 · 2026-11-30
+A menu cut off by its cap now says so: the bottom rows fade into the menu's own glass and a 56 by 12 px pill with a down chevron sits 6 px above the bottom edge while rows remain below; both go in 160 ms at the last row and come back over 490 ms. The menus are see-through glass, so a gradient over the rows would show as a band and a mask on the panel would fade its border and shadow: the panel is now a card that does not scroll (`.fs-menu:not([hidden])` is a flex column with `overflow: hidden`), holding `.fs-menu-list`, which scrolls and carries the mask, and the pill. `max-height` stays on the panel. Every place that put rows on the panel or read them (`replaceChildren`, `appendChild`, `items`, `subTop`, each `scrollTop = 0`) uses the list. `showMenuMore` sets `has-more` exactly when the list has more than 1 px below; on opening it runs under `no-fade` while the panel is still hidden, so the hint is in its end state on the first painted frame and never fades in; the list's `scroll` runs it again. `scroll-padding-block-end` keeps a row focused with the arrow keys out of the fade. The Home screen's card menu is a menu of its own (`fs-home-menu`, not a `PopupMenu`); it gets the same list and pill through the two exported helpers, since the new flex rule reaches it too. Nothing outside these files read a menu panel's children or `scrollTop`. The pill uses the menu's own `--glass-bg` and `--glass-border`; no colour, blur or spacing changed, and no z-index was added. The `.fs-menu` rule's `overflow-y: auto` and `max-height: calc(100vh - 8px)` stay: the first is overridden on the open card, the second by every inline cap. Removed:
+
+```ts
+    this.panel = fromHtml<HTMLElement>(`<div class="fs-menu fs-menu-${layer}" role="menu" hidden></div>`);
+    this.panel.addEventListener(
+      'scroll',
+      () => {
+        if (this.panel.scrollTop !== this.subTop) this.closeSub();
+      },
+```
+
+```ts
+    this.menu = fromHtml('<div class="fs-menu fs-home-menu" role="menu" data-no-i18n hidden></div>');
+```
+
+### src/ui/menu.ts, src/ui/home.ts · right-click menus keep under the bar, take the cap and the hint
+- refers-to: src/ui/menu.ts :: barFloor (new), PopupMenu.openAt; src/ui/home.ts :: Home.openMenu; src/app.ts :: wireContextMenus (callers, unchanged)
+- kind: rationale
+- logged: v1.28.0 · 2026-11-30
+Every menu opened at a point goes through `openAt`: the viewport's, the object rows', the pin menu of a panel button, and the toolbar grip and button menus (`wireContextMenus`). `openAt` still clamped its top to 4 px from the window top with only the stylesheet's cap, so a long one could cover the menu bar. It now takes a floor from `barFloor()`, the bottom of `.fs-menubar` plus 4 px, or the window top plus 4 px when the bar has no height (the ZUI and tablet layouts, and macOS with the system menu bar, where `.has-native-menus` hides it). It sets `max-height: menuCap(floor)` while hidden, before measuring, and never puts the top above the floor; the pointer-corner placement (below and right, flipped above or left when there is no room) is unchanged. Their submenus read that floor through `root()` in `openBeside`. The Home screen's card menu covers the whole window with Home, so its floor is the window top: `menuCap(4)` before measuring, its own placement unchanged. Removed:
+
+```ts
+    const top = Math.max(4, Math.min(fitsBelow ? y : y - h, window.innerHeight - h - 4));
+```

@@ -7281,7 +7281,7 @@ function wireChrome(root: HTMLElement, shell: Shell): void {
       }
       allMenus.setItems(menus.map((d) => ({ label: d.label, items: itemsOf(d) })));
       const r = all.getBoundingClientRect();
-      allMenus.openAt(r.left, r.bottom + 4);
+      allMenus.openUnder(r.left, r.bottom + 4);
       return;
     }
     const node = (e.target as HTMLElement).closest<HTMLElement>('[data-cmd]');
