@@ -35,6 +35,12 @@ def gof_receiver_dir(app: str) -> Path | None:
     return path if (path / "README.md").is_file() else None
 
 
+def notices_path() -> Path:
+    """THIRD-PARTY-NOTICES.txt: beside the frozen engine when FSC_NOTICES says so, else the repo's."""
+    configured = os.environ.get("FSC_NOTICES")
+    return Path(configured) if configured else REPO / "THIRD-PARTY-NOTICES.txt"
+
+
 def engine_port() -> int:
     raw = os.environ.get("FSC_PORT", "").strip()
     return int(raw) if raw.isdigit() and int(raw) > 0 else BACKEND_PORT

@@ -140,6 +140,8 @@ jobs:
       - name: Family layers and service tests
         working-directory: backend
         run: venv/bin/python -m pytest tests -q -p no:cacheprovider
+      - name: Third-party notices cover what ships
+        run: backend/venv/bin/python setup/notices.py --check
 
   window:
     runs-on: ubuntu-latest

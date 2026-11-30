@@ -112,7 +112,7 @@ def open_terminal(kind: str, cols: int, rows: int) -> dict:
     _cache["value"] = None
     try:
         argv = agent_lookup.start_argv([found.path] + (codex_args() if kind == "codex" else []))
-    except agent_lookup.Unsafe as exc:
+    except agent_lookup.CommandLineRefused as exc:
         raise CommandError(f"{PROGRAMS[kind]['title']} could not start: {exc}", 400) from None
     own = tab_folder(kind) if kind == "antigravity" else None
     folder = str(own) if own else str(claude_code.workdir())

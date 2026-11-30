@@ -1480,5 +1480,8 @@
  "The engine service still does not answer.": "Служба движка по-прежнему не отвечает.",
  "The library needs the engine service; this window is running the browser engine.": "Библиотеке нужна служба движка; это окно работает на браузерном движке.",
  "formsculpt is running on the browser engine because the engine service did not answer. Sculpting works here; the library, Recover, plugins, hand-offs and agents need the service.": "formsculpt работает на браузерном движке, потому что служба движка не ответила. Лепить здесь можно; библиотеке, восстановлению, плагинам, передаче в другие приложения и агентам нужна служба.",
- "This sculpt has changes that are not saved. Save them first?": "В этой скульптуре есть несохранённые изменения. Сначала сохранить их?"
+ "This sculpt has changes that are not saved. Save them first?": "В этой скульптуре есть несохранённые изменения. Сначала сохранить их?",
+ "Third-party notices": "Уведомления третьих сторон",
+ "Loading the notices...": "Загрузка уведомлений...",
+ "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "Не удалось загрузить уведомления. Тот же текст содержится в файле THIRD-PARTY-NOTICES.txt рядом с приложением."
 }

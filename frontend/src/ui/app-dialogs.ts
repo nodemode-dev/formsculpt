@@ -3,6 +3,7 @@ import { comboOf, formatKeys, type Commands } from './commands';
 import { Dialog } from './dialog';
 import { fromHtml, patchList, q, setDisabled, setText } from './dom';
 import { t } from './i18n';
+import { thirdPartyNotices } from './notices';
 import { persistShortcuts } from './prefs';
 
 export class ShortcutsDialog extends Dialog {
@@ -148,6 +149,7 @@ export class AboutDialog extends Dialog {
     this.body.appendChild(fromHtml('<p class="fs-note" translate="no">by nodemode.ai</p>'));
     this.body.appendChild(fromHtml(`<p class="fs-note">${t('3D sculpting and modeling in the NodeMode design system.')}</p>`));
     this.body.appendChild(fromHtml(`<p class="fs-note">${t('Apache License 2.0. Copyright 2026 nodemode-ai.')}</p>`));
+    this.body.appendChild(thirdPartyNotices());
     this.button('Close', 'primary', () => this.close());
   }
 

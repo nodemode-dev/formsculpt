@@ -1480,5 +1480,8 @@
  "The engine service still does not answer.": "引擎服务仍然没有响应。",
  "The library needs the engine service; this window is running the browser engine.": "资源库需要引擎服务；此窗口正在使用浏览器引擎。",
  "formsculpt is running on the browser engine because the engine service did not answer. Sculpting works here; the library, Recover, plugins, hand-offs and agents need the service.": "引擎服务没有响应，formsculpt 正在使用浏览器引擎。这里仍可雕刻；资源库、恢复、插件、发送到其他应用和智能体需要该服务。",
- "This sculpt has changes that are not saved. Save them first?": "此雕塑有未保存的更改。要先保存吗？"
+ "This sculpt has changes that are not saved. Save them first?": "此雕塑有未保存的更改。要先保存吗？",
+ "Third-party notices": "第三方声明",
+ "Loading the notices...": "正在加载声明...",
+ "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "无法加载声明。应用旁边的 THIRD-PARTY-NOTICES.txt 包含相同的文本。"
 }

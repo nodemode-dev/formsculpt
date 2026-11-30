@@ -1480,5 +1480,8 @@
  "The engine service still does not answer.": "Le service du moteur ne répond toujours pas.",
  "The library needs the engine service; this window is running the browser engine.": "La bibliothèque a besoin du service du moteur ; cette fenêtre utilise le moteur du navigateur.",
  "formsculpt is running on the browser engine because the engine service did not answer. Sculpting works here; the library, Recover, plugins, hand-offs and agents need the service.": "formsculpt utilise le moteur du navigateur, car le service du moteur n'a pas répondu. La sculpture fonctionne ici ; la bibliothèque, la récupération, les extensions, les transferts et les agents ont besoin du service.",
- "This sculpt has changes that are not saved. Save them first?": "Cette sculpture contient des modifications non enregistrées. Les enregistrer d'abord ?"
+ "This sculpt has changes that are not saved. Save them first?": "Cette sculpture contient des modifications non enregistrées. Les enregistrer d'abord ?",
+ "Third-party notices": "Mentions de tiers",
+ "Loading the notices...": "Chargement des mentions...",
+ "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "Impossible de charger les mentions. THIRD-PARTY-NOTICES.txt à côté de l'application contient le même texte."
 }

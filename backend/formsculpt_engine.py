@@ -46,8 +46,10 @@ def selfcheck() -> int:
     except Exception as exc:
         info["terminal"] = f"missing: {exc}"
     info["dist_bundled"] = os.path.isdir(os.path.join(resource_dir(), "frontend_dist"))
+    info["notices_bundled"] = os.path.isfile(os.path.join(resource_dir(), "THIRD-PARTY-NOTICES.txt"))
     print(json.dumps(info))
-    return 0 if info["engine_ok"] and info["dist_bundled"] and info["terminal"] is True else 1
+    notices_ok = info["notices_bundled"] or not getattr(sys, "frozen", False)
+    return 0 if info["engine_ok"] and info["dist_bundled"] and info["terminal"] is True and notices_ok else 1
 
 
 def parent_alive(pid: int) -> bool:
@@ -251,6 +253,9 @@ def run_server() -> int:
     bundled = os.path.join(resource_dir(), "frontend_dist")
     if os.path.isdir(bundled):
         os.environ.setdefault("FSC_DIST", bundled)
+    notices = os.path.join(resource_dir(), "THIRD-PARTY-NOTICES.txt")
+    if os.path.isfile(notices):
+        os.environ.setdefault("FSC_NOTICES", notices)
     integrations = os.path.join(resource_dir(), "integrations")
     if os.path.isdir(integrations):
         os.environ.setdefault("FSC_INTEGRATIONS", integrations)

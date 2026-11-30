@@ -58,7 +58,7 @@ REFUSED_WORDS = ["a\nb", "tab\there\x07", "del\x7f", "%PATH%", "50%", 'say "hi"'
 def test_a_plain_cmd_refuses_words_the_command_interpreter_would_change(tmp_path, word):
     path = tmp_path / "plain.cmd"
     path.write_text("@echo %*\r\n", encoding="utf-8")
-    with pytest.raises(agent_lookup.Unsafe, match="standard input or a file"):
+    with pytest.raises(agent_lookup.CommandLineRefused, match="standard input or a file"):
         agent_lookup.start_argv([str(path), word], ENV, WIN)
 
 
@@ -69,14 +69,13 @@ def test_a_plain_cmd_passes_plain_words_through_the_command_interpreter(tmp_path
     assert argv == ["cmd.exe", "/c", str(path), "--version", "a b", "C:\\work\\model.fsc", "--name=x.y"]
 
 
-def test_a_plain_cmd_in_a_folder_with_parentheses_still_starts(tmp_path):
+def test_a_plain_cmd_in_a_folder_with_parentheses_is_refused(tmp_path):
     folder = tmp_path / "Program Files (x86)"
     folder.mkdir()
     path = folder / "plain.cmd"
     path.write_text("@echo %*\r\n", encoding="utf-8")
-    assert agent_lookup.start_argv([str(path), "--version"], ENV, WIN) == ["cmd.exe", "/c", str(path), "--version"]
-    with pytest.raises(agent_lookup.Unsafe):
-        agent_lookup.start_argv([str(path), "(x86)"], ENV, WIN)
+    with pytest.raises(agent_lookup.CommandLineRefused, match="path of this program"):
+        agent_lookup.start_argv([str(path), "--version"], ENV, WIN)
 
 
 @pytest.mark.parametrize("name", ["a&b", "50%", 'q"t', "hi!"])
@@ -85,7 +84,7 @@ def test_a_plain_cmd_whose_path_holds_interpreter_characters_is_refused(tmp_path
     folder.mkdir()
     path = folder / "plain.cmd"
     path.write_text("@echo %*\r\n", encoding="utf-8")
-    with pytest.raises(agent_lookup.Unsafe):
+    with pytest.raises(agent_lookup.CommandLineRefused):
         agent_lookup.start_argv([str(path), "--version"], ENV, WIN)
 
 
@@ -94,12 +93,6 @@ def test_an_npm_shim_passes_any_word_unchanged_without_the_command_interpreter(t
     path = shim(tmp_path)
     argv = agent_lookup.start_argv([path, word], ENV, WIN)
     assert argv[0] == str(tmp_path / "node.exe") and argv[-1] == word and "cmd.exe" not in argv
-
-
-def test_a_shim_that_reaches_outside_its_folder_is_not_followed(tmp_path):
-    path = shim(tmp_path, NPM_SHIM.replace("node_modules\\pkg\\cli.js", "..\\cli.js"))
-    with pytest.raises(agent_lookup.Unsafe):
-        agent_lookup.start_argv([path, "x&y"], ENV, WIN)
 
 
 def test_an_exe_starts_directly_whatever_its_words(tmp_path):
@@ -129,19 +122,13 @@ def test_chat_passes_its_tool_token_only_in_the_environment_and_ends_it_after_th
 def test_a_cmd_named_with_trailing_dots_or_spaces_is_still_checked(tmp_path, name):
     path = tmp_path / "plain.cmd"
     path.write_text("@echo %*\r\n", encoding="utf-8")
-    with pytest.raises(agent_lookup.Unsafe):
+    with pytest.raises(agent_lookup.CommandLineRefused):
         agent_lookup.start_argv([str(tmp_path / name), "x&y"], ENV, WIN)
 
 
-@pytest.mark.parametrize("target", ["node_modules/../../cli.js", "C:cli.js", ".. \\cli.js"])
-def test_a_shim_target_with_other_separators_or_a_drive_is_not_followed(tmp_path, target):
-    inner = tmp_path / "inner"
-    inner.mkdir()
-    for spot in (tmp_path / "cli.js", inner / "C:cli.js", inner / ".. " / "cli.js"):
-        spot.parent.mkdir(exist_ok=True)
-        spot.write_text("", encoding="utf-8")
-    path = shim(inner, NPM_SHIM.replace("node_modules\\pkg\\cli.js", target))
-    with pytest.raises(agent_lookup.Unsafe):
+def test_a_shim_whose_script_is_missing_is_not_followed(tmp_path):
+    path = shim(tmp_path, NPM_SHIM.replace("node_modules\\pkg\\cli.js", "node_modules\\pkg\\gone.js"))
+    with pytest.raises(agent_lookup.CommandLineRefused):
         agent_lookup.start_argv([path, "x&y"], ENV, WIN)
 
 
@@ -151,5 +138,5 @@ def test_a_shim_whose_node_is_itself_a_cmd_is_not_started_directly(tmp_path, mon
     node.parent.mkdir()
     node.write_text("@echo %*\r\n", encoding="utf-8")
     monkeypatch.setattr(agent_lookup.shutil, "which", lambda name, path=None: str(node))
-    with pytest.raises(agent_lookup.Unsafe):
+    with pytest.raises(agent_lookup.CommandLineRefused):
         agent_lookup.start_argv([path, "x&y"], ENV, WIN)

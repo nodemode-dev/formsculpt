@@ -1480,5 +1480,8 @@
  "The engine service still does not answer.": "De engineservice antwoordt nog steeds niet.",
  "The library needs the engine service; this window is running the browser engine.": "De bibliotheek heeft de engineservice nodig; dit venster draait op de browserengine.",
  "formsculpt is running on the browser engine because the engine service did not answer. Sculpting works here; the library, Recover, plugins, hand-offs and agents need the service.": "formsculpt draait op de browserengine omdat de engineservice niet antwoordde. Boetseren werkt hier; de bibliotheek, Herstellen, plug-ins, overdrachten en agents hebben de service nodig.",
- "This sculpt has changes that are not saved. Save them first?": "Deze sculptuur bevat wijzigingen die niet zijn opgeslagen. Wilt u ze eerst opslaan?"
+ "This sculpt has changes that are not saved. Save them first?": "Deze sculptuur bevat wijzigingen die niet zijn opgeslagen. Wilt u ze eerst opslaan?",
+ "Third-party notices": "Kennisgevingen van derden",
+ "Loading the notices...": "Kennisgevingen laden...",
+ "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "De kennisgevingen konden niet worden geladen. THIRD-PARTY-NOTICES.txt naast de app bevat dezelfde tekst."
 }
