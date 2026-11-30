@@ -10,6 +10,7 @@ import { anyDialogOpen, Dialog, overlayRoot } from './dialog';
 import { fromHtml, patchList, setClass, setHidden } from './dom';
 import { onLanguage, t } from './i18n';
 import { icon } from './icons';
+import { MENU_MORE, showMenuMore } from './menu';
 import { loadPrefs, updatePrefs } from './prefs';
 import { dismissToast, pushToast, toast, toastRoot } from './toast';
 
@@ -145,6 +146,7 @@ export class Home {
   private readonly confirmBar: HTMLElement;
   private onConfirm: (() => void) | null = null;
   private readonly menu: HTMLElement;
+  private readonly menuList: HTMLElement;
   private forced = false;
   private hadDocument = false;
   private documentOpen = false;
@@ -199,7 +201,9 @@ ${demos}
     this.recentGridFull = this.root.querySelector('.fs-recent-full') as HTMLElement;
     this.trashList = this.root.querySelector('.fs-trash-list') as HTMLElement;
     this.confirmBar = this.root.querySelector('.fs-home-confirm') as HTMLElement;
-    this.menu = fromHtml('<div class="fs-menu fs-home-menu" role="menu" data-no-i18n hidden></div>');
+    this.menu = fromHtml(`<div class="fs-menu fs-home-menu" role="menu" data-no-i18n hidden><div class="fs-menu-list" role="none"></div>${MENU_MORE}</div>`);
+    this.menuList = this.menu.querySelector('.fs-menu-list') as HTMLElement;
+    this.menuList.addEventListener('scroll', () => showMenuMore(this.menu, this.menuList), { passive: true });
     overlayRoot().appendChild(this.menu);
     this.preview = new TemplateDialog(this.hooks);
     if (document.documentElement.classList.contains('has-overlay-titlebar')) this.root.querySelector('.fs-home-brand')?.setAttribute('data-tauri-drag-region', '');
@@ -511,7 +515,7 @@ ${demos}
     rows.push([allPinned ? t('Unpin from list') : t('Pin to list'), 'pin', () => this.setPinned(ids, !allPinned)]);
     rows.push([t('Remove from list'), 'hide', () => this.setHiddenRecent(ids, true)]);
     rows.push([many ? t('Delete {n} sculpts').replace('{n}', String(ids.length)) : t('Delete'), 'del', () => this.requestDelete(ids)]);
-    this.menu.textContent = '';
+    this.menuList.textContent = '';
     for (const [label, key, run] of rows) {
       const b = fromHtml<HTMLButtonElement>(`<button class="fs-menu-item" role="menuitem" type="button" data-k="${key}"><span class="fs-menu-label"></span></button>`);
       write(b.querySelector('.fs-menu-label'), label);
@@ -519,7 +523,7 @@ ${demos}
         this.closeMenu();
         run();
       });
-      this.menu.appendChild(b);
+      this.menuList.appendChild(b);
     }
     this.menu.style.visibility = 'hidden';
     setHidden(this.menu, false);
@@ -527,8 +531,9 @@ ${demos}
     const h = this.menu.offsetHeight;
     this.menu.style.left = `${Math.round(Math.max(4, Math.min(x, window.innerWidth - w - 4)))}px`;
     this.menu.style.top = `${Math.round(Math.max(4, Math.min(y, window.innerHeight - h - 4)))}px`;
+    showMenuMore(this.menu, this.menuList, true);
     this.menu.style.visibility = '';
-    (this.menu.firstElementChild as HTMLElement | null)?.focus();
+    (this.menuList.firstElementChild as HTMLElement | null)?.focus();
   }
 
   private async renameSculpt(id: string): Promise<void> {

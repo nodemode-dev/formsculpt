@@ -1590,3 +1590,22 @@ FORM-MENU-OVERLAP-FIX (guide 1.2.0), ported from FormVis 2.8.3 and 2.8.4.
     const pad = 4;
     const y = Math.max(pad, Math.min(row.top - pad, window.innerHeight - h - pad));
 ```
+
+### src/ui/menu.ts, src/ui/home.ts, src/styles/menu.css · the more-below hint
+- refers-to: src/ui/menu.ts :: MENU_MORE, showMenuMore (new), PopupMenu.list (new), constructor (scroll on the list), setItems, items, showSub (subTop), openAt, openUnder, openBeside, showMore (new); src/ui/home.ts :: Home.menuList (new), constructor, openMenu; src/styles/menu.css :: @property --menu-more, .fs-menu:not([hidden]), .fs-menu-list, .fs-menu-more, .has-more, .no-fade
+- kind: rationale
+- logged: v1.28.0 · 2026-11-30
+A menu cut off by its cap now says so: the bottom rows fade into the menu's own glass and a 56 by 12 px pill with a down chevron sits 6 px above the bottom edge while rows remain below; both go in 160 ms at the last row and come back over 490 ms. The menus are see-through glass, so a gradient over the rows would show as a band and a mask on the panel would fade its border and shadow: the panel is now a card that does not scroll (`.fs-menu:not([hidden])` is a flex column with `overflow: hidden`), holding `.fs-menu-list`, which scrolls and carries the mask, and the pill. `max-height` stays on the panel. Every place that put rows on the panel or read them (`replaceChildren`, `appendChild`, `items`, `subTop`, each `scrollTop = 0`) uses the list. `showMenuMore` sets `has-more` exactly when the list has more than 1 px below; on opening it runs under `no-fade` while the panel is still hidden, so the hint is in its end state on the first painted frame and never fades in; the list's `scroll` runs it again. `scroll-padding-block-end` keeps a row focused with the arrow keys out of the fade. The Home screen's card menu is a menu of its own (`fs-home-menu`, not a `PopupMenu`); it gets the same list and pill through the two exported helpers, since the new flex rule reaches it too. Nothing outside these files read a menu panel's children or `scrollTop`. The pill uses the menu's own `--glass-bg` and `--glass-border`; no colour, blur or spacing changed, and no z-index was added. The `.fs-menu` rule's `overflow-y: auto` and `max-height: calc(100vh - 8px)` stay: the first is overridden on the open card, the second by every inline cap. Removed:
+
+```ts
+    this.panel = fromHtml<HTMLElement>(`<div class="fs-menu fs-menu-${layer}" role="menu" hidden></div>`);
+    this.panel.addEventListener(
+      'scroll',
+      () => {
+        if (this.panel.scrollTop !== this.subTop) this.closeSub();
+      },
+```
+
+```ts
+    this.menu = fromHtml('<div class="fs-menu fs-home-menu" role="menu" data-no-i18n hidden></div>');
+```
