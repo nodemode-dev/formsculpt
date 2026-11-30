@@ -10,7 +10,7 @@ import { anyDialogOpen, Dialog, overlayRoot } from './dialog';
 import { fromHtml, patchList, setClass, setHidden } from './dom';
 import { onLanguage, t } from './i18n';
 import { icon } from './icons';
-import { MENU_MORE, showMenuMore } from './menu';
+import { MENU_MORE, menuCap, showMenuMore } from './menu';
 import { loadPrefs, updatePrefs } from './prefs';
 import { dismissToast, pushToast, toast, toastRoot } from './toast';
 
@@ -527,6 +527,8 @@ ${demos}
     }
     this.menu.style.visibility = 'hidden';
     setHidden(this.menu, false);
+    this.menu.style.maxHeight = `${menuCap(4)}px`;
+    this.menuList.scrollTop = 0;
     const w = this.menu.offsetWidth;
     const h = this.menu.offsetHeight;
     this.menu.style.left = `${Math.round(Math.max(4, Math.min(x, window.innerWidth - w - 4)))}px`;

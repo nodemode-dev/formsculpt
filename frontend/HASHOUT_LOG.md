@@ -1609,3 +1609,13 @@ A menu cut off by its cap now says so: the bottom rows fade into the menu's own 
 ```ts
     this.menu = fromHtml('<div class="fs-menu fs-home-menu" role="menu" data-no-i18n hidden></div>');
 ```
+
+### src/ui/menu.ts, src/ui/home.ts · right-click menus keep under the bar, take the cap and the hint
+- refers-to: src/ui/menu.ts :: barFloor (new), PopupMenu.openAt; src/ui/home.ts :: Home.openMenu; src/app.ts :: wireContextMenus (callers, unchanged)
+- kind: rationale
+- logged: v1.28.0 · 2026-11-30
+Every menu opened at a point goes through `openAt`: the viewport's, the object rows', the pin menu of a panel button, and the toolbar grip and button menus (`wireContextMenus`). `openAt` still clamped its top to 4 px from the window top with only the stylesheet's cap, so a long one could cover the menu bar. It now takes a floor from `barFloor()`, the bottom of `.fs-menubar` plus 4 px, or the window top plus 4 px when the bar has no height (the ZUI and tablet layouts, and macOS with the system menu bar, where `.has-native-menus` hides it). It sets `max-height: menuCap(floor)` while hidden, before measuring, and never puts the top above the floor; the pointer-corner placement (below and right, flipped above or left when there is no room) is unchanged. Their submenus read that floor through `root()` in `openBeside`. The Home screen's card menu covers the whole window with Home, so its floor is the window top: `menuCap(4)` before measuring, its own placement unchanged. Removed:
+
+```ts
+    const top = Math.max(4, Math.min(fitsBelow ? y : y - h, window.innerHeight - h - 4));
+```
