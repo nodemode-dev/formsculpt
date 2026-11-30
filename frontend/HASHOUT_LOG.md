@@ -46,6 +46,7 @@ frontend/
 - [Home and the title row after the 1.20.0 verification](#home-and-the-title-row-after-the-1200-verification)
 - [formsculpt 1.21.0 · the window and Home](#formsculpt-1210--the-window-and-home)
 - [formsculpt 1.22.0 · the agent dock 2.2.0](#formsculpt-1220--the-agent-dock-220)
+- [formsculpt 1.28.0 · menus under the bar](#formsculpt-1280--menus-under-the-bar)
 
 ## index.html
 
@@ -1566,3 +1567,26 @@ The command's description read "Shows or hides the terminal dock under the viewp
 - kind: rationale
 - logged: next release · 2026-11-29
 About formsculpt (Help menu) gains a closed "Third-party notices" section. The first time it opens it fetches `/api/notices` (THIRD-PARTY-NOTICES.txt, served by the engine) into a scrolling preformatted block; when the fetch fails it says the same text is in THIRD-PARTY-NOTICES.txt beside the app and tries again on the next open. The text itself is not translated (`translate="no"`); the summary, the loading line and the failure line are in every full table. strings.json gained only these three keys: a fresh `./formsculpt i18n extract` on main also adds and drops other keys that are out of date there, which this change leaves alone.
+
+## formsculpt 1.28.0 · menus under the bar
+
+FORM-MENU-OVERLAP-FIX (guide 1.2.0), ported from FormVis 2.8.3 and 2.8.4.
+
+### src/ui/menu.ts, src/app.ts · bar menus open under the bar, at most three quarters of the window
+- refers-to: src/ui/menu.ts :: MENU_SHARE, MENU_PAD, menuCap (new), PopupMenu.floor (new), PopupMenu.openUnder (new), PopupMenu.openBeside, MenuBar.open; src/app.ts :: wireChrome (allMenus)
+- kind: rationale
+- logged: v1.28.0 · 2026-11-30
+`MenuBar.open` placed its menus with `openAt`, the right-click routine: a menu taller than the room under the bar was flipped above its point and clamped to 4 px from the window top, over the bar, with only the stylesheet's `calc(100vh - 8px)` as a cap. Submenus clamped their top to 4 px the same way. Now the bar and the ZUI title strip's all-menus button call `openUnder`, which keeps the top at the button's bottom plus 4 and sets an inline `max-height` of `menuCap(top)` (75% of the window, never past its bottom less 4 px) while the panel is still `visibility: hidden`, so it never paints at the wrong size. `openBeside` reads the floor of the menu its row hangs from, takes the same cap before measuring, and never puts a submenu's top above that floor. The bar already closes its menu on `resize`. Removed:
+
+```ts
+    b.menu.openAt(r.left, r.bottom + 4);
+```
+
+```ts
+      allMenus.openAt(r.left, r.bottom + 4);
+```
+
+```ts
+    const pad = 4;
+    const y = Math.max(pad, Math.min(row.top - pad, window.innerHeight - h - pad));
+```
