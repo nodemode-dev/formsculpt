@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <a href="https://formsculpt.formai.studio/"><b>Download FormSculpt on formai.studio</b></a> ·
+  <a href="https://formsculpt.formai.tools/"><b>Download FormSculpt on formai.tools</b></a> ·
   <a href="#run-it-from-source">Run it from source</a>
 </p>
 
@@ -128,9 +128,9 @@ The terminal dock under the viewport (Cmd or Ctrl+J; its side button moves it to
 
 | Platform | Download | Release |
 |---|---|---|
-| macOS | [Download FormSculpt for macOS](https://formai.studio/get/formsculpt/macos) | [FormSculpt releases on FormCompiler](https://github.com/nodemode-dev/formcompiler/releases?q=formsculpt-v&expanded=true) |
-| Windows | [Download FormSculpt for Windows](https://formai.studio/get/formsculpt/windows) | [FormSculpt releases on FormCompiler](https://github.com/nodemode-dev/formcompiler/releases?q=formsculpt-v&expanded=true) |
-| Linux | [Download FormSculpt for Linux](https://formai.studio/get/formsculpt/linux) | [FormSculpt releases on FormCompiler](https://github.com/nodemode-dev/formcompiler/releases?q=formsculpt-v&expanded=true) |
+| macOS | [Download FormSculpt for macOS](https://formai.tools/get/formsculpt/macos) | [FormSculpt releases on FormCompiler](https://github.com/nodemode-dev/formcompiler/releases?q=formsculpt-v&expanded=true) |
+| Windows | [Download FormSculpt for Windows](https://formai.tools/get/formsculpt/windows) | [FormSculpt releases on FormCompiler](https://github.com/nodemode-dev/formcompiler/releases?q=formsculpt-v&expanded=true) |
+| Linux | [Download FormSculpt for Linux](https://formai.tools/get/formsculpt/linux) | [FormSculpt releases on FormCompiler](https://github.com/nodemode-dev/formcompiler/releases?q=formsculpt-v&expanded=true) |
 
 All FormSculpt builds are compiled and released from [FormCompiler](https://github.com/nodemode-dev/formcompiler); this repo holds the source.
 
