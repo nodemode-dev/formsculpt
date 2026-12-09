@@ -1,4 +1,4 @@
-import { browserEngine, parseUpdate, type VertexUpdate } from './service';
+import { browserEngine, parseTopology, parseUpdate, type TopologyDelta, type VertexUpdate } from './service';
 import type { BrowserEngine } from './browser-engine';
 import { keyMessage } from '../io/window-key';
 
@@ -37,6 +37,8 @@ export interface StrokeResult {
   revision: number;
   /** Set when a Layer reset stroke found no active sculpt layer to reset. */
   no_active_layer?: boolean;
+  /** Set when the stroke changed the topology (the mesh was renumbered as it ended). */
+  topology?: boolean;
 }
 
 type Vec3 = [number, number, number];
@@ -57,7 +59,8 @@ export class StrokeClient {
   onUpdate: ((update: VertexUpdate) => void) | null = null;
   onEnd: ((result: StrokeResult | null) => void) | null = null;
   onError: ((message: string) => void) | null = null;
-  onTopology: ((objectId: number) => void) | null = null;
+  /** A topology change with its delta to apply in place, or null when the whole mesh must be fetched. */
+  onTopology: ((objectId: number, delta: TopologyDelta | null) => void) | null = null;
   private objectId = 0;
 
   private open(): Promise<WebSocket> {
@@ -92,17 +95,23 @@ export class StrokeClient {
 
   private receive(data: unknown): void {
     if (data instanceof ArrayBuffer) {
+      const delta = parseTopology(data);
+      if (delta) {
+        this.onTopology?.(this.objectId, delta);
+        return;
+      }
       const update = parseUpdate(data);
       if (update) this.onUpdate?.(update);
       return;
     }
-    let msg: { type: string; seq?: number; hit?: boolean; topology?: boolean; result?: { ok: boolean; result: StrokeResult | null }; message?: string };
+    let msg: { type: string; seq?: number; hit?: boolean; topology?: boolean; delta?: boolean; result?: { ok: boolean; result: StrokeResult | null }; message?: string };
     try {
       msg = JSON.parse(String(data));
     } catch {
       return;
     }
-    if (msg.type === 'sample' && msg.topology) this.onTopology?.(this.objectId);
+    // With a delta the topology change arrives as the next binary message; without one the mesh is fetched again.
+    if (msg.type === 'sample' && msg.topology && !msg.delta) this.onTopology?.(this.objectId, null);
     if (msg.type === 'sample' && msg.seq === this.firstSeq && msg.hit === false) this.miss = true;
     else if (msg.type === 'end') this.onEnd?.(msg.result?.ok ? msg.result.result : null);
     else if (msg.type === 'error') this.onError?.(msg.message ?? 'stroke error');
@@ -144,8 +153,11 @@ export class StrokeClient {
         .strokeSample(payload.origin as number[], payload.dir as number[], payload.pressure as number, payload.tilt as number)
         .then((r) => {
           if (r.error) return;
-          if (r.topology) this.onTopology?.(this.objectId);
           if (seq === this.firstSeq && !r.hit) this.miss = true;
+          if (r.topology) {
+            this.onTopology?.(this.objectId, r.update ? parseTopology(r.update) : null);
+            return;
+          }
           const update = r.update ? parseUpdate(r.update) : null;
           if (update) this.onUpdate?.(update);
         }, failed)

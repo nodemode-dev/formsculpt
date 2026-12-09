@@ -1,4 +1,4 @@
-import { PAINT_FLOATS, type MeshBuffers, type VertexUpdate } from '../engine/service';
+import { PAINT_FLOATS, type MeshBuffers, type TopologyDelta, type VertexUpdate } from '../engine/service';
 import type { OrbitCamera } from './camera';
 import { mipChain, type EnvImage } from './environment';
 import { invert, lookAt, multiply, ortho } from './math';
@@ -370,6 +370,32 @@ interface GpuMesh {
   /** Edges for the wireframe overlay, built when it is first shown; they share the position buffer, so strokes move
    * them too. */
   lines: { vao: WebGLVertexArrayObject; buf: WebGLBuffer; count: number } | null;
+  /** Vertices and triangles the GPU buffers have room for; topology deltas grow them with room to spare. */
+  vroom: number;
+  troom: number;
+}
+
+/** A view of `n` items on `view`'s storage when it has room from its start, else a copy with half again as much. */
+function roomy<T extends Float32Array | Uint32Array>(view: T, n: number, make: (size: number) => T): T {
+  const room = view.buffer.byteLength / view.BYTES_PER_ELEMENT;
+  if (view.byteOffset === 0 && room >= n) return new (view.constructor as new (b: ArrayBufferLike, o: number, l: number) => T)(view.buffer, 0, n);
+  const out = make(Math.ceil(n * 1.5));
+  out.set(view.subarray(0, Math.min(view.length, n)) as never);
+  return out.subarray(0, n) as T;
+}
+
+/** Sorted item indices as runs to upload: items closer than 64 apart share a run, and past 256 runs it is one. */
+function runs(sorted: Uint32Array, extra: [number, number] | null): [number, number][] {
+  const out: [number, number][] = [];
+  for (let k = 0; k < sorted.length; k++) {
+    const v = sorted[k];
+    const last = out[out.length - 1];
+    if (last && v - last[1] <= 64) last[1] = Math.max(last[1], v);
+    else out.push([v, v]);
+  }
+  if (extra && extra[1] >= extra[0]) out.push(extra);
+  if (out.length <= 256) return out;
+  return [[Math.min(...out.map((r) => r[0])), Math.max(...out.map((r) => r[1]))]];
 }
 
 interface Expanded {
@@ -561,7 +587,7 @@ export class GlRenderer {
         if (x > hi[c]) hi[c] = x;
       }
     }
-    const gpu: GpuMesh = { vao, buffers: paintBuf ? [pos, nrm, idx, msk, paintBuf] : [pos, nrm, idx, msk], count: drawn.length, revision: mesh.revision, cpu, paintBuf, drawn, drawnTris, expanded: null, checker: null, paintTexture: null, paintMr: null, lo, hi, lines: null };
+    const gpu: GpuMesh = { vao, buffers: paintBuf ? [pos, nrm, idx, msk, paintBuf] : [pos, nrm, idx, msk], count: drawn.length, revision: mesh.revision, cpu, paintBuf, drawn, drawnTris, expanded: null, checker: null, paintTexture: null, paintMr: null, lo, hi, lines: null, vroom: cpu.mask.length, troom: drawn.length / 3 };
     this.meshes.set(mesh.id, gpu);
     if (this.showGroups && groups) gpu.expanded = this.expand(gpu);
   }
@@ -831,6 +857,75 @@ export class GlRenderer {
     gl.bufferSubData(gl.ARRAY_BUFFER, lo * 4, cpu.mask, lo, hi - lo + 1);
     this.refreshExpanded(m);
     m.revision = update.revision;
+    return true;
+  }
+
+  /** Applies a dynamic topology stroke's delta in place, uploading only the runs it touched; false when this mesh
+   * cannot take one (hidden faces, the face group or UV checker copies, a delta that shrinks it), and the caller
+   * fetches the whole mesh instead. */
+  patchTopology(d: TopologyDelta): boolean {
+    const m = this.meshes.get(d.id);
+    if (!m || m.expanded || m.checker) return false;
+    const { cpu } = m;
+    const oldV = cpu.mask.length;
+    const oldT = cpu.indices.length / 3;
+    const [nV, nT] = [d.vertexCount, d.triangleCount];
+    if (m.drawn.length !== cpu.indices.length || nV < oldV || nT < oldT || !!d.paint !== !!cpu.paint) return false;
+    const floats = (n: number): Float32Array => new Float32Array(n);
+    cpu.positions = roomy(cpu.positions, nV * 3, floats);
+    cpu.normals = roomy(cpu.normals, nV * 3, floats);
+    cpu.mask = roomy(cpu.mask, nV, floats);
+    if (cpu.paint) cpu.paint = roomy(cpu.paint, nV * PF, floats);
+    for (let k = 0; k < d.indices.length; k++) {
+      const v = d.indices[k];
+      if (v >= nV) continue;
+      cpu.positions.set(d.positions.subarray(k * 3, k * 3 + 3), v * 3);
+      cpu.normals.set(d.normals.subarray(k * 3, k * 3 + 3), v * 3);
+      cpu.mask[v] = d.mask[k];
+      if (cpu.paint && d.paint) cpu.paint.set(d.paint.subarray(k * PF, k * PF + PF), v * PF);
+      for (let c = 0; c < 3; c++) {
+        const x = d.positions[k * 3 + c];
+        if (x < m.lo[c]) m.lo[c] = x;
+        if (x > m.hi[c]) m.hi[c] = x;
+      }
+    }
+    const indices = roomy(m.drawn, nT * 3, (n) => new Uint32Array(n));
+    for (let k = 0; k < d.triangles.length; k++) if (d.triangles[k] < nT) indices.set(d.corners.subarray(k * 3, k * 3 + 3), d.triangles[k] * 3);
+    cpu.indices = indices;
+    m.drawn = indices;
+    m.count = indices.length;
+    cpu.groups = null;
+    m.drawnTris = roomy(m.drawnTris, nT, (n) => new Uint32Array(n));
+    for (let t = oldT; t < nT; t++) m.drawnTris[t] = t;
+    const gl = this.gl;
+    const send = (target: number, buf: WebGLBuffer | null, data: Float32Array | Uint32Array, stride: number, grow: boolean, spans: [number, number][]): void => {
+      gl.bindBuffer(target, buf);
+      if (grow) {
+        gl.bufferData(target, data.buffer.byteLength, gl.DYNAMIC_DRAW);
+        gl.bufferSubData(target, 0, data);
+        return;
+      }
+      for (const [a, b] of spans) gl.bufferSubData(target, a * stride * 4, data, a * stride, (b - a + 1) * stride);
+    };
+    const [pos, nrm, idx, msk] = m.buffers;
+    const vgrow = nV > m.vroom;
+    const vspans = vgrow ? [] : runs(d.indices, null);
+    send(gl.ARRAY_BUFFER, pos, cpu.positions, 3, vgrow, vspans);
+    send(gl.ARRAY_BUFFER, nrm, cpu.normals, 3, vgrow, vspans);
+    send(gl.ARRAY_BUFFER, msk, cpu.mask, 1, vgrow, vspans);
+    if (cpu.paint) send(gl.ARRAY_BUFFER, m.paintBuf, cpu.paint, PF, vgrow, vspans);
+    if (vgrow) m.vroom = Math.floor(Math.min(cpu.positions.buffer.byteLength / 12, cpu.normals.buffer.byteLength / 12, cpu.mask.buffer.byteLength / 4, cpu.paint ? cpu.paint.buffer.byteLength / (PF * 4) : Infinity));
+    const tgrow = nT > m.troom;
+    gl.bindVertexArray(m.vao);
+    send(gl.ELEMENT_ARRAY_BUFFER, idx, indices, 3, tgrow, tgrow ? [] : runs(d.triangles, null));
+    gl.bindVertexArray(null);
+    if (tgrow) m.troom = indices.buffer.byteLength / 12;
+    if (m.lines) {
+      gl.deleteBuffer(m.lines.buf);
+      gl.deleteVertexArray(m.lines.vao);
+      m.lines = null;
+    }
+    m.revision = d.revision;
     return true;
   }
 

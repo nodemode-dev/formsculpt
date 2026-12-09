@@ -2047,13 +2047,16 @@ class SceneView {
     shell.radius.addEventListener('input', holdRadius);
     this.strokes.onEnd = (r) => {
       this.strokeSeed += 1;
-      // Under the preview the revision stays behind, so the refresh fetches the smoothed result.
-      if (r && !this.smoothPreview) this.viewport.renderer.setRevision(r.id, r.revision);
+      // Under the preview the revision stays behind, so the refresh fetches the smoothed result; after a topology
+      // stroke too, since the engine renumbers the mesh when the stroke ends.
+      if (r && !this.smoothPreview && !r.topology) this.viewport.renderer.setRevision(r.id, r.revision);
       if (r?.no_active_layer) this.note(t('Layer reset needs an active sculpt layer'));
       void this.refresh();
     };
     this.strokes.onError = (m) => this.note(m);
-    this.strokes.onTopology = (id) => this.refetch(id);
+    this.strokes.onTopology = (id, delta) => {
+      if (this.smoothPreview || !delta || !this.viewport.patchTopology(delta)) this.refetch(id);
+    };
     shell.topoButtons.forEach((b) =>
       this.on(b, () => {
         const args = JSON.parse(b.dataset.args ?? '{}') as Record<string, unknown>;

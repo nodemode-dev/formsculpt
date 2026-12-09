@@ -104,6 +104,38 @@ export interface VertexUpdate {
   paint: Float32Array | null;
 }
 
+/** A dynamic topology stroke's change to what the window holds (FSCT, native/crates/fsc-commands/src/live.rs
+ * topology_bytes): the vertex records as a VertexUpdate, the object's new vertex and triangle counts, and the
+ * rewritten or appended triangles with their three corners each. */
+export interface TopologyDelta extends VertexUpdate {
+  vertexCount: number;
+  triangleCount: number;
+  triangles: Uint32Array;
+  corners: Uint32Array;
+}
+
+export function parseTopology(buffer: ArrayBuffer): TopologyDelta | null {
+  if (buffer.byteLength < 28) return null;
+  const head = new DataView(buffer, 0, 28);
+  if (String.fromCharCode(head.getUint8(0), head.getUint8(1), head.getUint8(2), head.getUint8(3)) !== 'FSCT') return null;
+  const [vertexCount, triangleCount, revision, id, nv, nt] = [4, 8, 12, 16, 20, 24].map((at) => head.getUint32(at, true));
+  let offset = 28;
+  const take = <T>(make: (o: number) => T, bytes: number): T => {
+    const out = make(offset);
+    offset += bytes;
+    return out;
+  };
+  const indices = take((o) => new Uint32Array(buffer, o, nv), nv * 4);
+  const positions = take((o) => new Float32Array(buffer, o, nv * 3), nv * 12);
+  const normals = take((o) => new Float32Array(buffer, o, nv * 3), nv * 12);
+  const mask = take((o) => new Float32Array(buffer, o, nv), nv * 4);
+  const painted = nv > 0 && buffer.byteLength - offset - nt * 16 >= nv * PAINT_FLOATS * 4;
+  const paint = painted ? take((o) => new Float32Array(buffer, o, nv * PAINT_FLOATS), nv * PAINT_FLOATS * 4) : null;
+  const triangles = take((o) => new Uint32Array(buffer, o, nt), nt * 4);
+  const corners = take((o) => new Uint32Array(buffer, o, nt * 3), nt * 12);
+  return { id, revision, indices, positions, normals, mask, paint, vertexCount, triangleCount, triangles, corners };
+}
+
 export function parseUpdate(buffer: ArrayBuffer): VertexUpdate | null {
   const head = new DataView(buffer, 0, 16);
   if (String.fromCharCode(head.getUint8(0), head.getUint8(1), head.getUint8(2), head.getUint8(3)) !== 'FSCU') return null;
