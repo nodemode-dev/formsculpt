@@ -81,7 +81,11 @@ fi
 fs_rust_fresh
 
 step "building the Rust engine and its Python module"
-setup/engine_build
+if [ "${FSC_PGO:-0}" = 1 ]; then
+  setup/engine_pgo
+else
+  setup/engine_build
+fi
 if rustup target list --installed 2>/dev/null | grep -q wasm32-unknown-unknown; then
   step "building the browser engine (Rust to WebAssembly)"
   setup/engine_wasm
