@@ -2,6 +2,15 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.33.0 · 2026-12-09
+
+Brushes on subdivided and remeshed meshes are two to five times faster, in the desktop app and in the browser.
+
+### Changed
+
+- Subdivide, Voxel Remesh, Decimate, Quad Remesh and Field Remesh now number the new mesh's vertices by where they are, so the vertices under the brush sit together in memory. On a 1.3 million triangle sphere, a 60-sample draw stroke went from 197 ms to 91 ms in the app and from 315 ms to 130 ms in the browser; smooth from 1.2 s to 0.23 s and from 1.5 s to 0.38 s. Dynamic topology strokes and rendered views are about a third faster. The shape, mask and paint are unchanged; only the numbering differs.
+- The viewport uploads only the parts of the mesh a stroke changed. On a subdivided mesh it used to send most of the mesh to the GPU on every frame of a stroke: over one test stroke, 2.9 MB instead of 103 MB.
+
 ## 1.32.0 · 2026-12-09
 
 A permanent sculpting benchmark for the app and the browser, and the viewport uploads a stroke's changes once per frame.
