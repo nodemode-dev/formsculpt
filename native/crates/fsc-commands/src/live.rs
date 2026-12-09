@@ -183,6 +183,30 @@ pub fn stroke_sample(s: &mut Session, origin: [f32; 3], dir: [f32; 3], pressure:
     Ok((hit, update_bytes(object, &changed), false))
 }
 
+/// Several samples (origin, direction, pressure, tilt) in order as `stroke_sample` takes them one by one, with one
+/// update for all: each one's hit, then the FSCU update of every vertex any of them changed or, when any changed the
+/// topology, one FSCT delta covering them all.
+pub fn stroke_samples(s: &mut Session, samples: &[([f32; 3], [f32; 3], f32, f32)]) -> Result<(Vec<bool>, Vec<u8>, bool), CommandError> {
+    let (id, stroke) = s.stroke.as_mut().ok_or_else(|| CommandError::new("no_stroke", "no stroke in progress"))?;
+    let object = s.scene.get_mut(*id).ok_or_else(|| CommandError::new("not_found", "the stroke's object is gone"))?;
+    let mut hits = Vec::with_capacity(samples.len());
+    let (mut changed, mut rewritten) = (Vec::new(), Vec::new());
+    for &(origin, dir, pressure, tilt) in samples {
+        stroke.set_tilt(tilt);
+        hits.push(stroke.sample_ray(object, Vec3::from_array(origin), Vec3::from_array(dir), pressure));
+        changed.extend(stroke.drain_changed());
+        rewritten.extend(stroke.drain_rewritten());
+    }
+    fsc_core::sort::sort_dedup(&mut changed);
+    fsc_core::sort::sort_dedup(&mut rewritten);
+    if stroke.take_topology_dirty() {
+        object.revision += 1;
+        let delta = s.live_sent.as_mut().map(|sent| topology_bytes(object, sent, &changed, &rewritten)).unwrap_or_default();
+        return Ok((hits, delta, true));
+    }
+    Ok((hits, update_bytes(object, &changed), false))
+}
+
 /// Ends the live stroke as one undo step; the reply is what the window reads (`ok`, and the result or null).
 pub fn stroke_end(s: &mut Session) -> Value {
     s.live_sent = None;
