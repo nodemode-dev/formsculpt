@@ -7,6 +7,7 @@ const BINS: usize = 12;
 #[cfg(feature = "parallel")]
 const PARALLEL_MIN: usize = 16_384;
 const APPEND_MIN: usize = 4_096;
+const MAX_GRAFTS: usize = 32;
 
 #[derive(Debug, Clone, Copy)]
 pub struct Node {
@@ -23,6 +24,9 @@ pub struct Bvh {
     pub pending: Vec<u32>,
     parent: Vec<u32>,
     leaf_of: Vec<u32>,
+    /// Triangles grafted on as their own subtrees since the build, and how many grafts (see `compact`).
+    grafted: usize,
+    grafts: usize,
 }
 
 /// A traversal stack holding its first 64 entries inline, so a query allocates only on an unusually deep tree. Queries
@@ -71,7 +75,7 @@ impl Bvh {
     pub fn build(mesh: &Mesh) -> Bvh {
         let n = mesh.triangle_count();
         let (boxes, centers) = triangle_boxes(mesh);
-        let mut bvh = Bvh { nodes: Vec::new(), tris: (0..n as u32).collect(), pending: Vec::new(), parent: Vec::new(), leaf_of: Vec::new() };
+        let mut bvh = Bvh { nodes: Vec::new(), tris: (0..n as u32).collect(), pending: Vec::new(), parent: Vec::new(), leaf_of: Vec::new(), grafted: 0, grafts: 0 };
         if n == 0 {
             return bvh;
         }
@@ -108,6 +112,89 @@ impl Bvh {
             return;
         }
         self.refit_triangles(mesh, changed);
+    }
+
+    /// Follows the mesh's triangles being renumbered (`tri_map[old]`, u32::MAX for a removed one, keeping their
+    /// order), as at the end of a dynamic topology stroke, without building the tree again: the leaves keep the
+    /// triangles that stay, empty subtrees fold into their siblings, and the pending triangles are built into a
+    /// subtree of their own grafted beside the old root. The boxes only ever shrink, so they stay valid unrefit.
+    /// Builds again instead once grafts hold a quarter of the tree or number MAX_GRAFTS (each deepens the tree by
+    /// one), or the tree would be empty.
+    pub fn compact(&mut self, mesh: &Mesh, tri_map: &[u32]) {
+        let n = mesh.triangle_count();
+        let pending: Vec<u32> = self.pending.iter().map(|&t| tri_map[t as usize]).filter(|&t| t != u32::MAX).collect();
+        if self.nodes.is_empty() || self.grafted + pending.len() > n / 4 || self.grafts >= MAX_GRAFTS {
+            *self = Bvh::build(mesh);
+            return;
+        }
+        let mut nodes = vec![Node { bounds: Aabb::EMPTY, first: 0, count: 0 }];
+        let mut tris = Vec::with_capacity(n);
+        let Some(root) = self.copy_kept(0, tri_map, &mut nodes, &mut tris) else {
+            *self = Bvh::build(mesh);
+            return;
+        };
+        nodes[0] = root;
+        if !pending.is_empty() {
+            let boxes: Vec<Aabb> = pending
+                .iter()
+                .map(|&t| {
+                    let mut b = Aabb::EMPTY;
+                    for v in mesh.triangle(t as usize) {
+                        b.grow(mesh.position(v));
+                    }
+                    b
+                })
+                .collect();
+            let centers: Vec<Vec3> = boxes.iter().map(Aabb::center).collect();
+            let mut local: Vec<u32> = (0..pending.len() as u32).collect();
+            let sub = build_serial(&mut local, tris.len(), &boxes, &centers);
+            let base = nodes.len();
+            nodes.push(root);
+            let shift = base as u32 + 1;
+            nodes.extend(sub.iter().map(|s| if s.count == 0 { Node { first: s.first + shift, ..*s } } else { *s }));
+            tris.extend(local.iter().map(|&k| pending[k as usize]));
+            nodes[0] = Node { bounds: root.bounds.merge(&sub[0].bounds), first: base as u32, count: 0 };
+            self.grafted += pending.len();
+            self.grafts += 1;
+        }
+        self.nodes = nodes;
+        self.tris = tris;
+        self.pending.clear();
+        self.parent = vec![u32::MAX; self.nodes.len()];
+        self.leaf_of = vec![0; n];
+        for (ni, node) in self.nodes.iter().enumerate() {
+            if Bvh::is_leaf(node) {
+                for &t in &self.tris[node.first as usize..(node.first + node.count) as usize] {
+                    self.leaf_of[t as usize] = ni as u32;
+                }
+            } else {
+                self.parent[node.first as usize] = ni as u32;
+                self.parent[node.first as usize + 1] = ni as u32;
+            }
+        }
+    }
+
+    /// The node `ni` with only the triangles that stay, its subtree copied into `nodes` and `tris`; None when nothing
+    /// stays, and the one child alone when the other is empty.
+    fn copy_kept(&self, ni: usize, tri_map: &[u32], nodes: &mut Vec<Node>, tris: &mut Vec<u32>) -> Option<Node> {
+        let node = self.nodes[ni];
+        if Bvh::is_leaf(&node) {
+            let first = tris.len();
+            tris.extend(self.tris[node.first as usize..(node.first + node.count) as usize].iter().map(|&t| tri_map[t as usize]).filter(|&t| t != u32::MAX));
+            let count = tris.len() - first;
+            return (count > 0).then_some(Node { bounds: node.bounds, first: first as u32, count: count as u32 });
+        }
+        let left = self.copy_kept(node.first as usize, tri_map, nodes, tris);
+        let right = self.copy_kept(node.first as usize + 1, tri_map, nodes, tris);
+        match (left, right) {
+            (Some(l), Some(r)) => {
+                let slot = nodes.len();
+                nodes.push(l);
+                nodes.push(r);
+                Some(Node { bounds: node.bounds, first: slot as u32, count: 0 })
+            }
+            (one, None) | (None, one) => one,
+        }
     }
 
     pub fn refit_triangles(&mut self, mesh: &Mesh, tris: impl IntoIterator<Item = u32>) {

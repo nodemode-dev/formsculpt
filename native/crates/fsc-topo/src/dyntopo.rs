@@ -47,6 +47,22 @@ pub fn drop_degenerate(mesh: &mut Mesh) -> usize {
     before - mesh.triangle_count()
 }
 
+/// As [`drop_degenerate`], returning each old triangle's new number (u32::MAX for a removed one).
+pub fn drop_degenerate_map(mesh: &mut Mesh) -> Vec<u32> {
+    let old = std::mem::take(&mut mesh.indices);
+    let mut map = vec![u32::MAX; old.len() / 3];
+    let mut next = 0;
+    mesh.indices = Vec::with_capacity(old.len());
+    for (t, tri) in old.as_chunks::<3>().0.iter().enumerate() {
+        if tri[0] != tri[1] && tri[1] != tri[2] && tri[0] != tri[2] {
+            map[t] = next;
+            next += 1;
+            mesh.indices.extend_from_slice(tri);
+        }
+    }
+    map
+}
+
 /// Collapses short edges; for a live stroke dead faces stay and every rewrite is recorded, otherwise the dead faces
 /// are removed.
 fn collapse(mesh: &mut Mesh, mask: &mut [f32], center: Vec3, radius: f32, min_edge: f32, mut in_place: Option<&mut Live>) -> usize {
@@ -156,6 +172,13 @@ fn collapse(mesh: &mut Mesh, mask: &mut [f32], center: Vec3, radius: f32, min_ed
 
 pub fn compact(mesh: &mut Mesh, mask: &mut Vec<f32>) -> usize {
     let n = mesh.vertex_count();
+    n - compact_map(mesh, mask).iter().filter(|&&r| r != u32::MAX).count()
+}
+
+/// Removes the vertices no triangle uses, keeping the order of the rest, and returns each old vertex's new number
+/// (u32::MAX for a removed one).
+pub fn compact_map(mesh: &mut Mesh, mask: &mut Vec<f32>) -> Vec<u32> {
+    let n = mesh.vertex_count();
     let mut remap = vec![u32::MAX; n];
     let mut next = 0u32;
     for &i in &mesh.indices {
@@ -169,9 +192,8 @@ pub fn compact(mesh: &mut Mesh, mask: &mut Vec<f32>) -> usize {
             next += 1;
         }
     }
-    let removed = n - next as usize;
-    if removed == 0 {
-        return 0;
+    if next as usize == n {
+        return remap;
     }
     let keep = |v: usize| remap[v] != u32::MAX;
     let mut k = 0;
@@ -195,7 +217,7 @@ pub fn compact(mesh: &mut Mesh, mask: &mut Vec<f32>) -> usize {
     for i in mesh.indices.iter_mut() {
         *i = remap[*i as usize];
     }
-    removed
+    remap
 }
 
 pub fn refine_sphere(mesh: &mut Mesh, mask: &mut Vec<f32>, center: Vec3, radius: f32, max_edge: f32, passes: u32) -> usize {

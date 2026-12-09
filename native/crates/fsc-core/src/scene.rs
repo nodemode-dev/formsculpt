@@ -238,6 +238,23 @@ impl Object {
         self.bvh.append(&self.mesh, triangles_before, old);
     }
 
+    /// As `retopologize`, after the triangles and then the vertices were renumbered with nothing else changed (the
+    /// end of a dynamic topology stroke: dead faces dropped, unused vertices compacted): the adjacency and the tree
+    /// follow the maps (`Topology::compacted`, `Bvh::compact`) instead of being built again, and the normals, which
+    /// only moved with their vertices, stay.
+    pub fn retopologize_compacted(&mut self, tri_map: &[u32], vert_map: &[u32]) {
+        if !self.has_uvs() {
+            self.texture = None;
+        }
+        self.mesh.normals.resize(self.mesh.vertex_count(), [0.0, 1.0, 0.0]);
+        if self.mesh.has_paint() {
+            self.mesh.ensure_paint();
+        }
+        self.mask.resize(self.mesh.vertex_count(), 0.0);
+        self.topology = self.topology.compacted(&self.mesh, tri_map, vert_map);
+        self.bvh.compact(&self.mesh, tri_map);
+    }
+
     pub fn replace_mesh(&mut self, mesh: Mesh, mask: Vec<f32>) -> (Mesh, Vec<f32>) {
         let old_mesh = std::mem::replace(&mut self.mesh, mesh);
         let old_mask = std::mem::replace(&mut self.mask, mask);

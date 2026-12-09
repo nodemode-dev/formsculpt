@@ -78,6 +78,43 @@ impl Topology {
         }
     }
 
+    /// The lists after the mesh's triangles and then its vertices were renumbered (`tri_map`, `vert_map`: old to new,
+    /// u32::MAX for a removed one, both keeping their order), as `build` would make them from `mesh` (after both)
+    /// without visiting every corner again: a vertex keeps its faces that stay, renumbered, and its neighbours, unless
+    /// it lost a face, when they are listed again from the faces it kept.
+    pub fn compacted(&self, mesh: &Mesh, tri_map: &[u32], vert_map: &[u32]) -> Topology {
+        let n = mesh.vertex_count();
+        let mut face_offsets = Vec::with_capacity(n + 1);
+        let mut faces = Vec::with_capacity(mesh.indices.len());
+        let mut neighbor_offsets = Vec::with_capacity(n + 1);
+        let mut neighbors = Vec::with_capacity(self.neighbors.len());
+        face_offsets.push(0);
+        neighbor_offsets.push(0);
+        let mut scratch: Vec<u32> = Vec::with_capacity(16);
+        for (old, &new) in vert_map.iter().enumerate() {
+            if new == u32::MAX {
+                continue;
+            }
+            let before = self.faces_of(old as u32);
+            let start = faces.len();
+            faces.extend(before.iter().map(|&t| tri_map[t as usize]).filter(|&t| t != u32::MAX));
+            face_offsets.push(faces.len() as u32);
+            if faces.len() - start == before.len() {
+                neighbors.extend(self.neighbors_of(old as u32).iter().map(|&w| vert_map[w as usize]));
+            } else {
+                scratch.clear();
+                for &t in &faces[start..] {
+                    scratch.extend(mesh.triangle(t as usize).into_iter().filter(|&w| w != new));
+                }
+                scratch.sort_unstable();
+                scratch.dedup();
+                neighbors.extend_from_slice(&scratch);
+            }
+            neighbor_offsets.push(neighbors.len() as u32);
+        }
+        Topology { face_offsets, faces, neighbor_offsets, neighbors, patched: IdMap::default() }
+    }
+
     /// Vertices whose lists are held as patches.
     pub fn patched_len(&self) -> usize {
         self.patched.len()

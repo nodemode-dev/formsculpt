@@ -1218,9 +1218,11 @@ impl Stroke {
     pub fn finish(self, object: &mut Object) -> StrokeEdit {
         if self.topology_changed {
             if let Some((mesh, mask)) = self.snapshot {
-                let dropped = fsc_topo::drop_degenerate(&mut object.mesh);
-                if fsc_topo::compact(&mut object.mesh, &mut object.mask) > 0 || dropped > 0 {
-                    object.retopologize();
+                let tri_map = fsc_topo::drop_degenerate_map(&mut object.mesh);
+                let vert_map = fsc_topo::compact_map(&mut object.mesh, &mut object.mask);
+                let dropped = object.mesh.triangle_count() < tri_map.len();
+                if dropped || object.mesh.vertex_count() < vert_map.len() {
+                    object.retopologize_compacted(&tri_map, &vert_map);
                 }
                 object.revision += 1;
                 return StrokeEdit::Topology { mesh, mask };
