@@ -447,24 +447,29 @@ impl Stroke {
         let reach = self.settings.radius + first.distance(last) * 0.5;
         let max_edge = self.settings.dyntopo_size.unwrap_or(self.settings.radius * frac.clamp(0.05, 1.0)).max(1e-5);
         let mut splits = 0;
+        let mut collapsed = 0;
         let (passes, relaxes) = self.settings.dyntopo_mode.passes();
         let method = self.settings.dyntopo_method;
         let protect = self.settings.dyntopo_protect_mask;
+        let (triangles_before, vertices_before) = (object.mesh.triangle_count(), object.mesh.vertex_count());
         for k in 0..self.transforms.len() {
             let at = self.settings.symmetry.place(self.transforms[k], mid);
             if method != crate::brush::DyntopoMethod::Collapse {
                 splits += fsc_topo::refine_sphere_protected(&mut object.mesh, &mut object.mask, at, reach, max_edge, passes, protect);
             }
             if method != crate::brush::DyntopoMethod::Subdivide {
-                splits += fsc_topo::collapse_sphere(&mut object.mesh, &mut object.mask, at, reach, max_edge * 0.4);
+                collapsed += fsc_topo::collapse_sphere_in_place(&mut object.mesh, &mut object.mask, at, reach, max_edge * 0.4);
             }
         }
+        splits += collapsed;
         if splits > 0 {
             object.mesh.uvs.clear();
             object.mesh.groups.clear();
             object.mesh.hidden.clear();
             object.mesh.quads = false;
-            object.retopologize();
+            // Splits only rewrite and append, and collapses leave dead faces in place until `finish`, so no triangle
+            // is renumbered during the stroke and the tree is refit and extended rather than built again.
+            object.retopologize_appended(triangles_before, vertices_before);
             let mut region = Vec::new();
             for k in 0..self.transforms.len() {
                 let mut found = Vec::new();
@@ -1192,7 +1197,8 @@ impl Stroke {
     pub fn finish(self, object: &mut Object) -> StrokeEdit {
         if self.topology_changed {
             if let Some((mesh, mask)) = self.snapshot {
-                if fsc_topo::compact(&mut object.mesh, &mut object.mask) > 0 {
+                let dropped = fsc_topo::drop_degenerate(&mut object.mesh);
+                if fsc_topo::compact(&mut object.mesh, &mut object.mask) > 0 || dropped > 0 {
                     object.retopologize();
                 }
                 object.revision += 1;

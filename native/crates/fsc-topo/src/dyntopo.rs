@@ -26,6 +26,25 @@ fn face_normal(mesh: &Mesh, f: u32, moved: &[(u32, Vec3)]) -> Vec3 {
 }
 
 pub fn collapse_sphere(mesh: &mut Mesh, mask: &mut [f32], center: Vec3, radius: f32, min_edge: f32) -> usize {
+    collapse(mesh, mask, center, radius, min_edge, true)
+}
+
+/// As [`collapse_sphere`], but the two faces each collapse removes stay in place as dead faces (all three corners
+/// on the kept vertex: no area, no hit, no normal), so no triangle is renumbered and a live stroke can keep its tree.
+/// [`drop_degenerate`] removes them when the stroke ends.
+pub fn collapse_sphere_in_place(mesh: &mut Mesh, mask: &mut [f32], center: Vec3, radius: f32, min_edge: f32) -> usize {
+    collapse(mesh, mask, center, radius, min_edge, false)
+}
+
+/// Removes faces with a repeated corner, keeping the order of the rest; how many went.
+pub fn drop_degenerate(mesh: &mut Mesh) -> usize {
+    let before = mesh.triangle_count();
+    let old = std::mem::take(&mut mesh.indices);
+    mesh.indices = old.as_chunks::<3>().0.iter().filter(|t| t[0] != t[1] && t[1] != t[2] && t[0] != t[2]).flat_map(|t| t.iter().copied()).collect();
+    before - mesh.triangle_count()
+}
+
+fn collapse(mesh: &mut Mesh, mask: &mut [f32], center: Vec3, radius: f32, min_edge: f32, remove_dead: bool) -> usize {
     let min2 = min_edge * min_edge;
     let reach = radius + min_edge;
     let inside = |p: Vec3| p.distance_squared(center) <= reach * reach;
@@ -34,6 +53,9 @@ pub fn collapse_sphere(mesh: &mut Mesh, mask: &mut [f32], center: Vec3, radius: 
     for t in 0..mesh.triangle_count() {
         let tri = mesh.triangle(t);
         if !tri.iter().any(|&v| inside(mesh.position(v))) {
+            continue;
+        }
+        if !remove_dead && (tri[0] == tri[1] || tri[1] == tri[2] || tri[0] == tri[2]) {
             continue;
         }
         for (k, &v) in tri.iter().enumerate() {
@@ -101,6 +123,11 @@ pub fn collapse_sphere(mesh: &mut Mesh, mask: &mut [f32], center: Vec3, radius: 
                 list.retain(|f| !shared.contains(f));
             }
         }
+        if !remove_dead {
+            for &f in &shared {
+                mesh.indices[3 * f as usize..3 * f as usize + 3].fill(a);
+            }
+        }
         dead.extend(shared.iter().copied());
         faces_of.insert(a, keep_faces);
         faces_of.remove(&b);
@@ -109,7 +136,7 @@ pub fn collapse_sphere(mesh: &mut Mesh, mask: &mut [f32], center: Vec3, radius: 
         locked.insert(b);
         collapsed += 1;
     }
-    if !dead.is_empty() {
+    if remove_dead && !dead.is_empty() {
         let old = std::mem::take(&mut mesh.indices);
         mesh.indices = old.as_chunks::<3>().0.iter().enumerate().filter(|(t, _)| !dead.contains(&(*t as u32))).flat_map(|(_, tri)| tri.iter().copied()).collect();
     }

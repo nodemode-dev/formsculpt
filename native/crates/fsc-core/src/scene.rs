@@ -216,6 +216,26 @@ impl Object {
         self.bvh = Bvh::build(&self.mesh);
     }
 
+    /// As `retopologize`, after a change that only rewrote triangles in place and appended triangles and vertices
+    /// (edge splits), with nothing removed or renumbered: the tree is refit and extended instead of built again
+    /// (`Bvh::append`), and normals are left to the caller, which updates the region it changed.
+    pub fn retopologize_appended(&mut self, triangles_before: usize, vertices_before: usize) {
+        if !self.has_uvs() {
+            self.texture = None;
+        }
+        self.mesh.normals.resize(self.mesh.vertex_count(), [0.0, 1.0, 0.0]);
+        if self.mesh.has_paint() {
+            self.mesh.ensure_paint();
+        }
+        self.mask.resize(self.mesh.vertex_count(), 0.0);
+        self.topology = Topology::build(&self.mesh);
+        let rewritten: Vec<u32> = (vertices_before as u32..self.mesh.vertex_count() as u32)
+            .flat_map(|v| self.topology.faces_of(v).iter().copied())
+            .filter(|&t| (t as usize) < triangles_before)
+            .collect();
+        self.bvh.append(&self.mesh, triangles_before, rewritten);
+    }
+
     pub fn replace_mesh(&mut self, mesh: Mesh, mask: Vec<f32>) -> (Mesh, Vec<f32>) {
         let old_mesh = std::mem::replace(&mut self.mesh, mesh);
         let old_mask = std::mem::replace(&mut self.mask, mask);
