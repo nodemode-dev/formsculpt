@@ -232,7 +232,7 @@ impl Object {
         self.mask.resize(self.mesh.vertex_count(), 0.0);
         self.topology.patch(&self.mesh, rewritten, triangles_before);
         if self.topology.patched_len() > (self.mesh.vertex_count() / 16).max(4096) {
-            self.topology = Topology::build(&self.mesh);
+            self.topology = self.topology.flattened(self.mesh.vertex_count());
         }
         let old: Vec<u32> = rewritten.iter().map(|r| r.0).filter(|&t| (t as usize) < triangles_before).collect();
         self.bvh.append(&self.mesh, triangles_before, old);

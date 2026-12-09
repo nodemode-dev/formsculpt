@@ -115,6 +115,24 @@ impl Topology {
         Topology { face_offsets, faces, neighbor_offsets, neighbors, patched: IdMap::default() }
     }
 
+    /// The same lists for `n` vertices with the patches folded in, copied rather than listed again from the triangles
+    /// as `build` would, for when the patches have grown too many to look up.
+    pub fn flattened(&self, n: usize) -> Topology {
+        let mut face_offsets = Vec::with_capacity(n + 1);
+        let mut faces = Vec::with_capacity(self.faces.len() + self.faces.len() / 8);
+        let mut neighbor_offsets = Vec::with_capacity(n + 1);
+        let mut neighbors = Vec::with_capacity(self.neighbors.len() + self.neighbors.len() / 8);
+        face_offsets.push(0);
+        neighbor_offsets.push(0);
+        for v in 0..n as u32 {
+            faces.extend_from_slice(self.faces_of(v));
+            face_offsets.push(faces.len() as u32);
+            neighbors.extend_from_slice(self.neighbors_of(v));
+            neighbor_offsets.push(neighbors.len() as u32);
+        }
+        Topology { face_offsets, faces, neighbor_offsets, neighbors, patched: IdMap::default() }
+    }
+
     /// Vertices whose lists are held as patches.
     pub fn patched_len(&self) -> usize {
         self.patched.len()
