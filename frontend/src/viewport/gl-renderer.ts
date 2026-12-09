@@ -379,6 +379,9 @@ interface GpuMesh {
   /** Each vertex's corners in `drawn` (`list[start[v]..start[v + 1]]`), built the first time a stroke changes a mesh
    * shown through a de-indexed copy; cleared when a topology delta replaces `drawn`. */
   cornersOf: { start: Uint32Array; list: Uint32Array } | null;
+  /** Which upload this is, and how many updates and deltas it took since: what the shadow map was drawn from. */
+  serial: number;
+  edits: number;
 }
 
 /** A view of `n` items on `view`'s storage when it has room from its start, else a copy with half again as much. */
@@ -604,7 +607,7 @@ export class GlRenderer {
         if (x > hi[c]) hi[c] = x;
       }
     }
-    const gpu: GpuMesh = { vao, buffers: paintBuf ? [pos, nrm, idx, msk, paintBuf] : [pos, nrm, idx, msk], count: drawn.length, revision: mesh.revision, cpu, paintBuf, drawn, drawnTris, expanded: null, checker: null, paintTexture: null, paintMr: null, lo, hi, lines: null, vroom: cpu.mask.length, troom: drawn.length / 3, dirty: null, cornersOf: null };
+    const gpu: GpuMesh = { vao, buffers: paintBuf ? [pos, nrm, idx, msk, paintBuf] : [pos, nrm, idx, msk], count: drawn.length, revision: mesh.revision, cpu, paintBuf, drawn, drawnTris, expanded: null, checker: null, paintTexture: null, paintMr: null, lo, hi, lines: null, vroom: cpu.mask.length, troom: drawn.length / 3, dirty: null, cornersOf: null, serial: ++this.uploads, edits: 0 };
     this.meshes.set(mesh.id, gpu);
     if (this.showGroups && groups) gpu.expanded = this.expand(gpu);
   }
@@ -899,6 +902,7 @@ export class GlRenderer {
     d.verts.push(update.indices);
     d.paint ||= painted;
     m.revision = update.revision;
+    m.edits++;
     return true;
   }
 
@@ -1007,6 +1011,7 @@ export class GlRenderer {
       m.lines = null;
     }
     m.revision = d.revision;
+    m.edits++;
     return true;
   }
 
@@ -1057,6 +1062,8 @@ export class GlRenderer {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([128, 128, 128, 255]));
     this.lineProgram = null;
     this.shadow = null;
+    this.shadowVP = null;
+    this.shadowStamp = '';
     this.shadowProgram = null;
     this.groundProgram = null;
     this.groundVao = null;
@@ -1098,7 +1105,21 @@ export class GlRenderer {
     const keyWorld = L.keyFollowsView ? toWorld(dir) : dir;
     // Subsurface reads thickness from the key light's depth map, so the map is drawn for it too.
     const subsurface = [...this.materials.entries()].some(([id, m]) => m.subsurface > 0 && this.meshes.has(id));
-    const shadowMap = (L.shadows || L.ground || subsurface) && this.meshes.size > 0 ? this.renderShadow(keyWorld) : null;
+    // The map depends only on the light and the meshes, so a frame that moved neither (an orbit with the key light
+    // fixed in the world, a gizmo hover, a panel change) reuses it instead of drawing every triangle again.
+    let shadowMap: Float32Array | null = null;
+    if ((L.shadows || L.ground || subsurface) && this.meshes.size > 0) {
+      let stamp = keyWorld.join();
+      for (const [id, m] of this.meshes) {
+        const mat = this.materials.get(id);
+        stamp += `|${id}:${m.serial}:${m.edits}:${mat?.blend ?? ''}:${mat?.opacity ?? ''}:${this.previews.get(id)?.join() ?? ''}`;
+      }
+      if (stamp !== this.shadowStamp || !this.shadowVP) {
+        this.shadowVP = this.renderShadow(keyWorld);
+        this.shadowStamp = stamp;
+      }
+      shadowMap = this.shadowVP;
+    }
     const shadowVP = L.shadows ? shadowMap : null;
     if (post) post.begin(width, height);
     else gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -1429,6 +1450,10 @@ export class GlRenderer {
   private shadowRange = 1;
   private postSettings: PostSettings = { ...NO_POST };
   private shadow: { fb: WebGLFramebuffer; tex: WebGLTexture; size: number } | null = null;
+  /** What the shadow map was last drawn from, and its light view-projection. */
+  private shadowStamp = '';
+  private shadowVP: Float32Array | null = null;
+  private uploads = 0;
   private shadowProgram: WebGLProgram | null = null;
   private reference: { tex: WebGLTexture; aspect: number } | null = null;
   private referencePlace: string | null = null;
