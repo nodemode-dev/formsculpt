@@ -2,6 +2,20 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.29.0 · 2026-12-09
+
+FormSculpt in a browser, with no engine service behind it, stays responsive while it sculpts and uses every core.
+
+### Changed
+
+- The browser engine now runs in its own worker instead of on the page's main thread. Remeshing, booleans, subdividing and every brush dab no longer freeze the window: in the same scene, a voxel remesh that held the page for 2.2 s now leaves it answering input within 0.13 s.
+- When the page is served cross-origin isolated (the headers `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`), the browser engine runs its parallel work on every core, as the desktop engine does: rendering views, bakes, voxel remeshing, face normals and stepping between subdivision levels. Without those headers it uses one core, still off the main thread.
+- While a brush dab is still being worked out, newer pointer moves replace one another instead of queuing behind it, so a slow dab never leaves the brush trailing the pen.
+
+### For developers
+
+- `./formsculpt engine wasm` also builds the threaded browser engine, `frontend/public/engine/fsc_engine_mt.wasm`, which needs `rustup component add rust-src` (now in `rust-toolchain.toml`). Without it the threaded build is skipped and the window uses the single-thread one.
+
 ## 1.28.0 · 2026-11-30
 
 Menus stay under the menu bar, are never taller than three quarters of the window, and show when there is more below.
