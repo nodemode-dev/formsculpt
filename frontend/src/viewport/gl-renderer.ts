@@ -373,6 +373,8 @@ interface GpuMesh {
   /** Vertices and triangles the GPU buffers have room for; topology deltas grow them with room to spare. */
   vroom: number;
   troom: number;
+  /** Vertices that stroke updates changed since the last upload: every update in a frame lands in one upload. */
+  dirty: { lo: number; hi: number; paint: boolean } | null;
 }
 
 /** A view of `n` items on `view`'s storage when it has room from its start, else a copy with half again as much. */
@@ -587,7 +589,7 @@ export class GlRenderer {
         if (x > hi[c]) hi[c] = x;
       }
     }
-    const gpu: GpuMesh = { vao, buffers: paintBuf ? [pos, nrm, idx, msk, paintBuf] : [pos, nrm, idx, msk], count: drawn.length, revision: mesh.revision, cpu, paintBuf, drawn, drawnTris, expanded: null, checker: null, paintTexture: null, paintMr: null, lo, hi, lines: null, vroom: cpu.mask.length, troom: drawn.length / 3 };
+    const gpu: GpuMesh = { vao, buffers: paintBuf ? [pos, nrm, idx, msk, paintBuf] : [pos, nrm, idx, msk], count: drawn.length, revision: mesh.revision, cpu, paintBuf, drawn, drawnTris, expanded: null, checker: null, paintTexture: null, paintMr: null, lo, hi, lines: null, vroom: cpu.mask.length, troom: drawn.length / 3, dirty: null };
     this.meshes.set(mesh.id, gpu);
     if (this.showGroups && groups) gpu.expanded = this.expand(gpu);
   }
@@ -832,6 +834,7 @@ export class GlRenderer {
     }
     if (hi < 0) return false;
     const gl = this.gl;
+    let painted = false;
     if (update.paint) {
       if (!cpu.paint) {
         const n = cpu.mask.length;
@@ -844,20 +847,38 @@ export class GlRenderer {
         m.buffers.push(m.paintBuf);
       } else {
         for (let k = 0; k < update.indices.length; k++) if (update.indices[k] < cpu.mask.length) cpu.paint.set(update.paint.subarray(k * PF, k * PF + PF), update.indices[k] * PF);
-        gl.bindBuffer(gl.ARRAY_BUFFER, m.paintBuf);
-        gl.bufferSubData(gl.ARRAY_BUFFER, lo * PF * 4, cpu.paint, lo * PF, (hi - lo + 1) * PF);
+        painted = true;
       }
     }
-    const [pos, nrm, , msk] = m.buffers;
-    gl.bindBuffer(gl.ARRAY_BUFFER, pos);
-    gl.bufferSubData(gl.ARRAY_BUFFER, lo * 12, cpu.positions, lo * 3, (hi - lo + 1) * 3);
-    gl.bindBuffer(gl.ARRAY_BUFFER, nrm);
-    gl.bufferSubData(gl.ARRAY_BUFFER, lo * 12, cpu.normals, lo * 3, (hi - lo + 1) * 3);
-    gl.bindBuffer(gl.ARRAY_BUFFER, msk);
-    gl.bufferSubData(gl.ARRAY_BUFFER, lo * 4, cpu.mask, lo, hi - lo + 1);
-    this.refreshExpanded(m);
+    const d = m.dirty;
+    m.dirty = d ? { lo: Math.min(d.lo, lo), hi: Math.max(d.hi, hi), paint: d.paint || painted } : { lo, hi, paint: painted };
     m.revision = update.revision;
     return true;
+  }
+
+  /** Uploads what stroke updates changed since the last upload, once per mesh; render and topology deltas call it
+   * first, so the GPU always draws, and a delta always lands on, every update that came before. */
+  flush(only?: GpuMesh): void {
+    const gl = this.gl;
+    for (const m of only ? [only] : this.meshes.values()) {
+      const d = m.dirty;
+      if (!d) continue;
+      m.dirty = null;
+      const { cpu } = m;
+      const n = d.hi - d.lo + 1;
+      if (d.paint && cpu.paint && m.paintBuf) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, m.paintBuf);
+        gl.bufferSubData(gl.ARRAY_BUFFER, d.lo * PF * 4, cpu.paint, d.lo * PF, n * PF);
+      }
+      const [pos, nrm, , msk] = m.buffers;
+      gl.bindBuffer(gl.ARRAY_BUFFER, pos);
+      gl.bufferSubData(gl.ARRAY_BUFFER, d.lo * 12, cpu.positions, d.lo * 3, n * 3);
+      gl.bindBuffer(gl.ARRAY_BUFFER, nrm);
+      gl.bufferSubData(gl.ARRAY_BUFFER, d.lo * 12, cpu.normals, d.lo * 3, n * 3);
+      gl.bindBuffer(gl.ARRAY_BUFFER, msk);
+      gl.bufferSubData(gl.ARRAY_BUFFER, d.lo * 4, cpu.mask, d.lo, n);
+      this.refreshExpanded(m);
+    }
   }
 
   /** Applies a dynamic topology stroke's delta in place, uploading only the runs it touched; false when this mesh
@@ -866,6 +887,7 @@ export class GlRenderer {
   patchTopology(d: TopologyDelta): boolean {
     const m = this.meshes.get(d.id);
     if (!m || m.expanded || m.checker) return false;
+    this.flush(m);
     const { cpu } = m;
     const oldV = cpu.mask.length;
     const oldT = cpu.indices.length / 3;
@@ -1001,6 +1023,7 @@ export class GlRenderer {
   render(camera: OrbitCamera, width: number, height: number): void {
     const gl = this.gl;
     if (gl.isContextLost()) return;
+    this.flush();
     const p = this.postSettings;
     const post = this.post && anyPost(p) ? this.post : null;
     // The key light: its world direction (from azimuth and elevation, about the view when it follows the camera).
