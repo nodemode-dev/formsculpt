@@ -2,6 +2,22 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.30.0 · 2026-12-09
+
+Dynamic topology, remeshing and big meshes are much faster in the desktop app and in the browser, and the browser now sits close to the app.
+
+### Changed
+
+- Dynamic topology strokes are about five times faster. On a 1.3 million triangle mesh, a 30-sample stroke went from 0.97 s to 0.19 s in the desktop engine and from 1.4 s to 0.27 s in the browser. Each dab used to rebuild the mesh's search structure and normals for the whole mesh; now it updates only what the brush changed.
+- The window no longer fetches and re-uploads the whole mesh after every dynamic topology dab. The engine sends only the triangles and vertices that changed (170 KB on average in testing, where the mesh above is about 66 MB), and the viewport patches them in place. During a dynamic topology stroke on a 327,000 triangle mesh in the browser, the window's own work fell from 10.4 s to 0.15 s.
+- Voxel remesh is faster: 2.9 s to 1.4 s in the desktop engine and 3.6 s to 2.3 s in the browser on the mesh above, with exactly the same result.
+- The mesh's search structure, used by every brush, pick and remesh, is built on every core.
+- The browser engine uses WebAssembly SIMD.
+
+### Fixed
+
+- After a stroke that changed the topology, the window could keep the stroke's mesh numbering while the engine had renumbered it, so the next stroke's changes could land on the wrong vertices. The window now fetches the mesh once when such a stroke ends.
+
 ## 1.29.0 · 2026-12-09
 
 FormSculpt in a browser, with no engine service behind it, stays responsive while it sculpts and uses every core.
