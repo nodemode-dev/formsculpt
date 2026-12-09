@@ -13,6 +13,9 @@ cd "$FSC_ROOT/native"
 target=wasm32-unknown-unknown
 sysroot="$(rustc --print sysroot)"
 out="$FSC_ROOT/native/target"
+# SIMD (every browser with WebAssembly threads has it, Safari from 16.4) speeds up glam's vector maths and the loops
+# LLVM vectorises; measured in the native log at 1.29.0.
+export RUSTFLAGS="-C target-feature=+simd128"
 if [ -d "$sysroot/lib/rustlib/$target/lib" ]; then
   cargo build -p fsc-wasm --lib --release --target "$target"
 elif [ -d "$sysroot/lib/rustlib/src/rust/library/std" ]; then
@@ -28,7 +31,7 @@ if [ ! -d "$sysroot/lib/rustlib/src/rust/library/std" ]; then
   fs_say "no rust-src (rustup component add rust-src): the threaded browser engine is skipped, the window uses the single-thread one"
   exit 0
 fi
-RUSTC_BOOTSTRAP=1 RUSTFLAGS="-C target-feature=+atomics,+bulk-memory,+mutable-globals -C link-arg=--shared-memory -C link-arg=--import-memory -C link-arg=--initial-memory=67108864 -C link-arg=--max-memory=4294967296 -C link-arg=--export=__wasm_init_tls -C link-arg=--export=__tls_size -C link-arg=--export=__tls_align -C link-arg=--export=__stack_pointer" \
+RUSTC_BOOTSTRAP=1 RUSTFLAGS="-C target-feature=+atomics,+bulk-memory,+mutable-globals,+simd128 -C link-arg=--shared-memory -C link-arg=--import-memory -C link-arg=--initial-memory=67108864 -C link-arg=--max-memory=4294967296 -C link-arg=--export=__wasm_init_tls -C link-arg=--export=__tls_size -C link-arg=--export=__tls_align -C link-arg=--export=__stack_pointer" \
   cargo build -p fsc-wasm --lib --release --target "$target" --features threads --target-dir "$out/wasm-threads" -Zbuild-std=std,panic_abort
 cp "$out/wasm-threads/$target/release/fsc_wasm.wasm" "$FSC_ROOT/frontend/public/engine/fsc_engine_mt.wasm"
 fs_say "threaded browser engine $(du -h "$FSC_ROOT/frontend/public/engine/fsc_engine_mt.wasm" | cut -f1) at frontend/public/engine/fsc_engine_mt.wasm"
