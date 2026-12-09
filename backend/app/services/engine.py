@@ -118,6 +118,11 @@ def stroke_sample(origin: list[float], direction: list[float], pressure: float, 
         return _engine.stroke_sample(origin, direction, pressure, tilt)
 
 
+def stroke_samples(samples: list[tuple[list[float], list[float], float, float]]) -> tuple[list[bool], bytes, bool]:
+    with _lock:
+        return _engine.stroke_samples(samples)
+
+
 def stroke_end() -> dict:
     with _lock:
         reply = json.loads(_engine.stroke_end())
