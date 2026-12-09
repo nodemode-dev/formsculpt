@@ -26,3 +26,7 @@ parallel = ["fsc-core/parallel", "fsc-topo/parallel", "fsc-paint/parallel"]
 [[bin]]
 name = "fsc-catalogue"
 path = "src/bin/catalogue.rs"
+
+[[bin]]
+name = "fsc-perf"
+path = "src/bin/perf.rs"

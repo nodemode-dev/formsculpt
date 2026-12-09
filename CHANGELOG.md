@@ -2,6 +2,108 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.36.0 · 2026-12-09
+
+Faster drawing with face groups, the UV checker and shadows on, and a first measurement of brushes on the GPU.
+
+### Changed
+
+- With face groups or the UV checker shown, strokes no longer redo the whole mesh's display copy every frame, only the part the brush changed: on a 1.3 million triangle mesh that work went from about 300 ms to under 40 ms over a stroke.
+- With shadows, the ground shadow or subsurface on, the shadow map is drawn again only when the light or a mesh changes, so orbiting with the light fixed in the scene draws each frame with one pass less.
+
+### Added
+
+- A WebGPU prototype of the Smooth brush and a benchmark that checks it against the engine's maths and times both (`frontend/e2e/gpu_smooth_bench.py`). It is not used by strokes yet.
+
+## 1.35.0 · 2026-12-09
+
+Faster smoothing, faster desktop builds on Intel and AMD, browser strokes that keep every sample, and a 64-bit browser engine for very large scenes.
+
+### Changed
+
+- Smooth and Relax are faster in the app and the browser (a fifth on the test mesh), with exactly the same result.
+- The desktop engine on Intel and AMD processors uses instructions every supported machine has: rendered views are up to a third faster, subdivision and dynamic topology about a tenth.
+- In the browser, a fast stroke no longer drops pen samples while the engine is busy: they are processed together, so the stroke matches the desktop app's.
+
+### Added
+
+- `./formsculpt engine pgo` builds the desktop engine with profile-guided optimisation (`FSC_PGO=1 ./build_app` for the desktop app).
+- `./formsculpt engine wasm64` builds a 64-bit browser engine that can use more than 4 GB, loaded with `?engine=wasm64` (Chrome and Firefox; single thread and a little slower than the default engine).
+
+## 1.34.0 · 2026-12-09
+
+The pause when you lift the pen after a dynamic topology stroke is gone, and the desktop app keeps up with a fast pen.
+
+### Changed
+
+- Lifting the pen after a dynamic topology stroke no longer rebuilds the mesh's search structures: on a 1.3 million triangle mesh the pause went from about 290 ms to 44 ms, with exactly the same result.
+- A long dynamic topology stroke no longer has an occasional 100 ms hitch partway through; it is now under 50 ms.
+- In the desktop app, pen samples that arrive while the engine is busy are processed together and sent back as one update: a burst of 120 draw samples finished in 149 ms instead of 356 ms.
+- The desktop app's engine service stays responsive while the engine works: during a voxel remesh it used to stop answering for over a second; now it answers within a few milliseconds.
+
+## 1.33.0 · 2026-12-09
+
+Brushes on subdivided and remeshed meshes are two to five times faster, in the desktop app and in the browser.
+
+### Changed
+
+- Subdivide, Voxel Remesh, Decimate, Quad Remesh and Field Remesh now number the new mesh's vertices by where they are, so the vertices under the brush sit together in memory. On a 1.3 million triangle sphere, a 60-sample draw stroke went from 197 ms to 91 ms in the app and from 315 ms to 130 ms in the browser; smooth from 1.2 s to 0.23 s and from 1.5 s to 0.38 s. Dynamic topology strokes and rendered views are about a third faster. The shape, mask and paint are unchanged; only the numbering differs.
+- The viewport uploads only the parts of the mesh a stroke changed. On a subdivided mesh it used to send most of the mesh to the GPU on every frame of a stroke: over one test stroke, 2.9 MB instead of 103 MB.
+
+## 1.32.0 · 2026-12-09
+
+A permanent sculpting benchmark for the app and the browser, and the viewport uploads a stroke's changes once per frame.
+
+### Added
+
+- `./formsculpt bench perf [small|full] [runs]` times one fixed sculpting sequence (subdivide, draw, clay and smooth strokes, a dynamic topology stroke with its pen down and pen up, the mesh payload, a rendered view and a voxel remesh) in the desktop engine and in both browser engine builds, and prints them side by side.
+- CI runs the benchmark on Linux and macOS and shows the timings in the job summary.
+
+### Changed
+
+- When several stroke updates arrive between two frames, the viewport now sends them to the GPU once instead of once each. With face groups or the UV checker shown, this also saves a whole-mesh refresh per extra update.
+
+## 1.31.0 · 2026-12-09
+
+Brushes and dynamic topology are faster again in the desktop app and in the browser, and the browser now runs most work within about 1.2 to 1.6 times the app's time.
+
+### Changed
+
+- Brush strokes do less bookkeeping per dab: draw and clay samples on a 1.3 million triangle mesh take about a fifth to a third less time in the app and in the browser than in 1.30.0, with exactly the same result.
+- Dynamic topology no longer rebuilds the mesh's connectivity or searches the whole mesh on every dab, only the part around the brush. A 30-sample stroke on the mesh above takes about 60 ms in the app (190 ms in 1.30.0, 970 ms in 1.29.0) and about 100 ms in the browser (270 ms in 1.30.0).
+- Dynamic topology gives the same result every time for the same stroke.
+- The browser engine is built with whole-program optimisation.
+
+## 1.30.0 · 2026-12-09
+
+Dynamic topology, remeshing and big meshes are much faster in the desktop app and in the browser, and the browser now sits close to the app.
+
+### Changed
+
+- Dynamic topology strokes are about five times faster. On a 1.3 million triangle mesh, a 30-sample stroke went from 0.97 s to 0.19 s in the desktop engine and from 1.4 s to 0.27 s in the browser. Each dab used to rebuild the mesh's search structure and normals for the whole mesh; now it updates only what the brush changed.
+- The window no longer fetches and re-uploads the whole mesh after every dynamic topology dab. The engine sends only the triangles and vertices that changed (170 KB on average in testing, where the mesh above is about 66 MB), and the viewport patches them in place. During a dynamic topology stroke on a 327,000 triangle mesh in the browser, the window's own work fell from 10.4 s to 0.15 s.
+- Voxel remesh is faster: 2.9 s to 1.4 s in the desktop engine and 3.6 s to 2.3 s in the browser on the mesh above, with exactly the same result.
+- The mesh's search structure, used by every brush, pick and remesh, is built on every core.
+- The browser engine uses WebAssembly SIMD.
+
+### Fixed
+
+- After a stroke that changed the topology, the window could keep the stroke's mesh numbering while the engine had renumbered it, so the next stroke's changes could land on the wrong vertices. The window now fetches the mesh once when such a stroke ends.
+
+## 1.29.0 · 2026-12-09
+
+FormSculpt in a browser, with no engine service behind it, stays responsive while it sculpts and uses every core.
+
+### Changed
+
+- The browser engine now runs in its own worker instead of on the page's main thread. Remeshing, booleans, subdividing and every brush dab no longer freeze the window: in the same scene, a voxel remesh that held the page for 2.2 s now leaves it answering input within 0.13 s.
+- When the page is served cross-origin isolated (the headers `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`), the browser engine runs its parallel work on every core, as the desktop engine does: rendering views, bakes, voxel remeshing, face normals and stepping between subdivision levels. Without those headers it uses one core, still off the main thread.
+- While a brush dab is still being worked out, newer pointer moves replace one another instead of queuing behind it, so a slow dab never leaves the brush trailing the pen.
+
+### For developers
+
+- `./formsculpt engine wasm` also builds the threaded browser engine, `frontend/public/engine/fsc_engine_mt.wasm`, which needs `rustup component add rust-src` (now in `rust-toolchain.toml`). Without it the threaded build is skipped and the window uses the single-thread one.
+
 ## 1.28.0 · 2026-11-30
 
 Menus stay under the menu bar, are never taller than three quarters of the window, and show when there is more below.

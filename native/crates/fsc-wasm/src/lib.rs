@@ -11,12 +11,15 @@ use std::cell::RefCell;
 use fsc_commands::Session;
 use serde_json::{json, Value};
 
+#[cfg(feature = "threads")]
+mod threads;
+
 thread_local! {
     static SESSION: RefCell<Session> = RefCell::new(Session::default());
     static OUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
 }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(target_family = "wasm")]
 #[link(wasm_import_module = "env")]
 extern "C" {
     fn fsc_log(ptr: *const u8, len: usize);
@@ -25,7 +28,7 @@ extern "C" {
 /// Sends a panic's message to the page before the module traps, so the window can say what went wrong.
 #[no_mangle]
 pub extern "C" fn fsc_init() {
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(target_family = "wasm")]
     std::panic::set_hook(Box::new(|info| {
         let text = info.to_string();
         // SAFETY: the page reads `len` bytes at `ptr` from this module's memory during the call.
@@ -161,6 +164,35 @@ pub extern "C" fn fsc_stroke_sample(ox: f32, oy: f32, oz: f32, dx: f32, dy: f32,
         Ok((hit, update, topology)) => {
             put(update);
             i32::from(hit) | (i32::from(topology) << 1)
+        }
+        Err(e) => {
+            put_json(json!(e));
+            -1
+        }
+    }
+}
+
+/// Several stroke samples as one call (fsc_commands::live::stroke_samples): the input holds eight little-endian
+/// floats a sample (origin, direction, pressure, tilt). -1 with the error JSON as output, else bit 0 set when any hit
+/// and bit 1 when the topology changed; the output is then the one update for all of them.
+///
+/// # Safety
+/// `samples` must be page input from `fsc_alloc`.
+#[no_mangle]
+pub unsafe extern "C" fn fsc_stroke_samples(samples: *const u8, len: usize) -> i32 {
+    let list: Vec<([f32; 3], [f32; 3], f32, f32)> = input(samples, len)
+        .as_chunks::<32>()
+        .0
+        .iter()
+        .map(|c| {
+            let f = |k: usize| f32::from_le_bytes([c[4 * k], c[4 * k + 1], c[4 * k + 2], c[4 * k + 3]]);
+            ([f(0), f(1), f(2)], [f(3), f(4), f(5)], f(6), f(7))
+        })
+        .collect();
+    match SESSION.with(|s| fsc_commands::live::stroke_samples(&mut s.borrow_mut(), &list)) {
+        Ok((hits, update, topology)) => {
+            put(update);
+            i32::from(hits.iter().any(|&h| h)) | (i32::from(topology) << 1)
         }
         Err(e) => {
             put_json(json!(e));

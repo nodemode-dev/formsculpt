@@ -1,5 +1,5 @@
-import { browserEngine, parseUpdate, type VertexUpdate } from './service';
-import type { WasmEngine } from './wasm';
+import { browserEngine, parseTopology, parseUpdate, type TopologyDelta, type VertexUpdate } from './service';
+import type { BrowserEngine, SampleResult } from './browser-engine';
 import { keyMessage } from '../io/window-key';
 
 export interface BrushState {
@@ -37,9 +37,14 @@ export interface StrokeResult {
   revision: number;
   /** Set when a Layer reset stroke found no active sculpt layer to reset. */
   no_active_layer?: boolean;
+  /** Set when the stroke changed the topology (the mesh was renumbered as it ended). */
+  topology?: boolean;
 }
 
 type Vec3 = [number, number, number];
+
+/** Browser engine samples allowed in flight; newer pointer moves replace the held one, so a slow dab never queues. */
+const MAX_IN_FLIGHT = 2;
 
 export class StrokeClient {
   private socket: WebSocket | null = null;
@@ -48,10 +53,15 @@ export class StrokeClient {
   private firstSeq = -1;
   private miss = false;
   private live = false;
+  /** Browser engine samples sent and not yet answered, and those held back while that is at the limit, which then go
+   * to the engine together as one call (as the desktop service batches what queues on its socket). */
+  private inFlight = 0;
+  private held: Record<string, unknown>[] = [];
   onUpdate: ((update: VertexUpdate) => void) | null = null;
   onEnd: ((result: StrokeResult | null) => void) | null = null;
   onError: ((message: string) => void) | null = null;
-  onTopology: ((objectId: number) => void) | null = null;
+  /** A topology change with its delta to apply in place, or null when the whole mesh must be fetched. */
+  onTopology: ((objectId: number, delta: TopologyDelta | null) => void) | null = null;
   private objectId = 0;
 
   private open(): Promise<WebSocket> {
@@ -86,46 +96,90 @@ export class StrokeClient {
 
   private receive(data: unknown): void {
     if (data instanceof ArrayBuffer) {
+      const delta = parseTopology(data);
+      if (delta) {
+        this.onTopology?.(this.objectId, delta);
+        return;
+      }
       const update = parseUpdate(data);
       if (update) this.onUpdate?.(update);
       return;
     }
-    let msg: { type: string; seq?: number; hit?: boolean; topology?: boolean; result?: { ok: boolean; result: StrokeResult | null }; message?: string };
+    let msg: { type: string; seq?: number; hit?: boolean; topology?: boolean; delta?: boolean; result?: { ok: boolean; result: StrokeResult | null }; message?: string };
     try {
       msg = JSON.parse(String(data));
     } catch {
       return;
     }
-    if (msg.type === 'sample' && msg.topology) this.onTopology?.(this.objectId);
+    // With a delta the topology change arrives as the next binary message; without one the mesh is fetched again.
+    if (msg.type === 'sample' && msg.topology && !msg.delta) this.onTopology?.(this.objectId, null);
     if (msg.type === 'sample' && msg.seq === this.firstSeq && msg.hit === false) this.miss = true;
     else if (msg.type === 'end') this.onEnd?.(msg.result?.ok ? msg.result.result : null);
     else if (msg.type === 'error') this.onError?.(msg.message ?? 'stroke error');
   }
 
-  /** With the browser engine there is no socket: each message runs in the page at once. */
-  private sendLocal(engine: WasmEngine, payload: Record<string, unknown>): void {
-    try {
-      if (payload.type === 'begin') {
-        const refused = engine.strokeBegin(payload.id as number, payload.brush as Record<string, unknown>);
-        if (refused) {
-          this.live = false;
-          this.onError?.(refused);
-        }
-      } else if (payload.type === 'sample') {
-        const r = engine.strokeSample(payload.origin as number[], payload.dir as number[], payload.pressure as number, payload.tilt as number);
-        if (r.error) return;
-        if (r.topology) this.onTopology?.(this.objectId);
-        if (payload.seq === this.firstSeq && !r.hit) this.miss = true;
-        const update = r.update ? parseUpdate(r.update) : null;
-        if (update) this.onUpdate?.(update);
-      } else if (payload.type === 'end') {
-        const reply = engine.strokeEnd();
-        this.onEnd?.(reply.ok ? (reply.result as StrokeResult | null) : null);
-      }
-    } catch (err) {
+  /** With the browser engine there is no socket: each message goes to the engine worker, which answers in order, as
+   * the socket does. */
+  private sendLocal(engine: BrowserEngine, payload: Record<string, unknown>, flush = false): void {
+    const failed = (err: Error): void => {
       this.live = false;
-      this.onError?.(String((err as Error).message ?? err));
+      this.onError?.(String(err.message ?? err));
+    };
+    if (payload.type === 'sample' && !flush && payload.seq !== this.firstSeq && this.inFlight >= MAX_IN_FLIGHT) {
+      this.held.push(payload);
+      return;
     }
+    if (payload.type === 'end' && this.held.length > 0) this.sendHeld(engine, failed);
+    if (payload.type === 'begin') {
+      this.held = [];
+      void engine.strokeBegin(payload.id as number, payload.brush as Record<string, unknown>).then((refused) => {
+        if (!refused) return;
+        this.live = false;
+        this.onError?.(refused);
+      }, failed);
+    } else if (payload.type === 'sample') {
+      const seq = payload.seq;
+      this.inFlight += 1;
+      const settled = (): void => {
+        this.inFlight -= 1;
+        if (this.held.length > 0) this.sendHeld(engine, failed);
+      };
+      void engine
+        .strokeSample(payload.origin as number[], payload.dir as number[], payload.pressure as number, payload.tilt as number)
+        .then((r) => {
+          if (r.error) return;
+          if (seq === this.firstSeq && !r.hit) this.miss = true;
+          this.applySample(r);
+        }, failed)
+        .finally(settled);
+    } else if (payload.type === 'end') {
+      void engine.strokeEnd().then((reply) => this.onEnd?.(reply.ok ? (reply.result as StrokeResult | null) : null), failed);
+    }
+  }
+
+  /** Sends every held sample to the engine as one call, with one update back for all of them. */
+  private sendHeld(engine: BrowserEngine, failed: (err: Error) => void): void {
+    const batch = this.held;
+    this.held = [];
+    this.inFlight += 1;
+    void engine
+      .strokeSamples(batch.map((p): [number[], number[], number, number] => [p.origin as number[], p.dir as number[], p.pressure as number, p.tilt as number]))
+      .then((r) => {
+        if (!r.error) this.applySample(r);
+      }, failed)
+      .finally(() => {
+        this.inFlight -= 1;
+        if (this.held.length > 0) this.sendHeld(engine, failed);
+      });
+  }
+
+  private applySample(r: SampleResult): void {
+    if (r.topology) {
+      this.onTopology?.(this.objectId, r.update ? parseTopology(r.update) : null);
+      return;
+    }
+    const update = r.update ? parseUpdate(r.update) : null;
+    if (update) this.onUpdate?.(update);
   }
 
   private send(payload: Record<string, unknown>): void {

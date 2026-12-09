@@ -1,7 +1,7 @@
 import { VERSION } from './version';
 import { el, revealApp, saveBlob, setAttr, setText } from './ui/dom';
 import { browserEngine, dispatch, fetchBooleanPreview, fetchTriplanarPreview, fetchCatalogue, fetchFile, fetchMesh, fetchVersion, lightboxOpen, lightboxPreview, lightboxProjects, lightboxSave, postBody, postJson, uploadFile, useBrowserEngine, type ObjectSummary, type SceneSummary } from './engine/service';
-import { WasmEngine } from './engine/wasm';
+import { BrowserEngine } from './engine/browser-engine';
 import { dataUrl, HostLink } from './host';
 import { inDesktop, saveNative } from './ui/desktop';
 
@@ -2047,13 +2047,16 @@ class SceneView {
     shell.radius.addEventListener('input', holdRadius);
     this.strokes.onEnd = (r) => {
       this.strokeSeed += 1;
-      // Under the preview the revision stays behind, so the refresh fetches the smoothed result.
-      if (r && !this.smoothPreview) this.viewport.renderer.setRevision(r.id, r.revision);
+      // Under the preview the revision stays behind, so the refresh fetches the smoothed result; after a topology
+      // stroke too, since the engine renumbers the mesh when the stroke ends.
+      if (r && !this.smoothPreview && !r.topology) this.viewport.renderer.setRevision(r.id, r.revision);
       if (r?.no_active_layer) this.note(t('Layer reset needs an active sculpt layer'));
       void this.refresh();
     };
     this.strokes.onError = (m) => this.note(m);
-    this.strokes.onTopology = (id) => this.refetch(id);
+    this.strokes.onTopology = (id, delta) => {
+      if (this.smoothPreview || !delta || !this.viewport.patchTopology(delta)) this.refetch(id);
+    };
     shell.topoButtons.forEach((b) =>
       this.on(b, () => {
         const args = JSON.parse(b.dataset.args ?? '{}') as Record<string, unknown>;
@@ -7223,16 +7226,18 @@ async function poll(shell: Shell): Promise<void> {
 
 /**
  * Picks the engine before anything asks it: the engine service when it answers, otherwise the browser engine
- * (frontend/public/engine/fsc_engine.wasm) so the window still sculpts on its own. ?engine=wasm or ?engine=service
- * forces one.
+ * (frontend/public/engine/fsc_engine.wasm, or fsc_engine_mt.wasm on its threads when the page is cross-origin
+ * isolated), run in its own worker, so the window still sculpts on its own. ?engine=wasm or ?engine=service
+ * forces one; ?engine=wasm64 forces the 64-bit browser engine (fsc_engine64.wasm), for scenes past 4 GiB.
  */
 async function chooseEngine(): Promise<boolean> {
   const want = new URLSearchParams(location.search).get('engine');
+  const forced = want === 'wasm' || want === 'wasm64';
   if (want === 'service') return false;
-  if (want !== 'wasm' && (await fetchVersion())) return false;
-  const engine = await WasmEngine.load();
+  if (!forced && (await fetchVersion())) return false;
+  const engine = await BrowserEngine.load(want === 'wasm64');
   if (engine) useBrowserEngine(engine);
-  return !!engine && want !== 'wasm';
+  return !!engine && !forced;
 }
 
 const NO_TYPING = new Set(['checkbox', 'radio', 'range', 'button', 'file', 'color', 'submit', 'reset']);

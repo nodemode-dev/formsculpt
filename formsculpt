@@ -13,8 +13,10 @@ usage: ./formsculpt [command] [options]
   backend             boot the backend only
   frontend            boot the frontend only
   engine build        build the Rust engine workspace (native, wasm, python targets as available)
+  engine pgo          engine build with profile-guided optimisation, trained on the sculpting suite here
   engine check        cargo check and clippy over the engine workspace
   engine wasm         build the browser engine to frontend/public/engine (the window's engine with no service)
+  engine wasm64       build the 64-bit browser engine (scenes past 4 GiB; the window loads it with ?engine=wasm64)
   build               production build of the frontend into frontend/dist
   serve               serve the built frontend from the backend on 127.0.0.1:8260
   freeze              freeze the backend into the Tauri sidecar binary
@@ -23,6 +25,8 @@ usage: ./formsculpt [command] [options]
   doctor              check the toolchain, installs and ports
   test [all|engine|service|e2e]  run the engine and service tests (all), one suite, or the window smoke test (e2e, needs boot)
   bench [level]       time mesh build, normals, BVH, raycasts and brush-radius queries (icosphere level, default 8)
+  bench perf [small|full] [runs]
+                      time the sculpting suite natively and in each browser engine build, side by side
   mcp                 formsculpt over MCP's stdio transport (starts the engine if it is not running)
   script FILE [JSON]  run a Python script with fsc.call(command, **args), on the running engine or its own
   i18n extract|check  collect the English interface strings, or report each language table's coverage
@@ -44,8 +48,10 @@ case "$cmd" in
     [ $# -gt 0 ] && shift
     case "$sub" in
       build) exec setup/engine_build "$@" ;;
+      pgo) exec setup/engine_pgo "$@" ;;
       check) exec setup/engine_check "$@" ;;
       wasm) exec setup/engine_wasm "$@" ;;
+      wasm64) exec setup/engine_wasm64 "$@" ;;
       *) usage; exit 2 ;;
     esac ;;
   build) exec setup/build_frontend "$@" ;;

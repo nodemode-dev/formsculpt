@@ -105,6 +105,9 @@ pub struct Session {
     pub(crate) clipboard: Option<selection_cmds::Clip>,
     /// The images held on the Spotlight with their placement over the view; not in the undo history or projects.
     pub spotlight: spotlight_cmds::Spotlight,
+    /// What a live window holds of a dynamic topology stroke's object, which the stroke's topology deltas are built
+    /// against (live::topology_bytes).
+    pub(crate) live_sent: Option<live::Sent>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]

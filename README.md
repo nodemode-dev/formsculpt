@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img alt="version 1.28.0" src="https://img.shields.io/badge/version-1.28.0-eef0f4?style=flat-square">
+  <img alt="version 1.36.0" src="https://img.shields.io/badge/version-1.36.0-eef0f4?style=flat-square">
   <img alt="Rust" src="https://img.shields.io/badge/rust-1.99.1-f97316?style=flat-square&logo=rust&logoColor=white">
   <img alt="TypeScript" src="https://img.shields.io/badge/typescript-vite-3178c6?style=flat-square">
   <img alt="macOS, Windows, Linux" src="https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-native-2f7bf5?style=flat-square">
@@ -147,7 +147,7 @@ cd formsculpt
 ./formsculpt                # backend on 8260, web UI at http://localhost:5260
 ```
 
-To run with no service, build the browser engine with `./formsculpt engine wasm`, start `./formsculpt frontend`, and open `http://localhost:5260/?engine=wasm`. On Windows use `formsculpt_oc_install.bat` and `formsculpt.bat`. `./formsculpt desktop dev` opens the desktop window instead.
+To run with no service, build the browser engine with `./formsculpt engine wasm`, start `./formsculpt frontend`, and open `http://localhost:5260/?engine=wasm`. The browser engine runs in its own worker, so the window stays responsive while it works. It uses every core when the page is served cross-origin isolated (`Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`, as the dev server sends) and one core otherwise. The threaded build needs `rustup component add rust-src`. On Windows use `formsculpt_oc_install.bat` and `formsculpt.bat`. `./formsculpt desktop dev` opens the desktop window instead.
 
 > [!IMPORTANT]
 > **Status:** released. FormSculpt is built and bundled for macOS, Windows and Linux and has been tested on all three. See [`CHANGELOG.md`](CHANGELOG.md).

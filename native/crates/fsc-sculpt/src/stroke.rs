@@ -7,6 +7,10 @@ use glam::{Mat3, Vec2, Vec3};
 use crate::alpha::Alpha;
 use crate::brush::{BrushKind, BrushSettings};
 
+/// The stroke's per-vertex maps, read and written for every vertex of every dab (fsc_core::ids). Their keys are
+/// sorted wherever order matters, so the faster hash changes no result.
+type VertexMap<V> = fsc_core::ids::IdMap<V>;
+
 #[derive(Debug, Clone, Default)]
 pub struct VertexEdit {
     pub indices: Vec<u32>,
@@ -138,10 +142,14 @@ pub struct Stroke {
     transforms: Vec<Mat3>,
     last: Option<Vec3>,
     lazy_point: Option<Vec3>,
-    before: HashMap<u32, ([f32; 3], f32, Paint)>,
+    before: VertexMap<([f32; 3], f32, Paint)>,
     changed: Vec<u32>,
+    /// Triangles dynamic topology rewrote in place since `drain_rewritten`, for a live window's delta.
+    rewritten: Vec<u32>,
     grab: Option<Grab>,
     found: Vec<u32>,
+    /// Smoothing's per-vertex scratch: one more than the vertex's place in the dab, 0 outside it; cleared after each dab.
+    local_of: Vec<u32>,
     snapshot: Option<(Mesh, Vec<f32>)>,
     topology_dirty: bool,
     topology_changed: bool,
@@ -164,12 +172,12 @@ pub struct Stroke {
     last_normal: Vec3,
     tilt: f32,
     /// With paint layers: the paint target's values before the stroke, and which target that was.
-    layer_before: HashMap<u32, LayerPaint>,
+    layer_before: VertexMap<LayerPaint>,
     paint_target: Option<Option<usize>>,
     /// Layer brush: per vertex the offset accumulated so far this stroke and the direction it rises along.
-    layer_acc: HashMap<u32, (f32, Vec3)>,
+    layer_acc: VertexMap<(f32, Vec3)>,
     /// Layer reset: per vertex the active layer's contribution at first touch and the share of it still left.
-    reset_left: HashMap<u32, (Vec3, f32)>,
+    reset_left: VertexMap<(Vec3, f32)>,
     /// Nudge: the surface as it was when the stroke began, which slid vertices are put back onto.
     nudge_surface: Option<(Mesh, fsc_core::Bvh)>,
     /// Set when a layer reset ran with no active sculpt layer.
@@ -182,9 +190,9 @@ pub struct Stroke {
     /// Protect group: the group under each symmetry copy's first dab.
     group_at: Vec<Option<u32>>,
     /// Accumulate off: per vertex the largest move one dab gave it.
-    dab_max: HashMap<u32, f32>,
+    dab_max: VertexMap<f32>,
     /// Texture painting: each texel's paint before the stroke first touched it.
-    tex_before: HashMap<u32, Paint>,
+    tex_before: VertexMap<Paint>,
 }
 
 pub enum StrokeEdit {
@@ -220,26 +228,28 @@ impl Stroke {
             jitter: (0.0, 1.0),
             last_normal: Vec3::Y,
             tilt: 0.0,
-            layer_before: HashMap::new(),
+            layer_before: VertexMap::default(),
             paint_target: None,
-            layer_acc: HashMap::new(),
-            reset_left: HashMap::new(),
+            layer_acc: VertexMap::default(),
+            reset_left: VertexMap::default(),
             nudge_surface: None,
             no_active_layer: false,
             view: settings.view_dir.and_then(|d| Vec3::from_array(d).try_normalize()),
             sharp: None,
             group_at: vec![None; transforms.len()],
-            dab_max: HashMap::new(),
-            tex_before: HashMap::new(),
+            dab_max: VertexMap::default(),
+            tex_before: VertexMap::default(),
             planes,
             snake_prev: None,
             transforms,
             last: None,
             lazy_point: None,
-            before: HashMap::new(),
+            before: VertexMap::default(),
             changed: Vec::new(),
+            rewritten: Vec::new(),
             grab: None,
             found: Vec::new(),
+            local_of: Vec::new(),
             snapshot: None,
             topology_dirty: false,
             topology_changed: false,
@@ -447,24 +457,35 @@ impl Stroke {
         let reach = self.settings.radius + first.distance(last) * 0.5;
         let max_edge = self.settings.dyntopo_size.unwrap_or(self.settings.radius * frac.clamp(0.05, 1.0)).max(1e-5);
         let mut splits = 0;
+        let mut collapsed = 0;
         let (passes, relaxes) = self.settings.dyntopo_mode.passes();
         let method = self.settings.dyntopo_method;
         let protect = self.settings.dyntopo_protect_mask;
+        let triangles_before = object.mesh.triangle_count();
+        // The tree as of this dab: refine and collapse look up the triangles near the brush in it, plus what they add
+        // or rewrite, instead of scanning the whole mesh. A collapse moves a vertex by under a fifth of max_edge.
+        let mut live = fsc_topo::Live { bvh: &object.bvh, since: triangles_before, pad: max_edge, rewritten: Vec::new() };
         for k in 0..self.transforms.len() {
             let at = self.settings.symmetry.place(self.transforms[k], mid);
             if method != crate::brush::DyntopoMethod::Collapse {
-                splits += fsc_topo::refine_sphere_protected(&mut object.mesh, &mut object.mask, at, reach, max_edge, passes, protect);
+                splits += fsc_topo::refine_sphere_tracked(&mut object.mesh, &mut object.mask, at, reach, max_edge, passes, protect, &mut live);
             }
             if method != crate::brush::DyntopoMethod::Subdivide {
-                splits += fsc_topo::collapse_sphere(&mut object.mesh, &mut object.mask, at, reach, max_edge * 0.4);
+                collapsed += fsc_topo::collapse_sphere_in_place(&mut object.mesh, &mut object.mask, at, reach, max_edge * 0.4, &mut live);
             }
         }
+        let rewritten = live.rewritten;
+        self.rewritten.extend(rewritten.iter().map(|r| r.0));
+        splits += collapsed;
         if splits > 0 {
             object.mesh.uvs.clear();
             object.mesh.groups.clear();
             object.mesh.hidden.clear();
             object.mesh.quads = false;
-            object.retopologize();
+            // Splits only rewrite and append, and collapses leave dead faces in place until `finish`, so no triangle
+            // is renumbered during the stroke: the adjacency is patched and the tree refit and extended rather than
+            // either being built again.
+            object.retopologize_appended(triangles_before, &rewritten);
             let mut region = Vec::new();
             for k in 0..self.transforms.len() {
                 let mut found = Vec::new();
@@ -480,6 +501,8 @@ impl Stroke {
             object.topology.ring_vertices(&region, &mut ring);
             object.topology.update_normals(&mut object.mesh, &ring);
             object.refit_vertices(&region);
+            // Everything this step moved or re-shaded, so a live window can be sent the change (live::topology_bytes).
+            self.changed.extend_from_slice(&ring);
             self.topology_dirty = true;
             self.topology_changed = true;
         }
@@ -877,30 +900,60 @@ impl Stroke {
                 let edge = if count > 0 { sum / count as f32 } else { 0.0 };
                 if edge > 0.0 { ((r * 0.2 / edge).powi(2).round() as usize).clamp(1, 64) } else { 1 }
             };
+            // The passes run on a local copy: the dab's vertices first, then the neighbours outside the dab (which
+            // stay put), each vertex's neighbours looked up once per dab as indices into it (through `local_of`), so
+            // a pass reads contiguous memory, no adjacency and no branch. Same sums in the same order: the result is
+            // bit for bit the one the passes over the mesh gave.
+            let n = found.len();
+            self.local_of.resize(object.mesh.vertex_count(), 0);
+            let mut cur: Vec<Vec3> = found.iter().map(|&v| object.mesh.position(v)).collect();
+            let mut held: Vec<u32> = found.clone();
+            for (k, &v) in found.iter().enumerate() {
+                self.local_of[v as usize] = k as u32 + 1;
+            }
+            let mut offsets: Vec<u32> = Vec::with_capacity(n + 1);
+            let mut refs: Vec<u32> = Vec::with_capacity(n * 6);
+            offsets.push(0);
+            for &v in found.iter() {
+                for &w in object.topology.neighbors_of(v) {
+                    let slot = &mut self.local_of[w as usize];
+                    if *slot == 0 {
+                        cur.push(object.mesh.position(w));
+                        held.push(w);
+                        *slot = cur.len() as u32;
+                    }
+                    refs.push(*slot - 1);
+                }
+                offsets.push(refs.len() as u32);
+            }
+            for &v in &held {
+                self.local_of[v as usize] = 0;
+            }
+            let pull: Vec<f32> = found.iter().enumerate().map(|(k, &v)| (weights[k] * amount).min(1.0) * free(object, v, hid) * 0.6).collect();
+            let mut targets = vec![Vec3::ZERO; n];
             for _ in 0..passes {
-                let targets: Vec<Vec3> = found
-                    .iter()
-                    .map(|&v| {
-                        let nb = object.topology.neighbors_of(v);
-                        let p = object.mesh.position(v);
-                        if nb.is_empty() {
-                            return p;
-                        }
-                        let avg = nb.iter().map(|&w| object.mesh.position(w)).sum::<Vec3>() / nb.len() as f32;
+                for k in 0..n {
+                    let nb = &refs[offsets[k] as usize..offsets[k + 1] as usize];
+                    let p = cur[k];
+                    targets[k] = if nb.is_empty() {
+                        p
+                    } else {
+                        let avg = nb.iter().map(|&r| cur[r as usize]).sum::<Vec3>() / nb.len() as f32;
                         if relax {
-                            let n = Vec3::from_array(object.mesh.normals[v as usize]);
+                            let nrm = Vec3::from_array(object.mesh.normals[found[k] as usize]);
                             let d = avg - p;
-                            p + (d - n * d.dot(n))
+                            p + (d - nrm * d.dot(nrm))
                         } else {
                             avg
                         }
-                    })
-                    .collect();
-                for (k, &v) in found.iter().enumerate() {
-                    let w = (weights[k] * amount).min(1.0) * free(object, v, hid);
-                    let p = object.mesh.position(v);
-                    object.mesh.positions[v as usize] = p.lerp(targets[k], w * 0.6).to_array();
+                    };
                 }
+                for k in 0..n {
+                    cur[k] = cur[k].lerp(targets[k], pull[k]);
+                }
+            }
+            for (k, &v) in found.iter().enumerate() {
+                object.mesh.positions[v as usize] = cur[k].to_array();
             }
         } else if s.kind == BrushKind::LayerReset {
             // The layer's delta only changes when the stroke ends, so each vertex keeps its contribution from first
@@ -1184,16 +1237,25 @@ impl Stroke {
 
     pub fn drain_changed(&mut self) -> Vec<u32> {
         let mut out = std::mem::take(&mut self.changed);
-        out.sort_unstable();
-        out.dedup();
+        fsc_core::sort::sort_dedup(&mut out);
+        out
+    }
+
+    /// The triangles dynamic topology rewrote in place since the last call, ascending (new ones are appended).
+    pub fn drain_rewritten(&mut self) -> Vec<u32> {
+        let mut out = std::mem::take(&mut self.rewritten);
+        fsc_core::sort::sort_dedup(&mut out);
         out
     }
 
     pub fn finish(self, object: &mut Object) -> StrokeEdit {
         if self.topology_changed {
             if let Some((mesh, mask)) = self.snapshot {
-                if fsc_topo::compact(&mut object.mesh, &mut object.mask) > 0 {
-                    object.retopologize();
+                let tri_map = fsc_topo::drop_degenerate_map(&mut object.mesh);
+                let vert_map = fsc_topo::compact_map(&mut object.mesh, &mut object.mask);
+                let dropped = object.mesh.triangle_count() < tri_map.len();
+                if dropped || object.mesh.vertex_count() < vert_map.len() {
+                    object.retopologize_compacted(&tri_map, &vert_map);
                 }
                 object.revision += 1;
                 return StrokeEdit::Topology { mesh, mask };

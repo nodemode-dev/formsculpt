@@ -216,6 +216,45 @@ impl Object {
         self.bvh = Bvh::build(&self.mesh);
     }
 
+    /// As `retopologize`, after a change that only rewrote triangles in place (`rewritten`, each with its corners
+    /// before) and appended triangles and vertices, with nothing removed or renumbered (edge splits, collapses that
+    /// leave dead faces): the adjacency is patched for the vertices those triangles touch (`Topology::patch`) and the
+    /// tree refit and extended (`Bvh::append`) instead of both being built again, each until its patches pass a
+    /// sixteenth of the mesh; normals are left to the caller, which updates the region it changed.
+    pub fn retopologize_appended(&mut self, triangles_before: usize, rewritten: &[(u32, [u32; 3])]) {
+        if !self.has_uvs() {
+            self.texture = None;
+        }
+        self.mesh.normals.resize(self.mesh.vertex_count(), [0.0, 1.0, 0.0]);
+        if self.mesh.has_paint() {
+            self.mesh.ensure_paint();
+        }
+        self.mask.resize(self.mesh.vertex_count(), 0.0);
+        self.topology.patch(&self.mesh, rewritten, triangles_before);
+        if self.topology.patched_len() > (self.mesh.vertex_count() / 16).max(4096) {
+            self.topology = self.topology.flattened(self.mesh.vertex_count());
+        }
+        let old: Vec<u32> = rewritten.iter().map(|r| r.0).filter(|&t| (t as usize) < triangles_before).collect();
+        self.bvh.append(&self.mesh, triangles_before, old);
+    }
+
+    /// As `retopologize`, after the triangles and then the vertices were renumbered with nothing else changed (the
+    /// end of a dynamic topology stroke: dead faces dropped, unused vertices compacted): the adjacency and the tree
+    /// follow the maps (`Topology::compacted`, `Bvh::compact`) instead of being built again, and the normals, which
+    /// only moved with their vertices, stay.
+    pub fn retopologize_compacted(&mut self, tri_map: &[u32], vert_map: &[u32]) {
+        if !self.has_uvs() {
+            self.texture = None;
+        }
+        self.mesh.normals.resize(self.mesh.vertex_count(), [0.0, 1.0, 0.0]);
+        if self.mesh.has_paint() {
+            self.mesh.ensure_paint();
+        }
+        self.mask.resize(self.mesh.vertex_count(), 0.0);
+        self.topology = self.topology.compacted(&self.mesh, tri_map, vert_map);
+        self.bvh.compact(&self.mesh, tri_map);
+    }
+
     pub fn replace_mesh(&mut self, mesh: Mesh, mask: Vec<f32>) -> (Mesh, Vec<f32>) {
         let old_mesh = std::mem::replace(&mut self.mesh, mesh);
         let old_mask = std::mem::replace(&mut self.mask, mask);

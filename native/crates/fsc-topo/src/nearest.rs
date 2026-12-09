@@ -52,12 +52,27 @@ pub fn nearest_point(bvh: &Bvh, mesh: &Mesh, p: Vec3, max_dist: f32) -> Option<(
 }
 
 pub fn nearest_feature(bvh: &Bvh, mesh: &Mesh, p: Vec3, max_dist: f32) -> Option<(Vec3, u32, [f32; 3], f32)> {
-    if bvh.nodes.is_empty() {
+    if bvh.nodes.is_empty() && bvh.pending.is_empty() {
         return None;
     }
     let mut best_d2 = max_dist * max_dist;
     let mut best: Option<(Vec3, u32, [f32; 3])> = None;
-    let mut stack = vec![0usize];
+    let try_triangle = |t: u32, best: &mut Option<(Vec3, u32, [f32; 3])>, best_d2: &mut f32| {
+        let [ia, ib, ic] = mesh.triangle(t as usize);
+        let (q, bary) = closest_on_triangle(p, mesh.position(ia), mesh.position(ib), mesh.position(ic));
+        let d2 = q.distance_squared(p);
+        if d2 < *best_d2 {
+            *best_d2 = d2;
+            *best = Some((q, t, bary));
+        }
+    };
+    for &t in &bvh.pending {
+        try_triangle(t, &mut best, &mut best_d2);
+    }
+    let mut stack = fsc_core::bvh::NodeStack::new(0);
+    if bvh.nodes.is_empty() {
+        stack.pop();
+    }
     while let Some(ni) = stack.pop() {
         let node = &bvh.nodes[ni];
         if node.bounds.distance_sq_to(p) > best_d2 {
@@ -65,13 +80,7 @@ pub fn nearest_feature(bvh: &Bvh, mesh: &Mesh, p: Vec3, max_dist: f32) -> Option
         }
         if Bvh::is_leaf(node) {
             for &t in &bvh.tris[node.first as usize..(node.first + node.count) as usize] {
-                let [ia, ib, ic] = mesh.triangle(t as usize);
-                let (q, bary) = closest_on_triangle(p, mesh.position(ia), mesh.position(ib), mesh.position(ic));
-                let d2 = q.distance_squared(p);
-                if d2 < best_d2 {
-                    best_d2 = d2;
-                    best = Some((q, t, bary));
-                }
+                try_triangle(t, &mut best, &mut best_d2);
             }
         } else {
             let (l, r) = (node.first as usize, node.first as usize + 1);

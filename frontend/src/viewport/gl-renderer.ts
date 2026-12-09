@@ -1,4 +1,4 @@
-import { PAINT_FLOATS, type MeshBuffers, type VertexUpdate } from '../engine/service';
+import { PAINT_FLOATS, type MeshBuffers, type TopologyDelta, type VertexUpdate } from '../engine/service';
 import type { OrbitCamera } from './camera';
 import { mipChain, type EnvImage } from './environment';
 import { invert, lookAt, multiply, ortho } from './math';
@@ -370,6 +370,52 @@ interface GpuMesh {
   /** Edges for the wireframe overlay, built when it is first shown; they share the position buffer, so strokes move
    * them too. */
   lines: { vao: WebGLVertexArrayObject; buf: WebGLBuffer; count: number } | null;
+  /** Vertices and triangles the GPU buffers have room for; topology deltas grow them with room to spare. */
+  vroom: number;
+  troom: number;
+  /** The vertex lists of the stroke updates since the last upload, and whether any carried paint: every update in a
+   * frame lands in one upload of the runs they touched. */
+  dirty: { verts: Uint32Array[]; paint: boolean } | null;
+  /** Each vertex's corners in `drawn` (`list[start[v]..start[v + 1]]`), built the first time a stroke changes a mesh
+   * shown through a de-indexed copy; cleared when a topology delta replaces `drawn`. */
+  cornersOf: { start: Uint32Array; list: Uint32Array } | null;
+  /** Which upload this is, and how many updates and deltas it took since: what the shadow map was drawn from. */
+  serial: number;
+  edits: number;
+}
+
+/** A view of `n` items on `view`'s storage when it has room from its start, else a copy with half again as much. */
+function roomy<T extends Float32Array | Uint32Array>(view: T, n: number, make: (size: number) => T): T {
+  const room = view.buffer.byteLength / view.BYTES_PER_ELEMENT;
+  if (view.byteOffset === 0 && room >= n) return new (view.constructor as new (b: ArrayBufferLike, o: number, l: number) => T)(view.buffer, 0, n);
+  const out = make(Math.ceil(n * 1.5));
+  out.set(view.subarray(0, Math.min(view.length, n)) as never);
+  return out.subarray(0, n) as T;
+}
+
+/** Sorted item indices as runs to upload: items closer than 64 apart share a run, and past 256 runs it is one. */
+function runs(sorted: Uint32Array, extra: [number, number] | null): [number, number][] {
+  const out: [number, number][] = [];
+  for (let k = 0; k < sorted.length; k++) {
+    const v = sorted[k];
+    const last = out[out.length - 1];
+    if (last && v - last[1] <= 64) last[1] = Math.max(last[1], v);
+    else out.push([v, v]);
+  }
+  if (extra && extra[1] >= extra[0]) out.push(extra);
+  if (out.length <= 256) return out;
+  return [[Math.min(...out.map((r) => r[0])), Math.max(...out.map((r) => r[1]))]];
+}
+
+/** Each of `n` vertices' corners in `drawn`, as offsets and one list. */
+function cornerLists(drawn: Uint32Array, n: number): { start: Uint32Array; list: Uint32Array } {
+  const start = new Uint32Array(n + 1);
+  for (let k = 0; k < drawn.length; k++) if (drawn[k] < n) start[drawn[k] + 1]++;
+  for (let v = 0; v < n; v++) start[v + 1] += start[v];
+  const fill = start.slice(0, n);
+  const list = new Uint32Array(start[n]);
+  for (let k = 0; k < drawn.length; k++) if (drawn[k] < n) list[fill[drawn[k]]++] = k;
+  return { start, list };
 }
 
 interface Expanded {
@@ -561,7 +607,7 @@ export class GlRenderer {
         if (x > hi[c]) hi[c] = x;
       }
     }
-    const gpu: GpuMesh = { vao, buffers: paintBuf ? [pos, nrm, idx, msk, paintBuf] : [pos, nrm, idx, msk], count: drawn.length, revision: mesh.revision, cpu, paintBuf, drawn, drawnTris, expanded: null, checker: null, paintTexture: null, paintMr: null, lo, hi, lines: null };
+    const gpu: GpuMesh = { vao, buffers: paintBuf ? [pos, nrm, idx, msk, paintBuf] : [pos, nrm, idx, msk], count: drawn.length, revision: mesh.revision, cpu, paintBuf, drawn, drawnTris, expanded: null, checker: null, paintTexture: null, paintMr: null, lo, hi, lines: null, vroom: cpu.mask.length, troom: drawn.length / 3, dirty: null, cornersOf: null, serial: ++this.uploads, edits: 0 };
     this.meshes.set(mesh.id, gpu);
     if (this.showGroups && groups) gpu.expanded = this.expand(gpu);
   }
@@ -621,18 +667,48 @@ export class GlRenderer {
     }
   }
 
-  private refreshExpanded(m: GpuMesh): void {
+  /** Brings the de-indexed copies up to date with the CPU arrays after the sorted vertices `verts` changed: only their
+   * corners (through `cornersOf`), uploaded by runs, rather than every corner of the mesh. */
+  private refreshExpanded(m: GpuMesh, verts: Uint32Array): void {
+    if (!m.expanded && !m.checker) return;
     const gl = this.gl;
+    const { start, list } = m.cornersOf ?? (m.cornersOf = cornerLists(m.drawn, m.cpu.mask.length));
+    let total = 0;
+    for (let i = 0; i < verts.length; i++) if (verts[i] + 1 < start.length) total += start[verts[i] + 1] - start[verts[i]];
+    const touched = new Uint32Array(total);
+    let at = 0;
+    for (let i = 0; i < verts.length; i++) {
+      const v = verts[i];
+      if (v + 1 >= start.length) continue;
+      touched.set(list.subarray(start[v], start[v + 1]), at);
+      at += start[v + 1] - start[v];
+    }
+    touched.sort();
+    const { positions, normals, mask } = m.cpu;
+    const spans = runs(touched, null);
     for (const ex of [m.expanded, m.checker]) {
       if (!ex) continue;
-      this.fillExpanded(m, ex);
+      for (let i = 0; i < touched.length; i++) {
+        const k = touched[i];
+        const v = m.drawn[k];
+        ex.pos[k * 3] = positions[v * 3];
+        ex.pos[k * 3 + 1] = positions[v * 3 + 1];
+        ex.pos[k * 3 + 2] = positions[v * 3 + 2];
+        ex.nrm[k * 3] = normals[v * 3];
+        ex.nrm[k * 3 + 1] = normals[v * 3 + 1];
+        ex.nrm[k * 3 + 2] = normals[v * 3 + 2];
+        ex.msk[k] = mask[v];
+      }
       const [pos, nrm, msk] = ex.buffers;
-      gl.bindBuffer(gl.ARRAY_BUFFER, pos);
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, ex.pos);
-      gl.bindBuffer(gl.ARRAY_BUFFER, nrm);
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, ex.nrm);
-      gl.bindBuffer(gl.ARRAY_BUFFER, msk);
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, ex.msk);
+      for (const [lo, hi] of spans) {
+        const c = hi - lo + 1;
+        gl.bindBuffer(gl.ARRAY_BUFFER, pos);
+        gl.bufferSubData(gl.ARRAY_BUFFER, lo * 12, ex.pos, lo * 3, c * 3);
+        gl.bindBuffer(gl.ARRAY_BUFFER, nrm);
+        gl.bufferSubData(gl.ARRAY_BUFFER, lo * 12, ex.nrm, lo * 3, c * 3);
+        gl.bindBuffer(gl.ARRAY_BUFFER, msk);
+        gl.bufferSubData(gl.ARRAY_BUFFER, lo * 4, ex.msk, lo, c);
+      }
     }
   }
 
@@ -806,6 +882,7 @@ export class GlRenderer {
     }
     if (hi < 0) return false;
     const gl = this.gl;
+    let painted = false;
     if (update.paint) {
       if (!cpu.paint) {
         const n = cpu.mask.length;
@@ -818,19 +895,123 @@ export class GlRenderer {
         m.buffers.push(m.paintBuf);
       } else {
         for (let k = 0; k < update.indices.length; k++) if (update.indices[k] < cpu.mask.length) cpu.paint.set(update.paint.subarray(k * PF, k * PF + PF), update.indices[k] * PF);
-        gl.bindBuffer(gl.ARRAY_BUFFER, m.paintBuf);
-        gl.bufferSubData(gl.ARRAY_BUFFER, lo * PF * 4, cpu.paint, lo * PF, (hi - lo + 1) * PF);
+        painted = true;
       }
     }
-    const [pos, nrm, , msk] = m.buffers;
-    gl.bindBuffer(gl.ARRAY_BUFFER, pos);
-    gl.bufferSubData(gl.ARRAY_BUFFER, lo * 12, cpu.positions, lo * 3, (hi - lo + 1) * 3);
-    gl.bindBuffer(gl.ARRAY_BUFFER, nrm);
-    gl.bufferSubData(gl.ARRAY_BUFFER, lo * 12, cpu.normals, lo * 3, (hi - lo + 1) * 3);
-    gl.bindBuffer(gl.ARRAY_BUFFER, msk);
-    gl.bufferSubData(gl.ARRAY_BUFFER, lo * 4, cpu.mask, lo, hi - lo + 1);
-    this.refreshExpanded(m);
+    const d = m.dirty ?? (m.dirty = { verts: [], paint: false });
+    d.verts.push(update.indices);
+    d.paint ||= painted;
     m.revision = update.revision;
+    m.edits++;
+    return true;
+  }
+
+  /** Uploads what stroke updates changed since the last upload, once per mesh; render and topology deltas call it
+   * first, so the GPU always draws, and a delta always lands on, every update that came before. */
+  flush(only?: GpuMesh): void {
+    const gl = this.gl;
+    for (const m of only ? [only] : this.meshes.values()) {
+      const d = m.dirty;
+      if (!d) continue;
+      m.dirty = null;
+      const { cpu } = m;
+      const all = new Uint32Array(d.verts.reduce((total, v) => total + v.length, 0));
+      let at = 0;
+      for (const v of d.verts) {
+        all.set(v, at);
+        at += v.length;
+      }
+      all.sort();
+      const n = cpu.mask.length;
+      const [pos, nrm, , msk] = m.buffers;
+      for (const [lo, top] of runs(all, null)) {
+        if (lo >= n) break;
+        const hi = Math.min(top, n - 1);
+        const c = hi - lo + 1;
+        if (d.paint && cpu.paint && m.paintBuf) {
+          gl.bindBuffer(gl.ARRAY_BUFFER, m.paintBuf);
+          gl.bufferSubData(gl.ARRAY_BUFFER, lo * PF * 4, cpu.paint, lo * PF, c * PF);
+        }
+        gl.bindBuffer(gl.ARRAY_BUFFER, pos);
+        gl.bufferSubData(gl.ARRAY_BUFFER, lo * 12, cpu.positions, lo * 3, c * 3);
+        gl.bindBuffer(gl.ARRAY_BUFFER, nrm);
+        gl.bufferSubData(gl.ARRAY_BUFFER, lo * 12, cpu.normals, lo * 3, c * 3);
+        gl.bindBuffer(gl.ARRAY_BUFFER, msk);
+        gl.bufferSubData(gl.ARRAY_BUFFER, lo * 4, cpu.mask, lo, c);
+      }
+      this.refreshExpanded(m, all);
+    }
+  }
+
+  /** Applies a dynamic topology stroke's delta in place, uploading only the runs it touched; false when this mesh
+   * cannot take one (hidden faces, the face group or UV checker copies, a delta that shrinks it), and the caller
+   * fetches the whole mesh instead. */
+  patchTopology(d: TopologyDelta): boolean {
+    const m = this.meshes.get(d.id);
+    if (!m || m.expanded || m.checker) return false;
+    this.flush(m);
+    const { cpu } = m;
+    const oldV = cpu.mask.length;
+    const oldT = cpu.indices.length / 3;
+    const [nV, nT] = [d.vertexCount, d.triangleCount];
+    if (m.drawn.length !== cpu.indices.length || nV < oldV || nT < oldT || !!d.paint !== !!cpu.paint) return false;
+    const floats = (n: number): Float32Array => new Float32Array(n);
+    cpu.positions = roomy(cpu.positions, nV * 3, floats);
+    cpu.normals = roomy(cpu.normals, nV * 3, floats);
+    cpu.mask = roomy(cpu.mask, nV, floats);
+    if (cpu.paint) cpu.paint = roomy(cpu.paint, nV * PF, floats);
+    for (let k = 0; k < d.indices.length; k++) {
+      const v = d.indices[k];
+      if (v >= nV) continue;
+      cpu.positions.set(d.positions.subarray(k * 3, k * 3 + 3), v * 3);
+      cpu.normals.set(d.normals.subarray(k * 3, k * 3 + 3), v * 3);
+      cpu.mask[v] = d.mask[k];
+      if (cpu.paint && d.paint) cpu.paint.set(d.paint.subarray(k * PF, k * PF + PF), v * PF);
+      for (let c = 0; c < 3; c++) {
+        const x = d.positions[k * 3 + c];
+        if (x < m.lo[c]) m.lo[c] = x;
+        if (x > m.hi[c]) m.hi[c] = x;
+      }
+    }
+    const indices = roomy(m.drawn, nT * 3, (n) => new Uint32Array(n));
+    for (let k = 0; k < d.triangles.length; k++) if (d.triangles[k] < nT) indices.set(d.corners.subarray(k * 3, k * 3 + 3), d.triangles[k] * 3);
+    cpu.indices = indices;
+    m.drawn = indices;
+    m.cornersOf = null;
+    m.count = indices.length;
+    cpu.groups = null;
+    m.drawnTris = roomy(m.drawnTris, nT, (n) => new Uint32Array(n));
+    for (let t = oldT; t < nT; t++) m.drawnTris[t] = t;
+    const gl = this.gl;
+    const send = (target: number, buf: WebGLBuffer | null, data: Float32Array | Uint32Array, stride: number, grow: boolean, spans: [number, number][]): void => {
+      gl.bindBuffer(target, buf);
+      if (grow) {
+        gl.bufferData(target, data.buffer.byteLength, gl.DYNAMIC_DRAW);
+        gl.bufferSubData(target, 0, data);
+        return;
+      }
+      for (const [a, b] of spans) gl.bufferSubData(target, a * stride * 4, data, a * stride, (b - a + 1) * stride);
+    };
+    const [pos, nrm, idx, msk] = m.buffers;
+    const vgrow = nV > m.vroom;
+    const vspans = vgrow ? [] : runs(d.indices, null);
+    send(gl.ARRAY_BUFFER, pos, cpu.positions, 3, vgrow, vspans);
+    send(gl.ARRAY_BUFFER, nrm, cpu.normals, 3, vgrow, vspans);
+    send(gl.ARRAY_BUFFER, msk, cpu.mask, 1, vgrow, vspans);
+    if (cpu.paint) send(gl.ARRAY_BUFFER, m.paintBuf, cpu.paint, PF, vgrow, vspans);
+    if (vgrow) m.vroom = Math.floor(Math.min(cpu.positions.buffer.byteLength / 12, cpu.normals.buffer.byteLength / 12, cpu.mask.buffer.byteLength / 4, cpu.paint ? cpu.paint.buffer.byteLength / (PF * 4) : Infinity));
+    const tgrow = nT > m.troom;
+    gl.bindVertexArray(m.vao);
+    send(gl.ELEMENT_ARRAY_BUFFER, idx, indices, 3, tgrow, tgrow ? [] : runs(d.triangles, null));
+    gl.bindVertexArray(null);
+    if (tgrow) m.troom = indices.buffer.byteLength / 12;
+    if (m.lines) {
+      gl.deleteBuffer(m.lines.buf);
+      gl.deleteVertexArray(m.lines.vao);
+      m.lines = null;
+    }
+    m.revision = d.revision;
+    m.edits++;
     return true;
   }
 
@@ -881,6 +1062,8 @@ export class GlRenderer {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([128, 128, 128, 255]));
     this.lineProgram = null;
     this.shadow = null;
+    this.shadowVP = null;
+    this.shadowStamp = '';
     this.shadowProgram = null;
     this.groundProgram = null;
     this.groundVao = null;
@@ -906,6 +1089,7 @@ export class GlRenderer {
   render(camera: OrbitCamera, width: number, height: number): void {
     const gl = this.gl;
     if (gl.isContextLost()) return;
+    this.flush();
     const p = this.postSettings;
     const post = this.post && anyPost(p) ? this.post : null;
     // The key light: its world direction (from azimuth and elevation, about the view when it follows the camera).
@@ -921,7 +1105,21 @@ export class GlRenderer {
     const keyWorld = L.keyFollowsView ? toWorld(dir) : dir;
     // Subsurface reads thickness from the key light's depth map, so the map is drawn for it too.
     const subsurface = [...this.materials.entries()].some(([id, m]) => m.subsurface > 0 && this.meshes.has(id));
-    const shadowMap = (L.shadows || L.ground || subsurface) && this.meshes.size > 0 ? this.renderShadow(keyWorld) : null;
+    // The map depends only on the light and the meshes, so a frame that moved neither (an orbit with the key light
+    // fixed in the world, a gizmo hover, a panel change) reuses it instead of drawing every triangle again.
+    let shadowMap: Float32Array | null = null;
+    if ((L.shadows || L.ground || subsurface) && this.meshes.size > 0) {
+      let stamp = keyWorld.join();
+      for (const [id, m] of this.meshes) {
+        const mat = this.materials.get(id);
+        stamp += `|${id}:${m.serial}:${m.edits}:${mat?.blend ?? ''}:${mat?.opacity ?? ''}:${this.previews.get(id)?.join() ?? ''}`;
+      }
+      if (stamp !== this.shadowStamp || !this.shadowVP) {
+        this.shadowVP = this.renderShadow(keyWorld);
+        this.shadowStamp = stamp;
+      }
+      shadowMap = this.shadowVP;
+    }
     const shadowVP = L.shadows ? shadowMap : null;
     if (post) post.begin(width, height);
     else gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -1252,6 +1450,10 @@ export class GlRenderer {
   private shadowRange = 1;
   private postSettings: PostSettings = { ...NO_POST };
   private shadow: { fb: WebGLFramebuffer; tex: WebGLTexture; size: number } | null = null;
+  /** What the shadow map was last drawn from, and its light view-projection. */
+  private shadowStamp = '';
+  private shadowVP: Float32Array | null = null;
+  private uploads = 0;
   private shadowProgram: WebGLProgram | null = null;
   private reference: { tex: WebGLTexture; aspect: number } | null = null;
   private referencePlace: string | null = null;

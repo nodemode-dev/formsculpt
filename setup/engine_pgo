@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Builds the desktop engine with profile-guided optimisation: an instrumented build of the sculpting suite runs once
+# on this machine (the profile is per architecture, so train where you build), its profile is merged, and
+# setup/engine_build then builds the engine and the python module with it. About 2 minutes more than a plain build.
+set -e
+source "$(dirname "$0")/lib.sh"
+command -v cargo >/dev/null 2>&1 || fs_die "cargo not found; install Rust from https://rustup.rs"
+cd "$FSC_ROOT/native"
+rustup component add llvm-tools >/dev/null 2>&1 || fs_die "could not add the llvm-tools component (rustup component add llvm-tools)"
+host="$(rustc -vV | sed -n 's/^host: //p')"
+profdata="$(rustc --print sysroot)/lib/rustlib/$host/bin/llvm-profdata"
+[ -x "$profdata" ] || [ -x "$profdata.exe" ] || fs_die "llvm-profdata not found in the toolchain"
+# A RUSTFLAGS replaces native/.cargo/config.toml's target level, so the same level goes in here.
+level=""
+case "$host" in x86_64-*) level="-Ctarget-cpu=x86-64-v2" ;; esac
+raw="$FSC_ROOT/native/target/pgo/raw"
+merged="$FSC_ROOT/native/target/pgo/merged.profdata"
+rm -rf "$raw"
+mkdir -p "$raw"
+fs_say "instrumented build of the sculpting suite"
+RUSTFLAGS="$level -Cprofile-generate=$raw" CARGO_TARGET_DIR="$FSC_ROOT/native/target/pgo/gen" cargo build --release -q -p fsc-commands --bin fsc-perf
+fs_say "training run"
+"$FSC_ROOT/native/target/pgo/gen/release/fsc-perf" small 1 >/dev/null
+"$profdata" merge -o "$merged" "$raw"
+fs_say "profile at $merged"
+export RUSTFLAGS="${RUSTFLAGS:+$RUSTFLAGS }$level -Cprofile-use=$merged -Cllvm-args=-no-pgo-warn-mismatch"
+exec "$FSC_ROOT/setup/engine_build" "$@"

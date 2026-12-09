@@ -24,7 +24,7 @@ mod zmodel;
 pub use build::{lathe, silhouette_mesh, skeleton_mesh, triplanar_solid, tube, Ball};
 pub use decimate::{decimate, decimate_with, DecimateOptions};
 pub use deform::{deform, lattice_box, lattice_deform, merge, split_parts, Deformer};
-pub use dyntopo::{collapse_sphere, compact, refine_sphere, refine_sphere_protected};
+pub use dyntopo::{collapse_sphere, collapse_sphere_in_place, compact, compact_map, drop_degenerate, drop_degenerate_map, refine_sphere, refine_sphere_protected, refine_sphere_tracked, Live};
 pub use edges::{boundary_edges, edge_faces, Edge};
 pub use holes::fill_holes;
 pub use manifold::split_nonmanifold;

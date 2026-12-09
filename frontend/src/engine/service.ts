@@ -1,15 +1,15 @@
-import type { WasmEngine } from './wasm';
+import type { BrowserEngine } from './browser-engine';
 
 /** The browser engine when the window runs without the engine service; null while the service is in use. */
-let local: WasmEngine | null = null;
+let local: BrowserEngine | null = null;
 
 /** Sends every engine call from here on to the browser engine instead of the service. */
-export function useBrowserEngine(engine: WasmEngine): void {
+export function useBrowserEngine(engine: BrowserEngine): void {
   local = engine;
 }
 
 /** The browser engine in use, or null when the window talks to the engine service. */
-export function browserEngine(): WasmEngine | null {
+export function browserEngine(): BrowserEngine | null {
   return local;
 }
 
@@ -104,6 +104,38 @@ export interface VertexUpdate {
   paint: Float32Array | null;
 }
 
+/** A dynamic topology stroke's change to what the window holds (FSCT, native/crates/fsc-commands/src/live.rs
+ * topology_bytes): the vertex records as a VertexUpdate, the object's new vertex and triangle counts, and the
+ * rewritten or appended triangles with their three corners each. */
+export interface TopologyDelta extends VertexUpdate {
+  vertexCount: number;
+  triangleCount: number;
+  triangles: Uint32Array;
+  corners: Uint32Array;
+}
+
+export function parseTopology(buffer: ArrayBuffer): TopologyDelta | null {
+  if (buffer.byteLength < 28) return null;
+  const head = new DataView(buffer, 0, 28);
+  if (String.fromCharCode(head.getUint8(0), head.getUint8(1), head.getUint8(2), head.getUint8(3)) !== 'FSCT') return null;
+  const [vertexCount, triangleCount, revision, id, nv, nt] = [4, 8, 12, 16, 20, 24].map((at) => head.getUint32(at, true));
+  let offset = 28;
+  const take = <T>(make: (o: number) => T, bytes: number): T => {
+    const out = make(offset);
+    offset += bytes;
+    return out;
+  };
+  const indices = take((o) => new Uint32Array(buffer, o, nv), nv * 4);
+  const positions = take((o) => new Float32Array(buffer, o, nv * 3), nv * 12);
+  const normals = take((o) => new Float32Array(buffer, o, nv * 3), nv * 12);
+  const mask = take((o) => new Float32Array(buffer, o, nv), nv * 4);
+  const painted = nv > 0 && buffer.byteLength - offset - nt * 16 >= nv * PAINT_FLOATS * 4;
+  const paint = painted ? take((o) => new Float32Array(buffer, o, nv * PAINT_FLOATS), nv * PAINT_FLOATS * 4) : null;
+  const triangles = take((o) => new Uint32Array(buffer, o, nt), nt * 4);
+  const corners = take((o) => new Uint32Array(buffer, o, nt * 3), nt * 12);
+  return { id, revision, indices, positions, normals, mask, paint, vertexCount, triangleCount, triangles, corners };
+}
+
 export function parseUpdate(buffer: ArrayBuffer): VertexUpdate | null {
   const head = new DataView(buffer, 0, 16);
   if (String.fromCharCode(head.getUint8(0), head.getUint8(1), head.getUint8(2), head.getUint8(3)) !== 'FSCU') return null;
@@ -135,7 +167,7 @@ export async function fetchVersion(signal?: AbortSignal): Promise<Version | null
 }
 
 export async function dispatch<T>(name: string, args: Record<string, unknown> = {}): Promise<Reply<T>> {
-  if (local) return local.dispatch(name, args) as Reply<T>;
+  if (local) return (await local.dispatch(name, args)) as Reply<T>;
   try {
     const response = await fetch('/api/engine/dispatch', {
       method: 'POST',
@@ -162,7 +194,7 @@ export interface ImportOptions {
 export async function uploadFile<T>(file: Blob, name: string, options: ImportOptions = {}): Promise<Reply<T>> {
   if (local) {
     const bytes = new Uint8Array(await file.arrayBuffer());
-    return (name.toLowerCase().endsWith('.fsc') ? local.open(bytes) : local.importFile(name, bytes, { ...options })) as Reply<T>;
+    return (await (name.toLowerCase().endsWith('.fsc') ? local.open(bytes) : local.importFile(name, bytes, { ...options }))) as Reply<T>;
   }
   try {
     const form = new FormData();
@@ -180,25 +212,25 @@ export async function uploadFile<T>(file: Blob, name: string, options: ImportOpt
 }
 
 /** A service file route answered by the browser engine: the project, exports, baked maps and view pictures. */
-function localFile(engine: WasmEngine, path: string): Blob | string {
+async function localFile(engine: BrowserEngine, path: string): Promise<Blob | string> {
   const url = new URL(path, location.origin);
   const q = url.searchParams;
   const bytes = (r: Uint8Array | string, type: string): Blob | string => (typeof r === 'string' ? r : new Blob([r as BlobPart], { type }));
-  if (url.pathname === '/api/engine/project') return bytes(engine.save(), 'application/x-formsculpt');
+  if (url.pathname === '/api/engine/project') return bytes(await engine.save(), 'application/x-formsculpt');
   if (url.pathname === '/api/engine/export') {
     const ids = q.get('ids');
     const options: Record<string, unknown> = {};
     if (q.has('scale')) options.scale = Number(q.get('scale'));
     if (q.has('up_axis')) options.up_axis = q.get('up_axis');
     if (q.get('triangulate') === 'true') options.triangulate = true;
-    return bytes(engine.exportFile(`export.${q.get('format') ?? 'glb'}`, ids ? ids.split(',').map(Number) : null, options), 'application/octet-stream');
+    return bytes(await engine.exportFile(`export.${q.get('format') ?? 'glb'}`, ids ? ids.split(',').map(Number) : null, options), 'application/octet-stream');
   }
   const maps = /^\/api\/engine\/maps\/(\d+)$/.exec(url.pathname);
-  if (maps) return bytes(engine.maps(Number(maps[1])), 'application/zip');
+  if (maps) return bytes(await engine.maps(Number(maps[1])), 'application/zip');
   if (url.pathname === '/api/engine/view') {
     const args: Record<string, unknown> = {};
     for (const [k, v] of q) args[k] = ['width', 'height', 'samples', 'bounces', 'aperture'].includes(k) ? Number(v) : k === 'denoise' ? v === 'true' : v;
-    const reply = engine.dispatch('get_view', args);
+    const reply = await engine.dispatch('get_view', args);
     if (!reply.ok) return reply.error?.message ?? 'render failed';
     const raw = atob((reply.result as { png_base64: string }).png_base64);
     const png = new Uint8Array(raw.length);
@@ -303,7 +335,7 @@ export async function postBody<T>(path: string, body: unknown): Promise<Reply<T>
 /** An object's mesh; with `smooth` 1 to 3, a dynamic-subdivision preview of it for display (the sculpted mesh unchanged). */
 export async function fetchMesh(id: number, smooth = 0): Promise<MeshBuffers | null> {
   if (local) {
-    const buffer = local.mesh(id, smooth);
+    const buffer = await local.mesh(id, smooth);
     return buffer ? parseMesh(id, buffer) : null;
   }
   try {
@@ -319,7 +351,7 @@ export async function fetchMesh(id: number, smooth = 0): Promise<MeshBuffers | n
 /** Live Boolean: the exact result of `a op b` as mesh buffers (id 0) to draw in their place, or the refusal's message. */
 export async function fetchBooleanPreview(a: number, b: number, op: string): Promise<MeshBuffers | string> {
   if (local) {
-    const result = local.booleanPreview(a, b, op);
+    const result = await local.booleanPreview(a, b, op);
     return typeof result === 'string' ? result : (parseMesh(0, result) ?? 'the preview could not be read');
   }
   try {
@@ -341,7 +373,7 @@ export async function fetchBooleanPreview(a: number, b: number, op: string): Pro
 /** The solid a triplanar's masks make now (drawn as renderer id `as`), or the refusal's message. */
 export async function fetchTriplanarPreview(id: number, resolution: number, as: number): Promise<MeshBuffers | string> {
   if (local) {
-    const result = local.triplanarPreview(id, resolution);
+    const result = await local.triplanarPreview(id, resolution);
     return typeof result === 'string' ? result : (parseMesh(as, result) ?? 'the preview could not be read');
   }
   try {
@@ -363,7 +395,7 @@ export async function fetchTriplanarPreview(id: number, resolution: number, as: 
 
 /** The engine's catalogue of commands (for keys and menus), or null when it cannot be reached. */
 export async function fetchCatalogue<T>(): Promise<T | null> {
-  if (local) return local.catalogue() as T;
+  if (local) return (await local.catalogue()) as T;
   try {
     const res = await fetch('/api/engine/catalogue');
     return res.ok ? ((await res.json()) as T) : null;

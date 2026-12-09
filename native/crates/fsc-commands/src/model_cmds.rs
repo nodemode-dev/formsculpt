@@ -59,8 +59,10 @@ pub(crate) fn quad_remesh(s: &mut Session, args: &Value) -> Result<Value, Comman
     }
     .map_err(|e| CommandError::new("remesh_failed", e))?;
     let quads = out.mesh.triangle_count() / 2;
-    let mask = vec![0.0; out.mesh.vertex_count()];
-    let mut reply = apply(s, id, "Quad Remesh", out.mesh, mask)?;
+    let mut mesh = out.mesh;
+    let mut mask = vec![0.0; mesh.vertex_count()];
+    mesh.localize(&mut mask);
+    let mut reply = apply(s, id, "Quad Remesh", mesh, mask)?;
     reply["quads"] = json!(quads);
     reply["ms"] = json!(started.elapsed().as_millis());
     Ok(reply)
@@ -106,8 +108,10 @@ pub(crate) fn field_remesh(s: &mut Session, args: &Value) -> Result<Value, Comma
     let out = fsc_topo::field_remesh_guided(&object.mesh, &object.bvh, opts, &guides).map_err(|e| CommandError::new("remesh_failed", e))?;
     let quads = out.mesh.triangle_count() / 2;
     let open = fsc_topo::boundary_edges(&out.mesh).len();
-    let mask = vec![0.0; out.mesh.vertex_count()];
-    let mut reply = apply(s, id, "Field Remesh", out.mesh, mask)?;
+    let mut mesh = out.mesh;
+    let mut mask = vec![0.0; mesh.vertex_count()];
+    mesh.localize(&mut mask);
+    let mut reply = apply(s, id, "Field Remesh", mesh, mask)?;
     reply["quads"] = json!(quads);
     reply["hard_edges"] = json!(out.hard_edges);
     reply["holes_filled"] = json!(out.holes_filled);

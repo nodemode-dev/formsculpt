@@ -1,3 +1,4 @@
+import asyncio
 import json
 import os
 import tempfile
@@ -284,26 +285,74 @@ async def stroke(socket: WebSocket) -> None:
         await socket.send_json({"type": "error", "message": "the engine module is not built; run ./formsculpt engine build"})
         await socket.close()
         return
+    # A reader queues messages while the engine works, and the samples queued by then run as one engine call with one
+    # update: a fast pen no longer waits a thread hop and a socket round per sample.
+    inbox: asyncio.Queue = asyncio.Queue()
+
+    async def read() -> None:
+        try:
+            while True:
+                await inbox.put(await socket.receive_json())
+        except Exception:
+            await inbox.put(None)
+
+    reader = asyncio.create_task(read())
     active = False
     try:
-        while True:
-            message = await socket.receive_json()
-            kind = message.get("type")
-            try:
-                if kind == "begin":
-                    await run_in_threadpool(engine.stroke_begin, int(message["id"]), dict(message.get("brush") or {}))
-                    active = True
-                elif kind == "sample" and active:
-                    hit, update, topology = await run_in_threadpool(engine.stroke_sample, _vec(message["origin"]), _vec(message["dir"]), float(message.get("pressure", 1.0)), float(message.get("tilt", 0.0)))
-                    await socket.send_json({"type": "sample", "seq": message.get("seq"), "hit": hit, "topology": topology})
-                    if len(update) > 16:
-                        await socket.send_bytes(update)
-                elif kind == "end" and active:
-                    active = False
-                    result = await run_in_threadpool(engine.stroke_end)
-                    await socket.send_json({"type": "end", "result": result})
-            except (KeyError, ValueError, TypeError) as exc:
-                await socket.send_json({"type": "error", "message": str(exc)})
+        connected = True
+        while connected:
+            batch = [await inbox.get()]
+            while not inbox.empty() and len(batch) < STROKE_BATCH:
+                batch.append(inbox.get_nowait())
+            k = 0
+            while k < len(batch):
+                message = batch[k]
+                if message is None:
+                    connected = False
+                    break
+                kind = message.get("type")
+                run = 1
+                try:
+                    if kind == "begin":
+                        await run_in_threadpool(engine.stroke_begin, int(message["id"]), dict(message.get("brush") or {}))
+                        active = True
+                    elif kind == "sample" and active:
+                        while k + run < len(batch) and batch[k + run] is not None and batch[k + run].get("type") == "sample":
+                            run += 1
+                        await _stroke_samples(socket, batch[k : k + run])
+                    elif kind == "end" and active:
+                        active = False
+                        result = await run_in_threadpool(engine.stroke_end)
+                        await socket.send_json({"type": "end", "result": result})
+                except (KeyError, ValueError, TypeError) as exc:
+                    await socket.send_json({"type": "error", "message": str(exc)})
+                k += run
     except WebSocketDisconnect:
+        pass
+    finally:
+        reader.cancel()
         if active:
             await run_in_threadpool(engine.stroke_end)
+
+
+STROKE_BATCH = 16
+
+
+async def _stroke_samples(socket: WebSocket, messages: list[dict]) -> None:
+    """Runs queued samples as one engine call and answers each, the last with the topology flag, then sends the one
+    update (an FSCT delta when the topology changed, which the window then patches in instead of refetching)."""
+    samples = []
+    for m in list(messages):
+        try:
+            samples.append((_vec(m["origin"]), _vec(m["dir"]), float(m.get("pressure", 1.0)), float(m.get("tilt", 0.0))))
+        except (KeyError, ValueError, TypeError) as exc:
+            messages.remove(m)
+            await socket.send_json({"type": "error", "message": str(exc)})
+    if not samples:
+        return
+    hits, update, topology = await run_in_threadpool(engine.stroke_samples, samples)
+    for i, m in enumerate(messages):
+        last = i == len(messages) - 1
+        await socket.send_json({"type": "sample", "seq": m.get("seq"), "hit": hits[i], "topology": topology and last, "delta": topology and last and len(update) > 16})
+    if len(update) > 16:
+        await socket.send_bytes(update)

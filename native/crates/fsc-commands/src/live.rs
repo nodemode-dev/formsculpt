@@ -113,29 +113,103 @@ pub fn stroke_begin(s: &mut Session, id: u32, settings: &Value) -> Result<(), Co
         brush.dyntopo_size = None;
     }
     let alpha = crate::stroke_alpha(s, settings)?;
+    s.live_sent = brush.dyntopo.is_some().then(|| Sent { triangles: object.mesh.triangle_count(), vertices: object.mesh.vertex_count() });
     let mut stroke = Stroke::new(brush);
     stroke.set_alpha(alpha);
     s.stroke = Some((id, stroke));
     Ok(())
 }
 
-/// One stroke sample along a ray: whether it hit, the FSCU update of the vertices it changed (empty when the topology
-/// changed, since the whole mesh must then be fetched again), and whether the topology changed.
+/// The triangle and vertex counts a live window holds of a dynamic topology stroke's object.
+#[derive(Debug, Default)]
+pub struct Sent {
+    triangles: usize,
+    vertices: usize,
+}
+
+/// The FSCT topology delta against what the window holds, which it then holds: magic, the object's vertex and
+/// triangle counts, revision, id, the counts of vertex and triangle records, then the vertex records (indices,
+/// positions, normals, mask and, when painted, paint, as FSCU lays them out) and the triangle records (indices, then
+/// three corners each). `rewritten` is every triangle the stroke rewrote in place since the last delta, ascending
+/// (Stroke::drain_rewritten); the appended ones follow from the counts. Empty when triangles were removed, since the
+/// window must then fetch the whole mesh.
+pub fn topology_bytes(object: &Object, sent: &mut Sent, changed: &[u32], rewritten: &[u32]) -> Vec<u8> {
+    let m = &object.mesh;
+    let (old, now) = (sent.triangles, m.triangle_count());
+    if now < old {
+        return Vec::new();
+    }
+    let mut tris: Vec<u32> = rewritten.iter().copied().filter(|&t| (t as usize) < old).collect();
+    tris.extend(old as u32..now as u32);
+    let mut verts: Vec<u32> = changed.to_vec();
+    verts.extend(tris.iter().flat_map(|&t| m.triangle(t as usize)));
+    verts.extend(sent.vertices as u32..m.vertex_count() as u32);
+    fsc_core::sort::sort_dedup(&mut verts);
+    sent.triangles = now;
+    sent.vertices = m.vertex_count();
+    let vertex_part = update_bytes(object, &verts);
+    let mut out = Vec::with_capacity(32 + vertex_part.len() + tris.len() * 16);
+    out.extend_from_slice(b"FSCT");
+    for n in [m.vertex_count(), now, object.revision as usize, object.id as usize, verts.len(), tris.len()] {
+        out.extend_from_slice(&(n as u32).to_le_bytes());
+    }
+    out.extend_from_slice(&vertex_part[16..]);
+    for &t in &tris {
+        out.extend_from_slice(&t.to_le_bytes());
+    }
+    for &t in &tris {
+        for v in m.triangle(t as usize) {
+            out.extend_from_slice(&v.to_le_bytes());
+        }
+    }
+    out
+}
+
+/// One stroke sample along a ray: whether it hit, the update, and whether the topology changed. The update is the FSCU
+/// update of the vertices it changed or, when the topology changed, the FSCT delta (topology_bytes); an empty one
+/// after a topology change means the whole mesh must be fetched again.
 pub fn stroke_sample(s: &mut Session, origin: [f32; 3], dir: [f32; 3], pressure: f32, tilt: f32) -> Result<(bool, Vec<u8>, bool), CommandError> {
     let (id, stroke) = s.stroke.as_mut().ok_or_else(|| CommandError::new("no_stroke", "no stroke in progress"))?;
     stroke.set_tilt(tilt);
     let object = s.scene.get_mut(*id).ok_or_else(|| CommandError::new("not_found", "the stroke's object is gone"))?;
     let hit = stroke.sample_ray(object, Vec3::from_array(origin), Vec3::from_array(dir), pressure);
     let changed = stroke.drain_changed();
+    let rewritten = stroke.drain_rewritten();
     if stroke.take_topology_dirty() {
         object.revision += 1;
-        return Ok((hit, Vec::new(), true));
+        let delta = s.live_sent.as_mut().map(|sent| topology_bytes(object, sent, &changed, &rewritten)).unwrap_or_default();
+        return Ok((hit, delta, true));
     }
     Ok((hit, update_bytes(object, &changed), false))
 }
 
+/// Several samples (origin, direction, pressure, tilt) in order as `stroke_sample` takes them one by one, with one
+/// update for all: each one's hit, then the FSCU update of every vertex any of them changed or, when any changed the
+/// topology, one FSCT delta covering them all.
+pub fn stroke_samples(s: &mut Session, samples: &[([f32; 3], [f32; 3], f32, f32)]) -> Result<(Vec<bool>, Vec<u8>, bool), CommandError> {
+    let (id, stroke) = s.stroke.as_mut().ok_or_else(|| CommandError::new("no_stroke", "no stroke in progress"))?;
+    let object = s.scene.get_mut(*id).ok_or_else(|| CommandError::new("not_found", "the stroke's object is gone"))?;
+    let mut hits = Vec::with_capacity(samples.len());
+    let (mut changed, mut rewritten) = (Vec::new(), Vec::new());
+    for &(origin, dir, pressure, tilt) in samples {
+        stroke.set_tilt(tilt);
+        hits.push(stroke.sample_ray(object, Vec3::from_array(origin), Vec3::from_array(dir), pressure));
+        changed.extend(stroke.drain_changed());
+        rewritten.extend(stroke.drain_rewritten());
+    }
+    fsc_core::sort::sort_dedup(&mut changed);
+    fsc_core::sort::sort_dedup(&mut rewritten);
+    if stroke.take_topology_dirty() {
+        object.revision += 1;
+        let delta = s.live_sent.as_mut().map(|sent| topology_bytes(object, sent, &changed, &rewritten)).unwrap_or_default();
+        return Ok((hits, delta, true));
+    }
+    Ok((hits, update_bytes(object, &changed), false))
+}
+
 /// Ends the live stroke as one undo step; the reply is what the window reads (`ok`, and the result or null).
 pub fn stroke_end(s: &mut Session) -> Value {
+    s.live_sent = None;
     let Some((id, stroke)) = s.stroke.take() else { return json!({"ok": true, "result": null}) };
     let kind = stroke.settings.kind;
     let on_texture = stroke.settings.texture;

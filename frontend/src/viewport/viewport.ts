@@ -1,4 +1,4 @@
-import type { MeshBuffers, VertexUpdate } from '../engine/service';
+import type { MeshBuffers, TopologyDelta, VertexUpdate } from '../engine/service';
 import { OrbitCamera, type ViewName } from './camera';
 import { GlRenderer, hexColor } from './gl-renderer';
 import type { Vec3 } from './math';
@@ -142,6 +142,13 @@ export class Viewport {
 
   patchMesh(update: VertexUpdate): void {
     if (this.renderer.patch(update)) this.invalidate();
+  }
+
+  /** A dynamic topology stroke's delta, applied in place; false when the whole mesh must be fetched instead. */
+  patchTopology(delta: TopologyDelta): boolean {
+    if (!this.renderer.patchTopology(delta)) return false;
+    this.invalidate();
+    return true;
   }
 
   removeMesh(id: number): void {

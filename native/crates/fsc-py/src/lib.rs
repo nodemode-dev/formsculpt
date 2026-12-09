@@ -22,25 +22,34 @@ impl Engine {
         Engine { session: Mutex::new(Session::default()) }
     }
 
-    fn dispatch(&self, name: &str, args: &str) -> PyResult<String> {
+    /// Engine work runs with the interpreter lock released (`detach`), so the service's event loop keeps reading and
+    /// writing its sockets meanwhile; the session's own mutex still keeps one call at a time.
+    fn dispatch(&self, py: Python<'_>, name: &str, args: &str) -> PyResult<String> {
         let parsed: Value = if args.trim().is_empty() { json!({}) } else { serde_json::from_str(args).map_err(|e| PyValueError::new_err(format!("arguments are not JSON: {e}")))? };
-        let mut session = self.session.lock().map_err(|_| PyValueError::new_err("engine session poisoned"))?;
-        let reply = match fsc_commands::dispatch(&mut session, name, &parsed) {
-            Ok(result) => json!({"ok": true, "result": result}),
-            Err(err) => json!({"ok": false, "error": err}),
-        };
-        Ok(reply.to_string())
+        py.detach(|| {
+            let mut session = self.session.lock().map_err(|_| PyValueError::new_err("engine session poisoned"))?;
+            let reply = match fsc_commands::dispatch(&mut session, name, &parsed) {
+                Ok(result) => json!({"ok": true, "result": result}),
+                Err(err) => json!({"ok": false, "error": err}),
+            };
+            Ok(reply.to_string())
+        })
     }
 
     fn save_bytes<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyBytes>> {
-        let session = self.session.lock().map_err(|_| PyValueError::new_err("engine session poisoned"))?;
-        let bytes = fsc_commands::save_data(&session).map_err(|e| PyValueError::new_err(e.message))?;
+        let bytes = py.detach(|| {
+            let session = self.session.lock().map_err(|_| PyValueError::new_err("engine session poisoned"))?;
+            fsc_commands::save_data(&session).map_err(|e| PyValueError::new_err(e.message))
+        })?;
         Ok(PyBytes::new(py, &bytes))
     }
 
-    fn open_bytes(&self, data: &[u8]) -> PyResult<String> {
-        let mut session = self.session.lock().map_err(|_| PyValueError::new_err("engine session poisoned"))?;
-        Ok(reply(fsc_commands::open_data(&mut session, data.to_vec())))
+    fn open_bytes(&self, py: Python<'_>, data: &[u8]) -> PyResult<String> {
+        let data = data.to_vec();
+        py.detach(|| {
+            let mut session = self.session.lock().map_err(|_| PyValueError::new_err("engine session poisoned"))?;
+            Ok(reply(fsc_commands::open_data(&mut session, data)))
+        })
     }
 
     #[pyo3(signature = (file_name, data, name=None, scale=1.0, up_axis="y", merge=false))]
@@ -123,22 +132,39 @@ impl Engine {
     }
 
     // Live strokes go through fsc_commands::live, which the browser build (fsc-wasm) shares.
-    fn stroke_begin(&self, id: u32, settings: &str) -> PyResult<()> {
+    fn stroke_begin(&self, py: Python<'_>, id: u32, settings: &str) -> PyResult<()> {
         let parsed: Value = serde_json::from_str(settings).map_err(|e| PyValueError::new_err(format!("settings are not JSON: {e}")))?;
-        let mut session = self.session.lock().map_err(|_| PyValueError::new_err("engine session poisoned"))?;
-        fsc_commands::live::stroke_begin(&mut session, id, &parsed).map_err(|e| if e.code == "not_found" { PyKeyError::new_err(e.message) } else { PyValueError::new_err(e.message) })
+        py.detach(|| {
+            let mut session = self.session.lock().map_err(|_| PyValueError::new_err("engine session poisoned"))?;
+            fsc_commands::live::stroke_begin(&mut session, id, &parsed).map_err(|e| if e.code == "not_found" { PyKeyError::new_err(e.message) } else { PyValueError::new_err(e.message) })
+        })
     }
 
     #[pyo3(signature = (origin, dir, pressure, tilt=0.0))]
     fn stroke_sample<'py>(&self, py: Python<'py>, origin: [f32; 3], dir: [f32; 3], pressure: f32, tilt: f32) -> PyResult<(bool, Bound<'py, PyBytes>, bool)> {
-        let mut session = self.session.lock().map_err(|_| PyValueError::new_err("engine session poisoned"))?;
-        let (hit, update, topology) = fsc_commands::live::stroke_sample(&mut session, origin, dir, pressure, tilt).map_err(|e| PyValueError::new_err(e.message))?;
+        let (hit, update, topology) = py.detach(|| {
+            let mut session = self.session.lock().map_err(|_| PyValueError::new_err("engine session poisoned"))?;
+            fsc_commands::live::stroke_sample(&mut session, origin, dir, pressure, tilt).map_err(|e| PyValueError::new_err(e.message))
+        })?;
         Ok((hit, PyBytes::new(py, &update), topology))
     }
 
-    fn stroke_end(&self) -> PyResult<String> {
-        let mut session = self.session.lock().map_err(|_| PyValueError::new_err("engine session poisoned"))?;
-        Ok(fsc_commands::live::stroke_end(&mut session).to_string())
+    /// Several samples queued at once, as one call: each sample's hit, then one update covering all of them (the FSCU
+    /// update, or the FSCT delta when any changed the topology) and whether the topology changed
+    /// (fsc_commands::live::stroke_samples).
+    fn stroke_samples<'py>(&self, py: Python<'py>, samples: Vec<([f32; 3], [f32; 3], f32, f32)>) -> PyResult<(Vec<bool>, Bound<'py, PyBytes>, bool)> {
+        let (hits, update, topology) = py.detach(|| {
+            let mut session = self.session.lock().map_err(|_| PyValueError::new_err("engine session poisoned"))?;
+            fsc_commands::live::stroke_samples(&mut session, &samples).map_err(|e| PyValueError::new_err(e.message))
+        })?;
+        Ok((hits, PyBytes::new(py, &update), topology))
+    }
+
+    fn stroke_end(&self, py: Python<'_>) -> PyResult<String> {
+        py.detach(|| {
+            let mut session = self.session.lock().map_err(|_| PyValueError::new_err("engine session poisoned"))?;
+            Ok(fsc_commands::live::stroke_end(&mut session).to_string())
+        })
     }
 }
 
