@@ -39,11 +39,15 @@ fn run(levels: usize) -> Vec<(&'static str, f64)> {
             live::stroke_end(&mut s);
         });
     }
-    t("dyntopo stroke", &mut out, &mut || {
+    t("dyntopo pen down", &mut out, &mut || {
         live::stroke_begin(&mut s, id, &json!({"brush": "draw", "radius": 0.25, "strength": 0.5, "dyntopo": 0.5})).unwrap();
+    });
+    t("dyntopo stroke", &mut out, &mut || {
         for i in 0..30 {
             live::stroke_sample(&mut s, [-0.6 + i as f32 * 0.04, -0.2, 5.0], [0.0, 0.0, -1.0], 1.0, 0.0).unwrap();
         }
+    });
+    t("dyntopo pen up", &mut out, &mut || {
         live::stroke_end(&mut s);
     });
     t("mesh payload", &mut out, &mut || {

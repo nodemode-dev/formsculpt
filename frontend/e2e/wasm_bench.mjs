@@ -83,7 +83,13 @@ if (!isMainThread) {
     t('sphere', () => (id = call('add_primitive', { kind: 'sphere', detail: 6 }).object.id));
     for (let k = 0; k < levels; k++) t('subdivide', () => call('subdivide'));
     for (const b of ['draw', 'clay', 'smooth']) t(`stroke ${b}`, () => stroke(id, { brush: b, radius: 0.25, strength: 0.5 }, 60, 0.02, 0.1));
-    t('dyntopo stroke', () => stroke(id, { brush: 'draw', radius: 0.25, strength: 0.5, dyntopo: 0.5 }, 30, 0.04, -0.2));
+    const [p, l] = held(enc.encode(JSON.stringify({ brush: 'draw', radius: 0.25, strength: 0.5, dyntopo: 0.5 })));
+    t('dyntopo pen down', () => x.fsc_stroke_begin(id, p, l));
+    x.fsc_free(p, l);
+    t('dyntopo stroke', () => {
+      for (let i = 0; i < 30; i++) x.fsc_stroke_sample(-0.6 + i * 0.04, -0.2, 5, 0, 0, -1, 1, 0);
+    });
+    t('dyntopo pen up', () => x.fsc_stroke_end());
     t('mesh payload', () => x.fsc_mesh(id, 0));
     t('view 512', () => call('get_view', { width: 512, height: 512 }));
     t('remesh 128', () => call('remesh_voxel', { resolution: 128 }));
