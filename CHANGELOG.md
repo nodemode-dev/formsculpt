@@ -2,6 +2,19 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.32.0 · 2026-12-09
+
+A permanent sculpting benchmark for the app and the browser, and the viewport uploads a stroke's changes once per frame.
+
+### Added
+
+- `./formsculpt bench perf [small|full] [runs]` times one fixed sculpting sequence (subdivide, draw, clay and smooth strokes, a dynamic topology stroke with its pen down and pen up, the mesh payload, a rendered view and a voxel remesh) in the desktop engine and in both browser engine builds, and prints them side by side.
+- CI runs the benchmark on Linux and macOS and shows the timings in the job summary.
+
+### Changed
+
+- When several stroke updates arrive between two frames, the viewport now sends them to the GPU once instead of once each. With face groups or the UV checker shown, this also saves a whole-mesh refresh per extra update.
+
 ## 1.31.0 · 2026-12-09
 
 Brushes and dynamic topology are faster again in the desktop app and in the browser, and the browser now runs most work within about 1.2 to 1.6 times the app's time.
