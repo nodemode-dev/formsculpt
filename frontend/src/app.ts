@@ -7228,15 +7228,16 @@ async function poll(shell: Shell): Promise<void> {
  * Picks the engine before anything asks it: the engine service when it answers, otherwise the browser engine
  * (frontend/public/engine/fsc_engine.wasm, or fsc_engine_mt.wasm on its threads when the page is cross-origin
  * isolated), run in its own worker, so the window still sculpts on its own. ?engine=wasm or ?engine=service
- * forces one.
+ * forces one; ?engine=wasm64 forces the 64-bit browser engine (fsc_engine64.wasm), for scenes past 4 GiB.
  */
 async function chooseEngine(): Promise<boolean> {
   const want = new URLSearchParams(location.search).get('engine');
+  const forced = want === 'wasm' || want === 'wasm64';
   if (want === 'service') return false;
-  if (want !== 'wasm' && (await fetchVersion())) return false;
-  const engine = await BrowserEngine.load();
+  if (!forced && (await fetchVersion())) return false;
+  const engine = await BrowserEngine.load(want === 'wasm64');
   if (engine) useBrowserEngine(engine);
-  return !!engine && want !== 'wasm';
+  return !!engine && !forced;
 }
 
 const NO_TYPING = new Set(['checkbox', 'radio', 'range', 'button', 'file', 'color', 'submit', 'reset']);

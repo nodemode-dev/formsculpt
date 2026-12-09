@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Builds the 64-bit browser engine (memory64) to frontend/public/engine/fsc_engine64.wasm, which the window loads with
+# ?engine=wasm64: a scene can then use more than the 4 GiB a 32-bit module can address. Single thread, and about a
+# tenth slower than fsc_engine.wasm (64-bit addresses and their bounds checks); Chrome 133 and Firefox 134 run it,
+# Safari does not yet. The target is tier 3, so its standard library is built from source (rust-src).
+set -e
+source "$(dirname "$0")/lib.sh"
+command -v cargo >/dev/null 2>&1 || fs_die "cargo not found; install Rust from https://rustup.rs"
+cd "$FSC_ROOT/native"
+sysroot="$(rustc --print sysroot)"
+[ -d "$sysroot/lib/rustlib/src/rust/library/std" ] || fs_die "the 64-bit browser engine needs rust-src (rustup component add rust-src)"
+target=wasm64-unknown-unknown
+RUSTC_BOOTSTRAP=1 RUSTFLAGS="-C target-feature=+simd128" CARGO_PROFILE_RELEASE_LTO=fat \
+  cargo build -p fsc-wasm --lib --release --target "$target" --target-dir "$FSC_ROOT/native/target/wasm64" -Zbuild-std=std,panic_abort
+mkdir -p "$FSC_ROOT/frontend/public/engine"
+cp "$FSC_ROOT/native/target/wasm64/$target/release/fsc_wasm.wasm" "$FSC_ROOT/frontend/public/engine/fsc_engine64.wasm"
+fs_say "64-bit browser engine $(du -h "$FSC_ROOT/frontend/public/engine/fsc_engine64.wasm" | cut -f1) at frontend/public/engine/fsc_engine64.wasm"

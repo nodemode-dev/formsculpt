@@ -2,10 +2,10 @@
 //! clock of its own, so there the page lends one: the module imports `env.fsc_now_ms` (the page's
 //! `performance.now()`). Everywhere else this is the standard `Instant`.
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(target_family = "wasm"))]
 pub use std::time::Instant;
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(target_family = "wasm")]
 mod web {
     use std::time::Duration;
 
@@ -30,5 +30,5 @@ mod web {
     }
 }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(target_family = "wasm")]
 pub use web::Instant;

@@ -37,8 +37,9 @@ export class BrowserEngine {
     worker.onerror = (e) => this.stop(e.message || 'the browser engine stopped; reload the page');
   }
 
-  /** Starts the engine worker and its module, or returns null when the module is not there or cannot run. */
-  static async load(): Promise<BrowserEngine | null> {
+  /** Starts the engine worker and its module, or returns null when the module is not there or cannot run. `wide`
+   * loads the 64-bit build (memory past 4 GiB, single thread, about a tenth slower; ./formsculpt engine wasm64). */
+  static async load(wide = false): Promise<BrowserEngine | null> {
     let worker: Worker;
     try {
       worker = new Worker(new URL('./engine-worker.ts', import.meta.url), { type: 'module' });
@@ -46,8 +47,8 @@ export class BrowserEngine {
       return null;
     }
     const engine = new BrowserEngine(worker);
-    const threads = Math.max(0, Math.min(16, navigator.hardwareConcurrency || 1));
-    const urls = [new URL('/engine/fsc_engine.wasm', location.href).href, new URL('/engine/fsc_engine_mt.wasm', location.href).href];
+    const threads = wide ? 0 : Math.max(0, Math.min(16, navigator.hardwareConcurrency || 1));
+    const urls = [new URL(wide ? '/engine/fsc_engine64.wasm' : '/engine/fsc_engine.wasm', location.href).href, new URL('/engine/fsc_engine_mt.wasm', location.href).href];
     const loaded = await engine.call<{ version: string; threads: number } | null>('load', [...urls, threads > 1 ? threads : 0]).catch(() => null);
     if (!loaded) {
       worker.terminate();

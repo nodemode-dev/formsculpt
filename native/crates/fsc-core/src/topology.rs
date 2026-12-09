@@ -199,7 +199,7 @@ impl Topology {
         // Each vertex's normal reads only positions and writes only itself, so the parallel result is the serial one.
         // Not in the threaded browser engine: there, waking the pool for one dab's normals cost more than it saved
         // (smooth samples 27 to 34 ms).
-        #[cfg(all(feature = "parallel", not(target_arch = "wasm32")))]
+        #[cfg(all(feature = "parallel", not(target_family = "wasm")))]
         if verts.len() >= 4096 {
             use rayon::prelude::*;
             let computed: Vec<[f32; 3]> = verts.par_iter().map(|&v| normal(mesh, v)).collect();

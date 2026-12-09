@@ -19,7 +19,7 @@ thread_local! {
     static OUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
 }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(target_family = "wasm")]
 #[link(wasm_import_module = "env")]
 extern "C" {
     fn fsc_log(ptr: *const u8, len: usize);
@@ -28,7 +28,7 @@ extern "C" {
 /// Sends a panic's message to the page before the module traps, so the window can say what went wrong.
 #[no_mangle]
 pub extern "C" fn fsc_init() {
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(target_family = "wasm")]
     std::panic::set_hook(Box::new(|info| {
         let text = info.to_string();
         // SAFETY: the page reads `len` bytes at `ptr` from this module's memory during the call.

@@ -57,6 +57,36 @@ const THREAD_STACK = 2 << 20;
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 
+/** The 64-bit build's addresses and lengths are i64, which JavaScript passes as BigInt: per export, the arguments that
+ * are addresses or lengths, and whether the result is one. */
+const WIDE: Record<string, [number[], boolean]> = {
+  fsc_alloc: [[0], true],
+  fsc_free: [[0, 1], false],
+  fsc_out_ptr: [[], true],
+  fsc_out_len: [[], true],
+  fsc_dispatch: [[0, 1, 2, 3], false],
+  fsc_stroke_begin: [[1, 2], false],
+  fsc_stroke_samples: [[0, 1], false],
+  fsc_open: [[0, 1], false],
+  fsc_import: [[0, 1, 2, 3], false],
+  fsc_import_with: [[0, 1, 2, 3, 4, 5], false],
+  fsc_export: [[0, 1, 2, 3], false],
+};
+
+/** The 64-bit build's exports with numbers in and out, as the 32-bit build's. */
+function widen(raw: Record<string, unknown>): Exports {
+  const out: Record<string, unknown> = { ...raw };
+  for (const [name, [wide, result]] of Object.entries(WIDE)) {
+    const f = raw[name] as ((...a: unknown[]) => unknown) | undefined;
+    if (!f) continue;
+    out[name] = (...args: number[]): unknown => {
+      const r = f(...args.map((a, i) => (wide.includes(i) ? BigInt(a) : a)));
+      return result ? Number(r) : r;
+    };
+  }
+  return out as unknown as Exports;
+}
+
 export class WasmEngine {
   /** The last panic message, when the module stopped. */
   lastPanic = '';
@@ -84,13 +114,13 @@ export class WasmEngine {
         env: {
           ...(shared ? { memory: shared } : {}),
           fsc_now_ms: (): number => performance.now(),
-          fsc_log: (ptr: number, len: number): void => {
-            if (engine) engine.lastPanic = dec.decode(new Uint8Array(engine.memory.buffer, ptr, len).slice());
+          fsc_log: (ptr: number | bigint, len: number | bigint): void => {
+            if (engine) engine.lastPanic = dec.decode(new Uint8Array(engine.memory.buffer, Number(ptr), Number(len)).slice());
           },
         },
       };
       const instance = await WebAssembly.instantiate(module, imports);
-      const x = instance.exports as unknown as Exports;
+      const x = url.endsWith('64.wasm') ? widen(instance.exports) : (instance.exports as unknown as Exports);
       const memory = shared ?? x.memory;
       if (!memory) return null;
       engine = new WasmEngine(x, memory);
