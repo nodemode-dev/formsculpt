@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 use fsc_core::{Aabb, Bvh, Mesh};
 use glam::Vec3;
 
@@ -9,42 +7,68 @@ use crate::nearest::nearest_feature;
 struct PseudoNormals {
     face: Vec<Vec3>,
     vertex: Vec<Vec3>,
-    edge: HashMap<Edge, Vec3>,
+    /// Each edge's summed face normals, sorted by edge for a binary search (a hash map of every edge of a
+    /// million-triangle mesh took over a second to fill on one thread in the browser engine).
+    edge: Vec<(Edge, Vec3)>,
 }
 
 impl PseudoNormals {
     fn new(mesh: &Mesh) -> PseudoNormals {
-        let mut face = Vec::with_capacity(mesh.triangle_count());
-        let mut vertex = vec![Vec3::ZERO; mesh.vertex_count()];
-        let mut edge: HashMap<Edge, Vec3> = HashMap::with_capacity(mesh.indices.len());
-        for t in 0..mesh.triangle_count() {
+        let corner = |t: usize| {
             let tri = mesh.triangle(t);
             let p = [mesh.position(tri[0]), mesh.position(tri[1]), mesh.position(tri[2])];
             let n = (p[1] - p[0]).cross(p[2] - p[0]).normalize_or_zero();
-            face.push(n);
-            for k in 0..3 {
-                let (a, b, c) = (p[k], p[(k + 1) % 3], p[(k + 2) % 3]);
-                let angle = (b - a).normalize_or_zero().dot((c - a).normalize_or_zero()).clamp(-1.0, 1.0).acos();
-                vertex[tri[k] as usize] += n * angle;
-                *edge.entry(key(tri[k], tri[(k + 1) % 3])).or_insert(Vec3::ZERO) += n;
+            let angle = |k: usize| (p[(k + 1) % 3] - p[k]).normalize_or_zero().dot((p[(k + 2) % 3] - p[k]).normalize_or_zero()).clamp(-1.0, 1.0).acos();
+            (n, [angle(0), angle(1), angle(2)])
+        };
+        let edge_of = |t: usize, face: &[(Vec3, [f32; 3])]| {
+            let tri = mesh.triangle(t);
+            [0, 1, 2].map(|k| (key(tri[k], tri[(k + 1) % 3]), face[t].0))
+        };
+        #[cfg(feature = "parallel")]
+        let (face, mut edge) = {
+            use rayon::prelude::*;
+            let face: Vec<(Vec3, [f32; 3])> = (0..mesh.triangle_count()).into_par_iter().map(corner).collect();
+            let mut edge: Vec<(Edge, Vec3)> = (0..mesh.triangle_count()).into_par_iter().flat_map_iter(|t| edge_of(t, &face)).collect();
+            edge.par_sort_unstable_by_key(|e| e.0);
+            (face, edge)
+        };
+        #[cfg(not(feature = "parallel"))]
+        let (face, mut edge) = {
+            let face: Vec<(Vec3, [f32; 3])> = (0..mesh.triangle_count()).map(corner).collect();
+            let mut edge: Vec<(Edge, Vec3)> = (0..mesh.triangle_count()).flat_map(|t| edge_of(t, &face)).collect();
+            edge.sort_unstable_by_key(|e| e.0);
+            (face, edge)
+        };
+        edge.dedup_by(|later, kept| {
+            if later.0 != kept.0 {
+                return false;
+            }
+            kept.1 += later.1;
+            true
+        });
+        let mut vertex = vec![Vec3::ZERO; mesh.vertex_count()];
+        for (t, (n, angles)) in face.iter().enumerate() {
+            for (k, &v) in mesh.triangle(t).iter().enumerate() {
+                vertex[v as usize] += *n * angles[k];
             }
         }
-        PseudoNormals { face, vertex, edge }
+        PseudoNormals { face: face.into_iter().map(|f| f.0).collect(), vertex, edge }
     }
 
     fn at(&self, mesh: &Mesh, t: u32, bary: [f32; 3]) -> Vec3 {
         let tri = mesh.triangle(t as usize);
         let eps = 1e-5;
-        let zero: Vec<usize> = (0..3).filter(|&k| bary[k] <= eps).collect();
-        match zero.len() {
+        let near = bary.map(|b| b <= eps);
+        match near.iter().filter(|&&z| z).count() {
             2 => {
-                let k = (0..3).find(|k| !zero.contains(k)).unwrap_or(0);
+                let k = near.iter().position(|&z| !z).unwrap_or(0);
                 self.vertex[tri[k] as usize]
             }
             1 => {
-                let z = zero[0];
-                let (a, b) = (tri[(z + 1) % 3], tri[(z + 2) % 3]);
-                self.edge.get(&key(a, b)).copied().unwrap_or(self.face[t as usize])
+                let z = near.iter().position(|&z| z).unwrap_or(0);
+                let e = key(tri[(z + 1) % 3], tri[(z + 2) % 3]);
+                self.edge.binary_search_by_key(&e, |x| x.0).map_or(self.face[t as usize], |i| self.edge[i].1)
             }
             _ => self.face[t as usize],
         }
@@ -312,25 +336,56 @@ fn fill_signs(field: &mut [f32], g: &Grid, band: f32) {
 
 fn narrow_band(mesh: &Mesh, bvh: &Bvh, g: &Grid, band: f32) -> Vec<f32> {
     let (origin, cell, dims, total) = (g.origin, g.cell, g.dims, g.total());
-    let idx = |i: usize, j: usize, k: usize| (k * dims[1] + j) * dims[0] + i;
     let point = |i: usize, j: usize, k: usize| origin + Vec3::new(i as f32, j as f32, k as f32) * cell;
     let signs = PseudoNormals::new(mesh);
-    let mut marked = vec![false; total];
-    for t in 0..mesh.triangle_count() {
+    let cell_range = |t: usize| -> [usize; 6] {
         let [a, b, c] = mesh.triangle(t);
         let (pa, pb, pc) = (mesh.position(a), mesh.position(b), mesh.position(c));
         let lo = (pa.min(pb).min(pc) - Vec3::splat(band) - origin) / cell;
         let hi = (pa.max(pb).max(pc) + Vec3::splat(band) - origin) / cell;
-        let (i0, j0, k0) = (lo.x.floor().max(0.0) as usize, lo.y.floor().max(0.0) as usize, lo.z.floor().max(0.0) as usize);
-        let (i1, j1, k1) = ((hi.x.ceil() as usize).min(dims[0] - 1), (hi.y.ceil() as usize).min(dims[1] - 1), (hi.z.ceil() as usize).min(dims[2] - 1));
-        for k in k0..=k1 {
-            for j in j0..=j1 {
-                for i in i0..=i1 {
-                    marked[idx(i, j, k)] = true;
+        [
+            lo.x.floor().max(0.0) as usize,
+            (hi.x.ceil() as usize).min(dims[0] - 1),
+            lo.y.floor().max(0.0) as usize,
+            (hi.y.ceil() as usize).min(dims[1] - 1),
+            lo.z.floor().max(0.0) as usize,
+            (hi.z.ceil() as usize).min(dims[2] - 1),
+        ]
+    };
+    let layer = dims[0] * dims[1];
+    // Marks the cells of `ranges` in layers ks..ke of the grid, where `slab` holds exactly those layers.
+    let mark_slab = |slab: &mut [bool], ks: usize, ke: usize, ranges: &[[usize; 6]]| {
+        for &[i0, i1, j0, j1, k0, k1] in ranges {
+            if k1 < ks || k0 >= ke {
+                continue;
+            }
+            for k in k0.max(ks)..=k1.min(ke - 1) {
+                for j in j0..=j1 {
+                    let row = (k - ks) * layer + j * dims[0];
+                    slab[row + i0..=row + i1].fill(true);
                 }
             }
         }
-    }
+    };
+    // In slabs of whole layers, one per task, so no cell is written by two threads and no atomics are needed (a
+    // WebAssembly atomic store is always sequentially consistent, which made per-cell atomic flags slower than one
+    // thread in the browser engine).
+    #[cfg(feature = "parallel")]
+    let marked: Vec<bool> = {
+        use rayon::prelude::*;
+        let ranges: Vec<[usize; 6]> = (0..mesh.triangle_count()).into_par_iter().map(cell_range).collect();
+        let per = dims[2].div_ceil(rayon::current_num_threads() * 4).max(1);
+        let mut marked = vec![false; total];
+        marked.par_chunks_mut(layer * per).enumerate().for_each(|(s, slab)| mark_slab(slab, s * per, (s * per + per).min(dims[2]), &ranges));
+        marked
+    };
+    #[cfg(not(feature = "parallel"))]
+    let marked: Vec<bool> = {
+        let ranges: Vec<[usize; 6]> = (0..mesh.triangle_count()).map(cell_range).collect();
+        let mut marked = vec![false; total];
+        mark_slab(&mut marked, 0, dims[2], &ranges);
+        marked
+    };
     let sample = |at: usize| -> f32 {
         if !marked[at] {
             return f32::NAN;
