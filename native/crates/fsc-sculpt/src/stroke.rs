@@ -485,6 +485,8 @@ impl Stroke {
             object.topology.ring_vertices(&region, &mut ring);
             object.topology.update_normals(&mut object.mesh, &ring);
             object.refit_vertices(&region);
+            // Everything this step moved or re-shaded, so a live window can be sent the change (live::topology_bytes).
+            self.changed.extend_from_slice(&ring);
             self.topology_dirty = true;
             self.topology_changed = true;
         }

@@ -295,7 +295,8 @@ async def stroke(socket: WebSocket) -> None:
                     active = True
                 elif kind == "sample" and active:
                     hit, update, topology = await run_in_threadpool(engine.stroke_sample, _vec(message["origin"]), _vec(message["dir"]), float(message.get("pressure", 1.0)), float(message.get("tilt", 0.0)))
-                    await socket.send_json({"type": "sample", "seq": message.get("seq"), "hit": hit, "topology": topology})
+                    # delta: a topology change comes with its FSCT delta next, so the window patches instead of refetching.
+                    await socket.send_json({"type": "sample", "seq": message.get("seq"), "hit": hit, "topology": topology, "delta": topology and len(update) > 16})
                     if len(update) > 16:
                         await socket.send_bytes(update)
                 elif kind == "end" and active:

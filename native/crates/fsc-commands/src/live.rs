@@ -113,14 +113,71 @@ pub fn stroke_begin(s: &mut Session, id: u32, settings: &Value) -> Result<(), Co
         brush.dyntopo_size = None;
     }
     let alpha = crate::stroke_alpha(s, settings)?;
+    s.live_sent = brush.dyntopo.is_some().then(|| Sent { indices: object.mesh.indices.clone(), vertices: object.mesh.vertex_count() });
     let mut stroke = Stroke::new(brush);
     stroke.set_alpha(alpha);
     s.stroke = Some((id, stroke));
     Ok(())
 }
 
-/// One stroke sample along a ray: whether it hit, the FSCU update of the vertices it changed (empty when the topology
-/// changed, since the whole mesh must then be fetched again), and whether the topology changed.
+/// The triangle corners and vertex count a live window holds of a dynamic topology stroke's object.
+#[derive(Debug, Default)]
+pub struct Sent {
+    indices: Vec<u32>,
+    vertices: usize,
+}
+
+/// The FSCT topology delta against what the window holds, which it then holds: magic, the object's vertex and
+/// triangle counts, revision, id, the counts of vertex and triangle records, then the vertex records (indices,
+/// positions, normals, mask and, when painted, paint, as FSCU lays them out) and the triangle records (indices, then
+/// three corners each). Empty when triangles were removed, since the window must then fetch the whole mesh.
+pub fn topology_bytes(object: &Object, sent: &mut Sent, changed: &[u32]) -> Vec<u8> {
+    let m = &object.mesh;
+    let (old, now) = (sent.indices.len() / 3, m.triangle_count());
+    if now < old {
+        return Vec::new();
+    }
+    const CHUNK: usize = 3 * 512;
+    let mut tris: Vec<u32> = Vec::new();
+    for (c, (was, is)) in sent.indices.chunks(CHUNK).zip(m.indices[..old * 3].chunks(CHUNK)).enumerate() {
+        if was != is {
+            let first = c * CHUNK / 3;
+            tris.extend((0..was.len() / 3).filter(|&k| was[3 * k..3 * k + 3] != is[3 * k..3 * k + 3]).map(|k| (first + k) as u32));
+        }
+    }
+    tris.extend(old as u32..now as u32);
+    let mut verts: Vec<u32> = changed.to_vec();
+    verts.extend(tris.iter().flat_map(|&t| m.triangle(t as usize)));
+    verts.extend(sent.vertices as u32..m.vertex_count() as u32);
+    verts.sort_unstable();
+    verts.dedup();
+    sent.indices.resize(now * 3, 0);
+    for &t in &tris {
+        let at = 3 * t as usize;
+        sent.indices[at..at + 3].copy_from_slice(&m.indices[at..at + 3]);
+    }
+    sent.vertices = m.vertex_count();
+    let vertex_part = update_bytes(object, &verts);
+    let mut out = Vec::with_capacity(32 + vertex_part.len() + tris.len() * 16);
+    out.extend_from_slice(b"FSCT");
+    for n in [m.vertex_count(), now, object.revision as usize, object.id as usize, verts.len(), tris.len()] {
+        out.extend_from_slice(&(n as u32).to_le_bytes());
+    }
+    out.extend_from_slice(&vertex_part[16..]);
+    for &t in &tris {
+        out.extend_from_slice(&t.to_le_bytes());
+    }
+    for &t in &tris {
+        for v in m.triangle(t as usize) {
+            out.extend_from_slice(&v.to_le_bytes());
+        }
+    }
+    out
+}
+
+/// One stroke sample along a ray: whether it hit, the update, and whether the topology changed. The update is the FSCU
+/// update of the vertices it changed or, when the topology changed, the FSCT delta (topology_bytes); an empty one
+/// after a topology change means the whole mesh must be fetched again.
 pub fn stroke_sample(s: &mut Session, origin: [f32; 3], dir: [f32; 3], pressure: f32, tilt: f32) -> Result<(bool, Vec<u8>, bool), CommandError> {
     let (id, stroke) = s.stroke.as_mut().ok_or_else(|| CommandError::new("no_stroke", "no stroke in progress"))?;
     stroke.set_tilt(tilt);
@@ -129,13 +186,15 @@ pub fn stroke_sample(s: &mut Session, origin: [f32; 3], dir: [f32; 3], pressure:
     let changed = stroke.drain_changed();
     if stroke.take_topology_dirty() {
         object.revision += 1;
-        return Ok((hit, Vec::new(), true));
+        let delta = s.live_sent.as_mut().map(|sent| topology_bytes(object, sent, &changed)).unwrap_or_default();
+        return Ok((hit, delta, true));
     }
     Ok((hit, update_bytes(object, &changed), false))
 }
 
 /// Ends the live stroke as one undo step; the reply is what the window reads (`ok`, and the result or null).
 pub fn stroke_end(s: &mut Session) -> Value {
+    s.live_sent = None;
     let Some((id, stroke)) = s.stroke.take() else { return json!({"ok": true, "result": null}) };
     let kind = stroke.settings.kind;
     let on_texture = stroke.settings.texture;
