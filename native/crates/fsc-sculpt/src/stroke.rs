@@ -7,33 +7,9 @@ use glam::{Mat3, Vec2, Vec3};
 use crate::alpha::Alpha;
 use crate::brush::{BrushKind, BrushSettings};
 
-/// The hash for the stroke's per-vertex maps, which are read and written for every vertex of every dab: vertex ids
-/// are small integers, so a multiply-rotate hash spreads them as well as SipHash at a fraction of the cost. Nothing
-/// reads these maps in hash order (keys are sorted where order matters), so results are unchanged.
-#[derive(Default, Clone, Copy)]
-struct VertexHash(u64);
-
-impl std::hash::Hasher for VertexHash {
-    fn finish(&self) -> u64 {
-        self.0
-    }
-
-    fn write(&mut self, bytes: &[u8]) {
-        for &b in bytes {
-            self.write_u64(b as u64);
-        }
-    }
-
-    fn write_u32(&mut self, n: u32) {
-        self.write_u64(n as u64);
-    }
-
-    fn write_u64(&mut self, n: u64) {
-        self.0 = (self.0.rotate_left(5) ^ n).wrapping_mul(0x517c_c1b7_2722_0a95);
-    }
-}
-
-type VertexMap<V> = HashMap<u32, V, std::hash::BuildHasherDefault<VertexHash>>;
+/// The stroke's per-vertex maps, read and written for every vertex of every dab (fsc_core::ids). Their keys are
+/// sorted wherever order matters, so the faster hash changes no result.
+type VertexMap<V> = fsc_core::ids::IdMap<V>;
 
 #[derive(Debug, Clone, Default)]
 pub struct VertexEdit {
@@ -479,14 +455,15 @@ impl Stroke {
         let (passes, relaxes) = self.settings.dyntopo_mode.passes();
         let method = self.settings.dyntopo_method;
         let protect = self.settings.dyntopo_protect_mask;
-        let (triangles_before, vertices_before) = (object.mesh.triangle_count(), object.mesh.vertex_count());
+        let triangles_before = object.mesh.triangle_count();
+        let mut rewritten = Vec::new();
         for k in 0..self.transforms.len() {
             let at = self.settings.symmetry.place(self.transforms[k], mid);
             if method != crate::brush::DyntopoMethod::Collapse {
-                splits += fsc_topo::refine_sphere_protected(&mut object.mesh, &mut object.mask, at, reach, max_edge, passes, protect);
+                splits += fsc_topo::refine_sphere_tracked(&mut object.mesh, &mut object.mask, at, reach, max_edge, passes, protect, &mut rewritten);
             }
             if method != crate::brush::DyntopoMethod::Subdivide {
-                collapsed += fsc_topo::collapse_sphere_in_place(&mut object.mesh, &mut object.mask, at, reach, max_edge * 0.4);
+                collapsed += fsc_topo::collapse_sphere_in_place(&mut object.mesh, &mut object.mask, at, reach, max_edge * 0.4, &mut rewritten);
             }
         }
         splits += collapsed;
@@ -496,8 +473,9 @@ impl Stroke {
             object.mesh.hidden.clear();
             object.mesh.quads = false;
             // Splits only rewrite and append, and collapses leave dead faces in place until `finish`, so no triangle
-            // is renumbered during the stroke and the tree is refit and extended rather than built again.
-            object.retopologize_appended(triangles_before, vertices_before);
+            // is renumbered during the stroke: the adjacency is patched and the tree refit and extended rather than
+            // either being built again.
+            object.retopologize_appended(triangles_before, &rewritten);
             let mut region = Vec::new();
             for k in 0..self.transforms.len() {
                 let mut found = Vec::new();

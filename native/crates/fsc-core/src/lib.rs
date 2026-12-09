@@ -2,6 +2,7 @@ pub mod border;
 pub mod bvh;
 pub mod curve;
 pub mod head;
+pub mod ids;
 pub mod layers;
 pub mod mesh;
 pub mod multires;

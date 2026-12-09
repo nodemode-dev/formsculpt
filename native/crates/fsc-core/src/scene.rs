@@ -216,10 +216,12 @@ impl Object {
         self.bvh = Bvh::build(&self.mesh);
     }
 
-    /// As `retopologize`, after a change that only rewrote triangles in place and appended triangles and vertices
-    /// (edge splits), with nothing removed or renumbered: the tree is refit and extended instead of built again
-    /// (`Bvh::append`), and normals are left to the caller, which updates the region it changed.
-    pub fn retopologize_appended(&mut self, triangles_before: usize, vertices_before: usize) {
+    /// As `retopologize`, after a change that only rewrote triangles in place (`rewritten`, each with its corners
+    /// before) and appended triangles and vertices, with nothing removed or renumbered (edge splits, collapses that
+    /// leave dead faces): the adjacency is patched for the vertices those triangles touch (`Topology::patch`) and the
+    /// tree refit and extended (`Bvh::append`) instead of both being built again, each until its patches pass a
+    /// sixteenth of the mesh; normals are left to the caller, which updates the region it changed.
+    pub fn retopologize_appended(&mut self, triangles_before: usize, rewritten: &[(u32, [u32; 3])]) {
         if !self.has_uvs() {
             self.texture = None;
         }
@@ -228,12 +230,12 @@ impl Object {
             self.mesh.ensure_paint();
         }
         self.mask.resize(self.mesh.vertex_count(), 0.0);
-        self.topology = Topology::build(&self.mesh);
-        let rewritten: Vec<u32> = (vertices_before as u32..self.mesh.vertex_count() as u32)
-            .flat_map(|v| self.topology.faces_of(v).iter().copied())
-            .filter(|&t| (t as usize) < triangles_before)
-            .collect();
-        self.bvh.append(&self.mesh, triangles_before, rewritten);
+        self.topology.patch(&self.mesh, rewritten, triangles_before);
+        if self.topology.patched_len() > (self.mesh.vertex_count() / 16).max(4096) {
+            self.topology = Topology::build(&self.mesh);
+        }
+        let old: Vec<u32> = rewritten.iter().map(|r| r.0).filter(|&t| (t as usize) < triangles_before).collect();
+        self.bvh.append(&self.mesh, triangles_before, old);
     }
 
     pub fn replace_mesh(&mut self, mesh: Mesh, mask: Vec<f32>) -> (Mesh, Vec<f32>) {

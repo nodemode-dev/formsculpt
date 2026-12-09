@@ -26,14 +26,15 @@ fn face_normal(mesh: &Mesh, f: u32, moved: &[(u32, Vec3)]) -> Vec3 {
 }
 
 pub fn collapse_sphere(mesh: &mut Mesh, mask: &mut [f32], center: Vec3, radius: f32, min_edge: f32) -> usize {
-    collapse(mesh, mask, center, radius, min_edge, true)
+    collapse(mesh, mask, center, radius, min_edge, None)
 }
 
 /// As [`collapse_sphere`], but the two faces each collapse removes stay in place as dead faces (all three corners
 /// on the kept vertex: no area, no hit, no normal), so no triangle is renumbered and a live stroke can keep its tree.
-/// [`drop_degenerate`] removes them when the stroke ends.
-pub fn collapse_sphere_in_place(mesh: &mut Mesh, mask: &mut [f32], center: Vec3, radius: f32, min_edge: f32) -> usize {
-    collapse(mesh, mask, center, radius, min_edge, false)
+/// [`drop_degenerate`] removes them when the stroke ends. Each triangle rewritten (the dead pair, and the kept
+/// vertex's new faces) is added to `rewritten` with its corners before, for `Topology::patch`.
+pub fn collapse_sphere_in_place(mesh: &mut Mesh, mask: &mut [f32], center: Vec3, radius: f32, min_edge: f32, rewritten: &mut Vec<(u32, [u32; 3])>) -> usize {
+    collapse(mesh, mask, center, radius, min_edge, Some(rewritten))
 }
 
 /// Removes faces with a repeated corner, keeping the order of the rest; how many went.
@@ -44,7 +45,10 @@ pub fn drop_degenerate(mesh: &mut Mesh) -> usize {
     before - mesh.triangle_count()
 }
 
-fn collapse(mesh: &mut Mesh, mask: &mut [f32], center: Vec3, radius: f32, min_edge: f32, remove_dead: bool) -> usize {
+/// Collapses short edges; with `in_place` given, dead faces stay and every rewrite is recorded there, otherwise the
+/// dead faces are removed.
+fn collapse(mesh: &mut Mesh, mask: &mut [f32], center: Vec3, radius: f32, min_edge: f32, mut in_place: Option<&mut Vec<(u32, [u32; 3])>>) -> usize {
+    let remove_dead = in_place.is_none();
     let min2 = min_edge * min_edge;
     let reach = radius + min_edge;
     let inside = |p: Vec3| p.distance_squared(center) <= reach * reach;
@@ -107,6 +111,9 @@ fn collapse(mesh: &mut Mesh, mask: &mut [f32], center: Vec3, radius: f32, min_ed
             if shared.contains(&f) {
                 continue;
             }
+            if let Some(r) = in_place.as_deref_mut() {
+                r.push((f, mesh.triangle(f as usize)));
+            }
             for k in 0..3 {
                 if mesh.indices[3 * f as usize + k] == b {
                     mesh.indices[3 * f as usize + k] = a;
@@ -123,8 +130,9 @@ fn collapse(mesh: &mut Mesh, mask: &mut [f32], center: Vec3, radius: f32, min_ed
                 list.retain(|f| !shared.contains(f));
             }
         }
-        if !remove_dead {
+        if let Some(r) = in_place.as_deref_mut() {
             for &f in &shared {
+                r.push((f, mesh.triangle(f as usize)));
                 mesh.indices[3 * f as usize..3 * f as usize + 3].fill(a);
             }
         }
@@ -194,6 +202,18 @@ pub fn refine_sphere(mesh: &mut Mesh, mask: &mut Vec<f32>, center: Vec3, radius:
 /// refine_sphere; with `protect_mask` an edge with a masked end (mask above 0.5) is never split, so masked areas keep
 /// their topology as they keep their shape.
 pub fn refine_sphere_protected(mesh: &mut Mesh, mask: &mut Vec<f32>, center: Vec3, radius: f32, max_edge: f32, passes: u32, protect_mask: bool) -> usize {
+    refine(mesh, mask, center, radius, max_edge, passes, protect_mask, None)
+}
+
+/// As [`refine_sphere_protected`], adding each triangle it rewrites in place to `rewritten` with its corners before,
+/// for `Topology::patch` (its new triangles are appended).
+#[allow(clippy::too_many_arguments)]
+pub fn refine_sphere_tracked(mesh: &mut Mesh, mask: &mut Vec<f32>, center: Vec3, radius: f32, max_edge: f32, passes: u32, protect_mask: bool, rewritten: &mut Vec<(u32, [u32; 3])>) -> usize {
+    refine(mesh, mask, center, radius, max_edge, passes, protect_mask, Some(rewritten))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn refine(mesh: &mut Mesh, mask: &mut Vec<f32>, center: Vec3, radius: f32, max_edge: f32, passes: u32, protect_mask: bool, mut rewritten: Option<&mut Vec<(u32, [u32; 3])>>) -> usize {
     let max2 = max_edge * max_edge;
     let reach = radius + max_edge;
     let mut total = 0;
@@ -257,6 +277,9 @@ pub fn refine_sphere_protected(mesh: &mut Mesh, mask: &mut Vec<f32>, center: Vec
                 let tri = [mesh.indices[base], mesh.indices[base + 1], mesh.indices[base + 2]];
                 let Some(k) = (0..3).find(|&k| key(tri[k], tri[(k + 1) % 3]) == (a, b)) else { continue };
                 let (u, v, w) = (tri[k], tri[(k + 1) % 3], tri[(k + 2) % 3]);
+                if let Some(r) = rewritten.as_deref_mut() {
+                    r.push((f, tri));
+                }
                 mesh.indices[base] = u;
                 mesh.indices[base + 1] = m;
                 mesh.indices[base + 2] = w;

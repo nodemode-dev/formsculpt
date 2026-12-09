@@ -1,5 +1,6 @@
 use glam::Vec3;
 
+use crate::ids::IdMap;
 use crate::mesh::Mesh;
 
 #[derive(Debug, Clone, Default)]
@@ -8,6 +9,9 @@ pub struct Topology {
     pub faces: Vec<u32>,
     pub neighbor_offsets: Vec<u32>,
     pub neighbors: Vec<u32>,
+    /// Faces and neighbours of the vertices whose lists changed since the build, and of vertices added since; read
+    /// before the built lists (see `patch`).
+    patched: IdMap<(Vec<u32>, Vec<u32>)>,
 }
 
 impl Topology {
@@ -47,15 +51,84 @@ impl Topology {
             neighbors.extend_from_slice(&scratch);
             neighbor_offsets.push(neighbors.len() as u32);
         }
-        Topology { face_offsets, faces, neighbor_offsets, neighbors }
+        Topology { face_offsets, faces, neighbor_offsets, neighbors, patched: IdMap::default() }
     }
 
     pub fn faces_of(&self, v: u32) -> &[u32] {
-        &self.faces[self.face_offsets[v as usize] as usize..self.face_offsets[v as usize + 1] as usize]
+        if !self.patched.is_empty() {
+            if let Some((faces, _)) = self.patched.get(&v) {
+                return faces;
+            }
+        }
+        match (self.face_offsets.get(v as usize), self.face_offsets.get(v as usize + 1)) {
+            (Some(&a), Some(&b)) => &self.faces[a as usize..b as usize],
+            _ => &[],
+        }
     }
 
     pub fn neighbors_of(&self, v: u32) -> &[u32] {
-        &self.neighbors[self.neighbor_offsets[v as usize] as usize..self.neighbor_offsets[v as usize + 1] as usize]
+        if !self.patched.is_empty() {
+            if let Some((_, neighbors)) = self.patched.get(&v) {
+                return neighbors;
+            }
+        }
+        match (self.neighbor_offsets.get(v as usize), self.neighbor_offsets.get(v as usize + 1)) {
+            (Some(&a), Some(&b)) => &self.neighbors[a as usize..b as usize],
+            _ => &[],
+        }
+    }
+
+    /// Vertices whose lists are held as patches.
+    pub fn patched_len(&self) -> usize {
+        self.patched.len()
+    }
+
+    /// After triangles were rewritten in place or appended, with none removed or renumbered: recomputes the lists of
+    /// every vertex those triangles touch, before and after, exactly as `build` would make them (faces ascending, a
+    /// face listed once per corner the vertex holds; neighbours sorted and unique). `rewritten` holds each rewritten
+    /// triangle with its corners before; triangles from `appended_from` on are new.
+    pub fn patch(&mut self, mesh: &Mesh, rewritten: &[(u32, [u32; 3])], appended_from: usize) {
+        let mut changed: Vec<u32> = rewritten.iter().map(|r| r.0).collect();
+        changed.extend(appended_from as u32..mesh.triangle_count() as u32);
+        crate::sort::sort_dedup(&mut changed);
+        let mut affected: Vec<u32> = rewritten.iter().flat_map(|r| r.1).collect();
+        let mut gained: IdMap<Vec<u32>> = IdMap::default();
+        for &t in &changed {
+            for v in mesh.triangle(t as usize) {
+                affected.push(v);
+                gained.entry(v).or_default().push(t);
+            }
+        }
+        crate::sort::sort_dedup(&mut affected);
+        let mut lists = Vec::with_capacity(affected.len());
+        for &v in &affected {
+            let mut candidates: Vec<u32> = self.faces_of(v).to_vec();
+            if let Some(more) = gained.get(&v) {
+                candidates.extend_from_slice(more);
+            }
+            crate::sort::sort_dedup(&mut candidates);
+            let mut faces = Vec::with_capacity(candidates.len());
+            let mut neighbors = Vec::with_capacity(candidates.len() * 2);
+            for t in candidates {
+                let tri = mesh.triangle(t as usize);
+                for &c in &tri {
+                    if c == v {
+                        faces.push(t);
+                    }
+                }
+            }
+            for &t in &faces {
+                for w in mesh.triangle(t as usize) {
+                    if w != v {
+                        neighbors.push(w);
+                    }
+                }
+            }
+            neighbors.sort_unstable();
+            neighbors.dedup();
+            lists.push((v, (faces, neighbors)));
+        }
+        self.patched.extend(lists);
     }
 
     pub fn update_normals(&self, mesh: &mut Mesh, verts: &[u32]) {
