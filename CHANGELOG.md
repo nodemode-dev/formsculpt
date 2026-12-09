@@ -2,6 +2,21 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.35.0 · 2026-12-09
+
+Faster smoothing, faster desktop builds on Intel and AMD, browser strokes that keep every sample, and a 64-bit browser engine for very large scenes.
+
+### Changed
+
+- Smooth and Relax are faster in the app and the browser (a fifth on the test mesh), with exactly the same result.
+- The desktop engine on Intel and AMD processors uses instructions every supported machine has: rendered views are up to a third faster, subdivision and dynamic topology about a tenth.
+- In the browser, a fast stroke no longer drops pen samples while the engine is busy: they are processed together, so the stroke matches the desktop app's.
+
+### Added
+
+- `./formsculpt engine pgo` builds the desktop engine with profile-guided optimisation (`FSC_PGO=1 ./build_app` for the desktop app).
+- `./formsculpt engine wasm64` builds a 64-bit browser engine that can use more than 4 GB, loaded with `?engine=wasm64` (Chrome and Firefox; single thread and a little slower than the default engine).
+
 ## 1.34.0 · 2026-12-09
 
 The pause when you lift the pen after a dynamic topology stroke is gone, and the desktop app keeps up with a fast pen.
