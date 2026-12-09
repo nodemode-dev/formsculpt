@@ -247,6 +247,30 @@ impl Bvh {
         crate::sort::sort_dedup(out);
     }
 
+    /// Every triangle in a leaf whose box reaches within `radius` of `center`, and every pending one, hidden or not:
+    /// a superset of the triangles near the sphere, for callers that test each one themselves (dynamic topology).
+    pub fn triangles_in_reach(&self, center: Vec3, radius: f32, out: &mut Vec<u32>) {
+        out.clear();
+        let r2 = radius * radius;
+        let mut stack = NodeStack::new(0);
+        if self.nodes.is_empty() {
+            stack.pop();
+        }
+        while let Some(ni) = stack.pop() {
+            let node = &self.nodes[ni];
+            if node.bounds.distance_sq_to(center) > r2 {
+                continue;
+            }
+            if Bvh::is_leaf(node) {
+                out.extend_from_slice(&self.tris[node.first as usize..(node.first + node.count) as usize]);
+            } else {
+                stack.push(node.first as usize);
+                stack.push(node.first as usize + 1);
+            }
+        }
+        out.extend_from_slice(&self.pending);
+    }
+
     pub fn vertices_in_sphere(&self, mesh: &Mesh, center: Vec3, radius: f32, out: &mut Vec<u32>) {
         out.clear();
         let r2 = radius * radius;

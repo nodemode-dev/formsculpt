@@ -456,16 +456,19 @@ impl Stroke {
         let method = self.settings.dyntopo_method;
         let protect = self.settings.dyntopo_protect_mask;
         let triangles_before = object.mesh.triangle_count();
-        let mut rewritten = Vec::new();
+        // The tree as of this dab: refine and collapse look up the triangles near the brush in it, plus what they add
+        // or rewrite, instead of scanning the whole mesh. A collapse moves a vertex by under a fifth of max_edge.
+        let mut live = fsc_topo::Live { bvh: &object.bvh, since: triangles_before, pad: max_edge, rewritten: Vec::new() };
         for k in 0..self.transforms.len() {
             let at = self.settings.symmetry.place(self.transforms[k], mid);
             if method != crate::brush::DyntopoMethod::Collapse {
-                splits += fsc_topo::refine_sphere_tracked(&mut object.mesh, &mut object.mask, at, reach, max_edge, passes, protect, &mut rewritten);
+                splits += fsc_topo::refine_sphere_tracked(&mut object.mesh, &mut object.mask, at, reach, max_edge, passes, protect, &mut live);
             }
             if method != crate::brush::DyntopoMethod::Subdivide {
-                collapsed += fsc_topo::collapse_sphere_in_place(&mut object.mesh, &mut object.mask, at, reach, max_edge * 0.4, &mut rewritten);
+                collapsed += fsc_topo::collapse_sphere_in_place(&mut object.mesh, &mut object.mask, at, reach, max_edge * 0.4, &mut live);
             }
         }
+        let rewritten = live.rewritten;
         splits += collapsed;
         if splits > 0 {
             object.mesh.uvs.clear();
