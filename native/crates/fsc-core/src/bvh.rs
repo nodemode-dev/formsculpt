@@ -111,7 +111,10 @@ impl Bvh {
     }
 
     pub fn refit_triangles(&mut self, mesh: &Mesh, tris: impl IntoIterator<Item = u32>) {
-        let mut heap: std::collections::BinaryHeap<u32> = tris.into_iter().filter_map(|t| self.leaf_of.get(t as usize).copied()).collect();
+        // Each leaf once: a dab touches a leaf through many of its triangles' corners, and the heap paid for each.
+        let mut leaves: Vec<u32> = tris.into_iter().filter_map(|t| self.leaf_of.get(t as usize).copied()).collect();
+        crate::sort::sort_dedup(&mut leaves);
+        let mut heap = std::collections::BinaryHeap::from(leaves);
         if heap.len() > self.tris.len() / 4 {
             self.refit(mesh);
             return;
@@ -241,8 +244,7 @@ impl Bvh {
             }
         }
         out.extend(self.pending.iter().copied().filter(|&t| near(t)));
-        out.sort_unstable();
-        out.dedup();
+        crate::sort::sort_dedup(out);
     }
 
     pub fn vertices_in_sphere(&self, mesh: &Mesh, center: Vec3, radius: f32, out: &mut Vec<u32>) {
@@ -276,8 +278,7 @@ impl Bvh {
         for &t in &self.pending {
             corners_near(t, out);
         }
-        out.sort_unstable();
-        out.dedup();
+        crate::sort::sort_dedup(out);
     }
 }
 

@@ -9,6 +9,7 @@ pub mod paint_layers;
 pub mod primitives;
 pub mod scene;
 pub mod selection;
+pub mod sort;
 pub mod texture;
 pub mod time;
 pub mod topology;
