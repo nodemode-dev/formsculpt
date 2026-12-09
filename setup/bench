@@ -3,6 +3,30 @@ set -e
 source "$(dirname "$0")/lib.sh"
 command -v cargo >/dev/null 2>&1 || fs_die "cargo not found; install Rust from https://rustup.rs"
 cd "$FSC_ROOT/native"
+if [ "${1:-}" = perf ]; then
+  # The sculpting suite natively and through each browser engine build there is, side by side (medians of runs).
+  scene="${2:-full}"
+  runs="${3:-3}"
+  stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+  mkdir -p "$FSC_ROOT/bench-results"
+  cargo build --release -q -p fsc-commands --bin fsc-perf
+  native="$FSC_ROOT/bench-results/perf-native-$stamp.json"
+  "$FSC_ROOT/native/target/release/fsc-perf" "$scene" "$runs" > "$native"
+  fs_say "native: $native"
+  for build in mt st; do
+    module="$FSC_ROOT/frontend/public/engine/fsc_engine.wasm"
+    if [ "$build" = mt ]; then module="$FSC_ROOT/frontend/public/engine/fsc_engine_mt.wasm"; fi
+    [ -f "$module" ] || { fs_say "no $module (./formsculpt engine wasm): skipped"; continue; }
+    out="$FSC_ROOT/bench-results/perf-browser-$build-$stamp.json"
+    node "$FSC_ROOT/frontend/e2e/wasm_bench.mjs" "$module" "$build" "$scene" "$runs" "$native" > "$out" 2> "$out.txt"
+    cat "$out.txt"
+    if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+      { printf '### Sculpting suite, %s scene, %s\n\n```text\n' "$scene" "$(uname -sm)"; cat "$out.txt"; printf '```\n\n'; } >> "$GITHUB_STEP_SUMMARY"
+    fi
+    fs_say "browser ($build): $out"
+  done
+  exit 0
+fi
 level="${1:-8}"
 cargo build --release -q -p fsc-core --bin fsc-bench
 mkdir -p "$FSC_ROOT/bench-results"

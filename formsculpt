@@ -23,6 +23,8 @@ usage: ./formsculpt [command] [options]
   doctor              check the toolchain, installs and ports
   test [all|engine|service|e2e]  run the engine and service tests (all), one suite, or the window smoke test (e2e, needs boot)
   bench [level]       time mesh build, normals, BVH, raycasts and brush-radius queries (icosphere level, default 8)
+  bench perf [small|full] [runs]
+                      time the sculpting suite natively and in each browser engine build, side by side
   mcp                 formsculpt over MCP's stdio transport (starts the engine if it is not running)
   script FILE [JSON]  run a Python script with fsc.call(command, **args), on the running engine or its own
   i18n extract|check  collect the English interface strings, or report each language table's coverage
