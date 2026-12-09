@@ -99,6 +99,10 @@ export class BrowserEngine {
     return this.call('strokeSample', [origin, dir, pressure, tilt]);
   }
 
+  strokeSamples(samples: [number[], number[], number, number][]): Promise<SampleResult> {
+    return this.call('strokeSamples', [samples]);
+  }
+
   strokeEnd(): Promise<WasmReply> {
     return this.call('strokeEnd');
   }

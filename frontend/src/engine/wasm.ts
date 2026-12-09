@@ -21,6 +21,7 @@ interface Exports {
   fsc_mesh(id: number, smooth: number): number;
   fsc_stroke_begin(id: number, settings: number, len: number): number;
   fsc_stroke_sample(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, pressure: number, tilt: number): number;
+  fsc_stroke_samples(samples: number, len: number): number;
   fsc_stroke_end(): void;
   fsc_save(): number;
   fsc_open(data: number, len: number): void;
@@ -190,6 +191,18 @@ export class WasmEngine {
   strokeSample(origin: number[], dir: number[], pressure: number, tilt: number): { hit: boolean; topology: boolean; update: ArrayBuffer | null; error?: string } {
     return this.with([], () => {
       const flags = this.x.fsc_stroke_sample(origin[0], origin[1], origin[2], dir[0], dir[1], dir[2], pressure, tilt);
+      if (flags < 0) return { hit: false, topology: false, update: null, error: this.failed().error?.message };
+      const update = this.out();
+      return { hit: (flags & 1) === 1, topology: (flags & 2) === 2, update: update.length > 16 ? update.buffer : null };
+    });
+  }
+
+  /** Samples held while the engine was busy, as one call with one update: each is origin, direction, pressure, tilt. */
+  strokeSamples(samples: [number[], number[], number, number][]): { hit: boolean; topology: boolean; update: ArrayBuffer | null; error?: string } {
+    const packed = new Float32Array(samples.length * 8);
+    samples.forEach(([o, d, pressure, tilt], k) => packed.set([o[0], o[1], o[2], d[0], d[1], d[2], pressure, tilt], k * 8));
+    return this.with([new Uint8Array(packed.buffer)], (p, l) => {
+      const flags = this.x.fsc_stroke_samples(p, l);
       if (flags < 0) return { hit: false, topology: false, update: null, error: this.failed().error?.message };
       const update = this.out();
       return { hit: (flags & 1) === 1, topology: (flags & 2) === 2, update: update.length > 16 ? update.buffer : null };

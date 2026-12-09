@@ -172,6 +172,35 @@ pub extern "C" fn fsc_stroke_sample(ox: f32, oy: f32, oz: f32, dx: f32, dy: f32,
     }
 }
 
+/// Several stroke samples as one call (fsc_commands::live::stroke_samples): the input holds eight little-endian
+/// floats a sample (origin, direction, pressure, tilt). -1 with the error JSON as output, else bit 0 set when any hit
+/// and bit 1 when the topology changed; the output is then the one update for all of them.
+///
+/// # Safety
+/// `samples` must be page input from `fsc_alloc`.
+#[no_mangle]
+pub unsafe extern "C" fn fsc_stroke_samples(samples: *const u8, len: usize) -> i32 {
+    let list: Vec<([f32; 3], [f32; 3], f32, f32)> = input(samples, len)
+        .as_chunks::<32>()
+        .0
+        .iter()
+        .map(|c| {
+            let f = |k: usize| f32::from_le_bytes([c[4 * k], c[4 * k + 1], c[4 * k + 2], c[4 * k + 3]]);
+            ([f(0), f(1), f(2)], [f(3), f(4), f(5)], f(6), f(7))
+        })
+        .collect();
+    match SESSION.with(|s| fsc_commands::live::stroke_samples(&mut s.borrow_mut(), &list)) {
+        Ok((hits, update, topology)) => {
+            put(update);
+            i32::from(hits.iter().any(|&h| h)) | (i32::from(topology) << 1)
+        }
+        Err(e) => {
+            put_json(json!(e));
+            -1
+        }
+    }
+}
+
 #[no_mangle]
 pub extern "C" fn fsc_stroke_end() {
     put_json(SESSION.with(|s| fsc_commands::live::stroke_end(&mut s.borrow_mut())));

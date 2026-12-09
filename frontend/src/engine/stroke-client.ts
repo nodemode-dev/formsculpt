@@ -1,5 +1,5 @@
 import { browserEngine, parseTopology, parseUpdate, type TopologyDelta, type VertexUpdate } from './service';
-import type { BrowserEngine } from './browser-engine';
+import type { BrowserEngine, SampleResult } from './browser-engine';
 import { keyMessage } from '../io/window-key';
 
 export interface BrushState {
@@ -53,9 +53,10 @@ export class StrokeClient {
   private firstSeq = -1;
   private miss = false;
   private live = false;
-  /** Browser engine samples sent and not yet answered, and the newest one held back while that is at the limit. */
+  /** Browser engine samples sent and not yet answered, and those held back while that is at the limit, which then go
+   * to the engine together as one call (as the desktop service batches what queues on its socket). */
   private inFlight = 0;
-  private pending: Record<string, unknown> | null = null;
+  private held: Record<string, unknown>[] = [];
   onUpdate: ((update: VertexUpdate) => void) | null = null;
   onEnd: ((result: StrokeResult | null) => void) | null = null;
   onError: ((message: string) => void) | null = null;
@@ -125,16 +126,12 @@ export class StrokeClient {
       this.onError?.(String(err.message ?? err));
     };
     if (payload.type === 'sample' && !flush && payload.seq !== this.firstSeq && this.inFlight >= MAX_IN_FLIGHT) {
-      this.pending = payload;
+      this.held.push(payload);
       return;
     }
-    if (payload.type === 'end' && this.pending) {
-      const held = this.pending;
-      this.pending = null;
-      this.sendLocal(engine, held, true);
-    }
+    if (payload.type === 'end' && this.held.length > 0) this.sendHeld(engine, failed);
     if (payload.type === 'begin') {
-      this.pending = null;
+      this.held = [];
       void engine.strokeBegin(payload.id as number, payload.brush as Record<string, unknown>).then((refused) => {
         if (!refused) return;
         this.live = false;
@@ -145,26 +142,44 @@ export class StrokeClient {
       this.inFlight += 1;
       const settled = (): void => {
         this.inFlight -= 1;
-        const next = this.pending;
-        this.pending = null;
-        if (next) this.sendLocal(engine, next);
+        if (this.held.length > 0) this.sendHeld(engine, failed);
       };
       void engine
         .strokeSample(payload.origin as number[], payload.dir as number[], payload.pressure as number, payload.tilt as number)
         .then((r) => {
           if (r.error) return;
           if (seq === this.firstSeq && !r.hit) this.miss = true;
-          if (r.topology) {
-            this.onTopology?.(this.objectId, r.update ? parseTopology(r.update) : null);
-            return;
-          }
-          const update = r.update ? parseUpdate(r.update) : null;
-          if (update) this.onUpdate?.(update);
+          this.applySample(r);
         }, failed)
         .finally(settled);
     } else if (payload.type === 'end') {
       void engine.strokeEnd().then((reply) => this.onEnd?.(reply.ok ? (reply.result as StrokeResult | null) : null), failed);
     }
+  }
+
+  /** Sends every held sample to the engine as one call, with one update back for all of them. */
+  private sendHeld(engine: BrowserEngine, failed: (err: Error) => void): void {
+    const batch = this.held;
+    this.held = [];
+    this.inFlight += 1;
+    void engine
+      .strokeSamples(batch.map((p): [number[], number[], number, number] => [p.origin as number[], p.dir as number[], p.pressure as number, p.tilt as number]))
+      .then((r) => {
+        if (!r.error) this.applySample(r);
+      }, failed)
+      .finally(() => {
+        this.inFlight -= 1;
+        if (this.held.length > 0) this.sendHeld(engine, failed);
+      });
+  }
+
+  private applySample(r: SampleResult): void {
+    if (r.topology) {
+      this.onTopology?.(this.objectId, r.update ? parseTopology(r.update) : null);
+      return;
+    }
+    const update = r.update ? parseUpdate(r.update) : null;
+    if (update) this.onUpdate?.(update);
   }
 
   private send(payload: Record<string, unknown>): void {

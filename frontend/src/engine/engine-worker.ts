@@ -10,7 +10,7 @@ interface Call {
   args: unknown[];
 }
 
-const OPS = new Set(['catalogue', 'dispatch', 'mesh', 'strokeBegin', 'strokeSample', 'strokeEnd', 'save', 'open', 'importFile', 'exportFile', 'booleanPreview', 'triplanarPreview', 'maps']);
+const OPS = new Set(['catalogue', 'dispatch', 'mesh', 'strokeBegin', 'strokeSample', 'strokeSamples', 'strokeEnd', 'save', 'open', 'importFile', 'exportFile', 'booleanPreview', 'triplanarPreview', 'maps']);
 
 const scope = self as unknown as { onmessage: ((e: MessageEvent<Call>) => void) | null; postMessage(m: unknown, transfer?: Transferable[]): void; crossOriginIsolated?: boolean };
 const helpers: Worker[] = [];
