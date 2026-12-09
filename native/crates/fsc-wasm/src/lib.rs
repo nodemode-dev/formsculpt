@@ -11,6 +11,9 @@ use std::cell::RefCell;
 use fsc_commands::Session;
 use serde_json::{json, Value};
 
+#[cfg(feature = "threads")]
+mod threads;
+
 thread_local! {
     static SESSION: RefCell<Session> = RefCell::new(Session::default());
     static OUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };

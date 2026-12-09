@@ -95,6 +95,17 @@ popd
 if not exist frontend\public\engine mkdir frontend\public\engine
 copy /y native\target\wasm32-unknown-unknown\release\fsc_wasm.wasm frontend\public\engine\fsc_engine.wasm >nul || exit /b 1
 echo [formsculpt] browser engine at frontend\public\engine\fsc_engine.wasm
+for /f "delims=" %%s in ('rustc --print sysroot') do set "FSC_SYSROOT=%%s"
+if not exist "%FSC_SYSROOT%\lib\rustlib\src\rust\library\std" ( echo [formsculpt] no rust-src ^(rustup component add rust-src^): the threaded browser engine is skipped & exit /b 0 )
+pushd native
+setlocal
+set RUSTC_BOOTSTRAP=1
+set "RUSTFLAGS=-C target-feature=+atomics,+bulk-memory,+mutable-globals -C link-arg=--shared-memory -C link-arg=--import-memory -C link-arg=--initial-memory=67108864 -C link-arg=--max-memory=4294967296 -C link-arg=--export=__wasm_init_tls -C link-arg=--export=__tls_size -C link-arg=--export=__tls_align -C link-arg=--export=__stack_pointer"
+cargo build -p fsc-wasm --lib --release --target wasm32-unknown-unknown --features threads --target-dir target\wasm-threads -Zbuild-std=std,panic_abort || ( endlocal & popd & echo [formsculpt] the threaded browser engine did not build & exit /b 1 )
+endlocal
+popd
+copy /y native\target\wasm-threads\wasm32-unknown-unknown\release\fsc_wasm.wasm frontend\public\engine\fsc_engine_mt.wasm >nul || exit /b 1
+echo [formsculpt] threaded browser engine at frontend\public\engine\fsc_engine_mt.wasm
 exit /b 0
 :installdesktop
 if not exist backend\venv\Scripts\activate.bat ( echo [formsculpt] backend venv missing, run formsculpt install & exit /b 1 )

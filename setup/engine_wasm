@@ -24,3 +24,11 @@ fi
 mkdir -p "$FSC_ROOT/frontend/public/engine"
 cp "$out/$target/release/fsc_wasm.wasm" "$FSC_ROOT/frontend/public/engine/fsc_engine.wasm"
 fs_say "browser engine $(du -h "$FSC_ROOT/frontend/public/engine/fsc_engine.wasm" | cut -f1) at frontend/public/engine/fsc_engine.wasm"
+if [ ! -d "$sysroot/lib/rustlib/src/rust/library/std" ]; then
+  fs_say "no rust-src (rustup component add rust-src): the threaded browser engine is skipped, the window uses the single-thread one"
+  exit 0
+fi
+RUSTC_BOOTSTRAP=1 RUSTFLAGS="-C target-feature=+atomics,+bulk-memory,+mutable-globals -C link-arg=--shared-memory -C link-arg=--import-memory -C link-arg=--initial-memory=67108864 -C link-arg=--max-memory=4294967296 -C link-arg=--export=__wasm_init_tls -C link-arg=--export=__tls_size -C link-arg=--export=__tls_align -C link-arg=--export=__stack_pointer" \
+  cargo build -p fsc-wasm --lib --release --target "$target" --features threads --target-dir "$out/wasm-threads" -Zbuild-std=std,panic_abort
+cp "$out/wasm-threads/$target/release/fsc_wasm.wasm" "$FSC_ROOT/frontend/public/engine/fsc_engine_mt.wasm"
+fs_say "threaded browser engine $(du -h "$FSC_ROOT/frontend/public/engine/fsc_engine_mt.wasm" | cut -f1) at frontend/public/engine/fsc_engine_mt.wasm"

@@ -220,6 +220,7 @@ version = "1.28.0"
 dependencies = [
  "fsc-commands",
  "fsc-core",
+ "rayon",
  "serde_json",
 ]
 
