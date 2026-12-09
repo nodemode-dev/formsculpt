@@ -373,8 +373,9 @@ interface GpuMesh {
   /** Vertices and triangles the GPU buffers have room for; topology deltas grow them with room to spare. */
   vroom: number;
   troom: number;
-  /** Vertices that stroke updates changed since the last upload: every update in a frame lands in one upload. */
-  dirty: { lo: number; hi: number; paint: boolean } | null;
+  /** The vertex lists of the stroke updates since the last upload, and whether any carried paint: every update in a
+   * frame lands in one upload of the runs they touched. */
+  dirty: { verts: Uint32Array[]; paint: boolean } | null;
 }
 
 /** A view of `n` items on `view`'s storage when it has room from its start, else a copy with half again as much. */
@@ -850,8 +851,9 @@ export class GlRenderer {
         painted = true;
       }
     }
-    const d = m.dirty;
-    m.dirty = d ? { lo: Math.min(d.lo, lo), hi: Math.max(d.hi, hi), paint: d.paint || painted } : { lo, hi, paint: painted };
+    const d = m.dirty ?? (m.dirty = { verts: [], paint: false });
+    d.verts.push(update.indices);
+    d.paint ||= painted;
     m.revision = update.revision;
     return true;
   }
@@ -865,18 +867,30 @@ export class GlRenderer {
       if (!d) continue;
       m.dirty = null;
       const { cpu } = m;
-      const n = d.hi - d.lo + 1;
-      if (d.paint && cpu.paint && m.paintBuf) {
-        gl.bindBuffer(gl.ARRAY_BUFFER, m.paintBuf);
-        gl.bufferSubData(gl.ARRAY_BUFFER, d.lo * PF * 4, cpu.paint, d.lo * PF, n * PF);
+      const all = new Uint32Array(d.verts.reduce((total, v) => total + v.length, 0));
+      let at = 0;
+      for (const v of d.verts) {
+        all.set(v, at);
+        at += v.length;
       }
+      all.sort();
+      const n = cpu.mask.length;
       const [pos, nrm, , msk] = m.buffers;
-      gl.bindBuffer(gl.ARRAY_BUFFER, pos);
-      gl.bufferSubData(gl.ARRAY_BUFFER, d.lo * 12, cpu.positions, d.lo * 3, n * 3);
-      gl.bindBuffer(gl.ARRAY_BUFFER, nrm);
-      gl.bufferSubData(gl.ARRAY_BUFFER, d.lo * 12, cpu.normals, d.lo * 3, n * 3);
-      gl.bindBuffer(gl.ARRAY_BUFFER, msk);
-      gl.bufferSubData(gl.ARRAY_BUFFER, d.lo * 4, cpu.mask, d.lo, n);
+      for (const [lo, top] of runs(all, null)) {
+        if (lo >= n) break;
+        const hi = Math.min(top, n - 1);
+        const c = hi - lo + 1;
+        if (d.paint && cpu.paint && m.paintBuf) {
+          gl.bindBuffer(gl.ARRAY_BUFFER, m.paintBuf);
+          gl.bufferSubData(gl.ARRAY_BUFFER, lo * PF * 4, cpu.paint, lo * PF, c * PF);
+        }
+        gl.bindBuffer(gl.ARRAY_BUFFER, pos);
+        gl.bufferSubData(gl.ARRAY_BUFFER, lo * 12, cpu.positions, lo * 3, c * 3);
+        gl.bindBuffer(gl.ARRAY_BUFFER, nrm);
+        gl.bufferSubData(gl.ARRAY_BUFFER, lo * 12, cpu.normals, lo * 3, c * 3);
+        gl.bindBuffer(gl.ARRAY_BUFFER, msk);
+        gl.bufferSubData(gl.ARRAY_BUFFER, lo * 4, cpu.mask, lo, c);
+      }
       this.refreshExpanded(m);
     }
   }
