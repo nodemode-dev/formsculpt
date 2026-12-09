@@ -29,3 +29,7 @@ impl Hasher for IdHash {
 }
 
 pub type IdMap<V> = HashMap<u32, V, BuildHasherDefault<IdHash>>;
+
+/// The same hash for maps and sets with other integer keys (edges as id pairs). Unlike SipHash's per-run seed it gives
+/// the same order every run, so work that walks such a map comes out the same every run.
+pub type IdBuild = BuildHasherDefault<IdHash>;

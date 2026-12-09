@@ -1,5 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
+use fsc_core::ids::IdBuild;
+
 use fsc_core::Mesh;
 use glam::Vec3;
 
@@ -52,8 +54,8 @@ fn collapse(mesh: &mut Mesh, mask: &mut [f32], center: Vec3, radius: f32, min_ed
     let min2 = min_edge * min_edge;
     let reach = radius + min_edge;
     let inside = |p: Vec3| p.distance_squared(center) <= reach * reach;
-    let mut faces_of: HashMap<u32, Vec<u32>> = HashMap::new();
-    let mut short: HashMap<Edge, f32> = HashMap::new();
+    let mut faces_of: HashMap<u32, Vec<u32>, IdBuild> = HashMap::default();
+    let mut short: HashMap<Edge, f32, IdBuild> = HashMap::default();
     for t in 0..mesh.triangle_count() {
         let tri = mesh.triangle(t);
         if !tri.iter().any(|&v| inside(mesh.position(v))) {
@@ -74,8 +76,8 @@ fn collapse(mesh: &mut Mesh, mask: &mut [f32], center: Vec3, radius: f32, min_ed
     }
     let mut order: Vec<(Edge, f32)> = short.into_iter().collect();
     order.sort_by(|x, y| x.1.total_cmp(&y.1));
-    let mut locked: HashSet<u32> = HashSet::new();
-    let mut dead: HashSet<u32> = HashSet::new();
+    let mut locked: HashSet<u32, IdBuild> = HashSet::default();
+    let mut dead: HashSet<u32, IdBuild> = HashSet::default();
     let mut collapsed = 0;
     for ((a, b), _) in order {
         if locked.contains(&a) || locked.contains(&b) || mask[a as usize] > 0.5 || mask[b as usize] > 0.5 {
@@ -219,7 +221,7 @@ fn refine(mesh: &mut Mesh, mask: &mut Vec<f32>, center: Vec3, radius: f32, max_e
     let mut total = 0;
     for _ in 0..passes {
         let near: Vec<bool> = mesh.positions.iter().map(|p| Vec3::from_array(*p).distance_squared(center) <= reach * reach).collect();
-        let mut wanted: HashMap<Edge, f32> = HashMap::new();
+        let mut wanted: HashMap<Edge, f32, IdBuild> = HashMap::default();
         for t in 0..mesh.triangle_count() {
             let tri = mesh.triangle(t);
             if !tri.iter().any(|&v| near[v as usize]) {
@@ -239,7 +241,7 @@ fn refine(mesh: &mut Mesh, mask: &mut Vec<f32>, center: Vec3, radius: f32, max_e
         if wanted.is_empty() {
             break;
         }
-        let mut faces_of: HashMap<Edge, Vec<u32>> = HashMap::with_capacity(wanted.len());
+        let mut faces_of: HashMap<Edge, Vec<u32>, IdBuild> = HashMap::with_capacity_and_hasher(wanted.len(), IdBuild::default());
         for t in 0..mesh.triangle_count() {
             let tri = mesh.triangle(t);
             for (a, b) in [(tri[0], tri[1]), (tri[1], tri[2]), (tri[2], tri[0])] {
@@ -251,7 +253,7 @@ fn refine(mesh: &mut Mesh, mask: &mut Vec<f32>, center: Vec3, radius: f32, max_e
         }
         let mut order: Vec<(Edge, f32)> = wanted.into_iter().collect();
         order.sort_by(|x, y| y.1.total_cmp(&x.1));
-        let mut touched: HashSet<u32> = HashSet::new();
+        let mut touched: HashSet<u32, IdBuild> = HashSet::default();
         let mut splits = 0;
         for ((a, b), _) in order {
             let Some(faces) = faces_of.get(&(a, b)) else { continue };
