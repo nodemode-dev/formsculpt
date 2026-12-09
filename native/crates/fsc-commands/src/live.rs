@@ -113,49 +113,39 @@ pub fn stroke_begin(s: &mut Session, id: u32, settings: &Value) -> Result<(), Co
         brush.dyntopo_size = None;
     }
     let alpha = crate::stroke_alpha(s, settings)?;
-    s.live_sent = brush.dyntopo.is_some().then(|| Sent { indices: object.mesh.indices.clone(), vertices: object.mesh.vertex_count() });
+    s.live_sent = brush.dyntopo.is_some().then(|| Sent { triangles: object.mesh.triangle_count(), vertices: object.mesh.vertex_count() });
     let mut stroke = Stroke::new(brush);
     stroke.set_alpha(alpha);
     s.stroke = Some((id, stroke));
     Ok(())
 }
 
-/// The triangle corners and vertex count a live window holds of a dynamic topology stroke's object.
+/// The triangle and vertex counts a live window holds of a dynamic topology stroke's object.
 #[derive(Debug, Default)]
 pub struct Sent {
-    indices: Vec<u32>,
+    triangles: usize,
     vertices: usize,
 }
 
 /// The FSCT topology delta against what the window holds, which it then holds: magic, the object's vertex and
 /// triangle counts, revision, id, the counts of vertex and triangle records, then the vertex records (indices,
 /// positions, normals, mask and, when painted, paint, as FSCU lays them out) and the triangle records (indices, then
-/// three corners each). Empty when triangles were removed, since the window must then fetch the whole mesh.
-pub fn topology_bytes(object: &Object, sent: &mut Sent, changed: &[u32]) -> Vec<u8> {
+/// three corners each). `rewritten` is every triangle the stroke rewrote in place since the last delta, ascending
+/// (Stroke::drain_rewritten); the appended ones follow from the counts. Empty when triangles were removed, since the
+/// window must then fetch the whole mesh.
+pub fn topology_bytes(object: &Object, sent: &mut Sent, changed: &[u32], rewritten: &[u32]) -> Vec<u8> {
     let m = &object.mesh;
-    let (old, now) = (sent.indices.len() / 3, m.triangle_count());
+    let (old, now) = (sent.triangles, m.triangle_count());
     if now < old {
         return Vec::new();
     }
-    const CHUNK: usize = 3 * 512;
-    let mut tris: Vec<u32> = Vec::new();
-    for (c, (was, is)) in sent.indices.chunks(CHUNK).zip(m.indices[..old * 3].chunks(CHUNK)).enumerate() {
-        if was != is {
-            let first = c * CHUNK / 3;
-            tris.extend((0..was.len() / 3).filter(|&k| was[3 * k..3 * k + 3] != is[3 * k..3 * k + 3]).map(|k| (first + k) as u32));
-        }
-    }
+    let mut tris: Vec<u32> = rewritten.iter().copied().filter(|&t| (t as usize) < old).collect();
     tris.extend(old as u32..now as u32);
     let mut verts: Vec<u32> = changed.to_vec();
     verts.extend(tris.iter().flat_map(|&t| m.triangle(t as usize)));
     verts.extend(sent.vertices as u32..m.vertex_count() as u32);
-    verts.sort_unstable();
-    verts.dedup();
-    sent.indices.resize(now * 3, 0);
-    for &t in &tris {
-        let at = 3 * t as usize;
-        sent.indices[at..at + 3].copy_from_slice(&m.indices[at..at + 3]);
-    }
+    fsc_core::sort::sort_dedup(&mut verts);
+    sent.triangles = now;
     sent.vertices = m.vertex_count();
     let vertex_part = update_bytes(object, &verts);
     let mut out = Vec::with_capacity(32 + vertex_part.len() + tris.len() * 16);
@@ -184,9 +174,10 @@ pub fn stroke_sample(s: &mut Session, origin: [f32; 3], dir: [f32; 3], pressure:
     let object = s.scene.get_mut(*id).ok_or_else(|| CommandError::new("not_found", "the stroke's object is gone"))?;
     let hit = stroke.sample_ray(object, Vec3::from_array(origin), Vec3::from_array(dir), pressure);
     let changed = stroke.drain_changed();
+    let rewritten = stroke.drain_rewritten();
     if stroke.take_topology_dirty() {
         object.revision += 1;
-        let delta = s.live_sent.as_mut().map(|sent| topology_bytes(object, sent, &changed)).unwrap_or_default();
+        let delta = s.live_sent.as_mut().map(|sent| topology_bytes(object, sent, &changed, &rewritten)).unwrap_or_default();
         return Ok((hit, delta, true));
     }
     Ok((hit, update_bytes(object, &changed), false))

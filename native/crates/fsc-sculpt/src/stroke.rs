@@ -144,6 +144,8 @@ pub struct Stroke {
     lazy_point: Option<Vec3>,
     before: VertexMap<([f32; 3], f32, Paint)>,
     changed: Vec<u32>,
+    /// Triangles dynamic topology rewrote in place since `drain_rewritten`, for a live window's delta.
+    rewritten: Vec<u32>,
     grab: Option<Grab>,
     found: Vec<u32>,
     snapshot: Option<(Mesh, Vec<f32>)>,
@@ -242,6 +244,7 @@ impl Stroke {
             lazy_point: None,
             before: VertexMap::default(),
             changed: Vec::new(),
+            rewritten: Vec::new(),
             grab: None,
             found: Vec::new(),
             snapshot: None,
@@ -469,6 +472,7 @@ impl Stroke {
             }
         }
         let rewritten = live.rewritten;
+        self.rewritten.extend(rewritten.iter().map(|r| r.0));
         splits += collapsed;
         if splits > 0 {
             object.mesh.uvs.clear();
@@ -1200,8 +1204,14 @@ impl Stroke {
 
     pub fn drain_changed(&mut self) -> Vec<u32> {
         let mut out = std::mem::take(&mut self.changed);
-        out.sort_unstable();
-        out.dedup();
+        fsc_core::sort::sort_dedup(&mut out);
+        out
+    }
+
+    /// The triangles dynamic topology rewrote in place since the last call, ascending (new ones are appended).
+    pub fn drain_rewritten(&mut self) -> Vec<u32> {
+        let mut out = std::mem::take(&mut self.rewritten);
+        fsc_core::sort::sort_dedup(&mut out);
         out
     }
 
