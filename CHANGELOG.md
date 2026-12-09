@@ -2,6 +2,19 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.36.0 · 2026-12-09
+
+Faster drawing with face groups, the UV checker and shadows on, and a first measurement of brushes on the GPU.
+
+### Changed
+
+- With face groups or the UV checker shown, strokes no longer redo the whole mesh's display copy every frame, only the part the brush changed: on a 1.3 million triangle mesh that work went from about 300 ms to under 40 ms over a stroke.
+- With shadows, the ground shadow or subsurface on, the shadow map is drawn again only when the light or a mesh changes, so orbiting with the light fixed in the scene draws each frame with one pass less.
+
+### Added
+
+- A WebGPU prototype of the Smooth brush and a benchmark that checks it against the engine's maths and times both (`frontend/e2e/gpu_smooth_bench.py`). It is not used by strokes yet.
+
 ## 1.35.0 · 2026-12-09
 
 Faster smoothing, faster desktop builds on Intel and AMD, browser strokes that keep every sample, and a 64-bit browser engine for very large scenes.
