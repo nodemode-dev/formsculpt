@@ -14,8 +14,10 @@ target=wasm32-unknown-unknown
 sysroot="$(rustc --print sysroot)"
 out="$FSC_ROOT/native/target"
 # SIMD (every browser with WebAssembly threads has it, Safari from 16.4) speeds up glam's vector maths and the loops
-# LLVM vectorises; measured in the native log at 1.30.0.
+# LLVM vectorises; measured in the native log at 1.30.0. Fat LTO (whole-program optimisation, the browser builds only)
+# measured in the native log at 1.31.0.
 export RUSTFLAGS="-C target-feature=+simd128"
+export CARGO_PROFILE_RELEASE_LTO=fat
 if [ -d "$sysroot/lib/rustlib/$target/lib" ]; then
   cargo build -p fsc-wasm --lib --release --target "$target"
 elif [ -d "$sysroot/lib/rustlib/src/rust/library/std" ]; then

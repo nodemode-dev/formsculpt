@@ -92,6 +92,7 @@ where cargo >nul 2>nul || ( echo [formsculpt] cargo not found; install Rust from
 pushd native
 setlocal
 set "RUSTFLAGS=-C target-feature=+simd128"
+set CARGO_PROFILE_RELEASE_LTO=fat
 cargo build -p fsc-wasm --lib --release --target wasm32-unknown-unknown || ( endlocal & popd & echo [formsculpt] the browser engine did not build; if the wasm32-unknown-unknown target is missing run: rustup target add wasm32-unknown-unknown & exit /b 1 )
 endlocal
 popd
@@ -103,6 +104,7 @@ if not exist "%FSC_SYSROOT%\lib\rustlib\src\rust\library\std" ( echo [formsculpt
 pushd native
 setlocal
 set RUSTC_BOOTSTRAP=1
+set CARGO_PROFILE_RELEASE_LTO=fat
 set "RUSTFLAGS=-C target-feature=+atomics,+bulk-memory,+mutable-globals,+simd128 -C link-arg=--shared-memory -C link-arg=--import-memory -C link-arg=--initial-memory=67108864 -C link-arg=--max-memory=4294967296 -C link-arg=--export=__wasm_init_tls -C link-arg=--export=__tls_size -C link-arg=--export=__tls_align -C link-arg=--export=__stack_pointer"
 cargo build -p fsc-wasm --lib --release --target wasm32-unknown-unknown --features threads --target-dir target\wasm-threads -Zbuild-std=std,panic_abort || ( endlocal & popd & echo [formsculpt] the threaded browser engine did not build & exit /b 1 )
 endlocal
