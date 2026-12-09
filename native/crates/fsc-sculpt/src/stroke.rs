@@ -148,6 +148,8 @@ pub struct Stroke {
     rewritten: Vec<u32>,
     grab: Option<Grab>,
     found: Vec<u32>,
+    /// Smoothing's per-vertex scratch: one more than the vertex's place in the dab, 0 outside it; cleared after each dab.
+    local_of: Vec<u32>,
     snapshot: Option<(Mesh, Vec<f32>)>,
     topology_dirty: bool,
     topology_changed: bool,
@@ -247,6 +249,7 @@ impl Stroke {
             rewritten: Vec::new(),
             grab: None,
             found: Vec::new(),
+            local_of: Vec::new(),
             snapshot: None,
             topology_dirty: false,
             topology_changed: false,
@@ -897,30 +900,60 @@ impl Stroke {
                 let edge = if count > 0 { sum / count as f32 } else { 0.0 };
                 if edge > 0.0 { ((r * 0.2 / edge).powi(2).round() as usize).clamp(1, 64) } else { 1 }
             };
+            // The passes run on a local copy: the dab's vertices first, then the neighbours outside the dab (which
+            // stay put), each vertex's neighbours looked up once per dab as indices into it (through `local_of`), so
+            // a pass reads contiguous memory, no adjacency and no branch. Same sums in the same order: the result is
+            // bit for bit the one the passes over the mesh gave.
+            let n = found.len();
+            self.local_of.resize(object.mesh.vertex_count(), 0);
+            let mut cur: Vec<Vec3> = found.iter().map(|&v| object.mesh.position(v)).collect();
+            let mut held: Vec<u32> = found.clone();
+            for (k, &v) in found.iter().enumerate() {
+                self.local_of[v as usize] = k as u32 + 1;
+            }
+            let mut offsets: Vec<u32> = Vec::with_capacity(n + 1);
+            let mut refs: Vec<u32> = Vec::with_capacity(n * 6);
+            offsets.push(0);
+            for &v in found.iter() {
+                for &w in object.topology.neighbors_of(v) {
+                    let slot = &mut self.local_of[w as usize];
+                    if *slot == 0 {
+                        cur.push(object.mesh.position(w));
+                        held.push(w);
+                        *slot = cur.len() as u32;
+                    }
+                    refs.push(*slot - 1);
+                }
+                offsets.push(refs.len() as u32);
+            }
+            for &v in &held {
+                self.local_of[v as usize] = 0;
+            }
+            let pull: Vec<f32> = found.iter().enumerate().map(|(k, &v)| (weights[k] * amount).min(1.0) * free(object, v, hid) * 0.6).collect();
+            let mut targets = vec![Vec3::ZERO; n];
             for _ in 0..passes {
-                let targets: Vec<Vec3> = found
-                    .iter()
-                    .map(|&v| {
-                        let nb = object.topology.neighbors_of(v);
-                        let p = object.mesh.position(v);
-                        if nb.is_empty() {
-                            return p;
-                        }
-                        let avg = nb.iter().map(|&w| object.mesh.position(w)).sum::<Vec3>() / nb.len() as f32;
+                for k in 0..n {
+                    let nb = &refs[offsets[k] as usize..offsets[k + 1] as usize];
+                    let p = cur[k];
+                    targets[k] = if nb.is_empty() {
+                        p
+                    } else {
+                        let avg = nb.iter().map(|&r| cur[r as usize]).sum::<Vec3>() / nb.len() as f32;
                         if relax {
-                            let n = Vec3::from_array(object.mesh.normals[v as usize]);
+                            let nrm = Vec3::from_array(object.mesh.normals[found[k] as usize]);
                             let d = avg - p;
-                            p + (d - n * d.dot(n))
+                            p + (d - nrm * d.dot(nrm))
                         } else {
                             avg
                         }
-                    })
-                    .collect();
-                for (k, &v) in found.iter().enumerate() {
-                    let w = (weights[k] * amount).min(1.0) * free(object, v, hid);
-                    let p = object.mesh.position(v);
-                    object.mesh.positions[v as usize] = p.lerp(targets[k], w * 0.6).to_array();
+                    };
                 }
+                for k in 0..n {
+                    cur[k] = cur[k].lerp(targets[k], pull[k]);
+                }
+            }
+            for (k, &v) in found.iter().enumerate() {
+                object.mesh.positions[v as usize] = cur[k].to_array();
             }
         } else if s.kind == BrushKind::LayerReset {
             // The layer's delta only changes when the stroke ends, so each vertex keeps its contribution from first
