@@ -63,6 +63,7 @@ pub(crate) fn subdivide(s: &mut Session, args: &Value) -> Result<Value, CommandE
         mask = out.parents.iter().map(|&(a, b)| 0.5 * (mask[a as usize] + mask[b as usize])).collect();
         mesh = out.mesh;
     }
+    mesh.localize(&mut mask);
     apply(s, id, "Subdivide", mesh, mask)
 }
 
@@ -102,7 +103,8 @@ pub(crate) fn remesh_voxel(s: &mut Session, args: &Value) -> Result<Value, Comma
         let cell = (b.max - b.min).max_element() / resolution as f32;
         fsc_topo::sharpen_to(&mut mesh, &object.mesh, &object.bvh, cell, keep_sharp as f32);
     }
-    let mask = vec![0.0; mesh.vertex_count()];
+    let mut mask = vec![0.0; mesh.vertex_count()];
+    mesh.localize(&mut mask);
     apply(s, id, "Voxel Remesh", mesh, mask)
 }
 
@@ -148,8 +150,9 @@ pub(crate) fn decimate(s: &mut Session, args: &Value) -> Result<Value, CommandEr
         preserve_groups: flag("preserve_groups", false),
         preserve_uvs: flag("preserve_uvs", false),
     };
-    let mesh = fsc_topo::decimate_with(&object.mesh, target_tris, opts);
-    let mask = vec![0.0; mesh.vertex_count()];
+    let mut mesh = fsc_topo::decimate_with(&object.mesh, target_tris, opts);
+    let mut mask = vec![0.0; mesh.vertex_count()];
+    mesh.localize(&mut mask);
     let reached = mesh.triangle_count();
     let mut out = apply(s, id, "Decimate", mesh, mask)?;
     out["triangles"] = json!(reached);
