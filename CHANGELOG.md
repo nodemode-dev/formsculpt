@@ -2,6 +2,17 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.34.0 · 2026-12-09
+
+The pause when you lift the pen after a dynamic topology stroke is gone, and the desktop app keeps up with a fast pen.
+
+### Changed
+
+- Lifting the pen after a dynamic topology stroke no longer rebuilds the mesh's search structures: on a 1.3 million triangle mesh the pause went from about 290 ms to 44 ms, with exactly the same result.
+- A long dynamic topology stroke no longer has an occasional 100 ms hitch partway through; it is now under 50 ms.
+- In the desktop app, pen samples that arrive while the engine is busy are processed together and sent back as one update: a burst of 120 draw samples finished in 149 ms instead of 356 ms.
+- The desktop app's engine service stays responsive while the engine works: during a voxel remesh it used to stop answering for over a second; now it answers within a few milliseconds.
+
 ## 1.33.0 · 2026-12-09
 
 Brushes on subdivided and remeshed meshes are two to five times faster, in the desktop app and in the browser.

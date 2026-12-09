@@ -1117,7 +1117,7 @@ dependencies = [
 
 [[package]]
 name = "formsculpt"
-version = "1.33.0"
+version = "1.34.0"
 dependencies = [
  "objc2",
  "objc2-app-kit",
