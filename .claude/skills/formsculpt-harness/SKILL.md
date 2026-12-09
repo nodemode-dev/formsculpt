@@ -38,7 +38,7 @@ Sub-skill paths resolve as `sub-skills/[skill-name]/SUB-SKILL.md` from this fold
 | fsc-paint | `native/crates/fsc-paint` | vertex PBR paint, auto UV, bakes |
 | fsc-io | `native/crates/fsc-io` | OBJ, STL, PLY, glTF/GLB, 3MF, FBX import, the `.fsc` project zip |
 | fsc-commands | `native/crates/fsc-commands` | the single command registry and `dispatch(id, json)` |
-| fsc-wasm | `native/crates/fsc-wasm` (built at 0.27.0; `./formsculpt engine wasm`) | plain C ABI over fsc-commands and fsc_commands::live, no threads, loaded on the page's main thread by `frontend/src/engine/wasm.ts` when no engine service answers |
+| fsc-wasm | `native/crates/fsc-wasm` (built at 0.27.0; `./formsculpt engine wasm`) | plain C ABI over fsc-commands and fsc_commands::live, built single-thread (`fsc_engine.wasm`) and threaded (`fsc_engine_mt.wasm`, the `threads` feature, since 1.29.0); run off the main thread in `frontend/src/engine/engine-worker.ts` (pool threads are `engine-thread.ts` workers when the page is cross-origin isolated), reached through `browser-engine.ts`, when no engine service answers |
 | fsc-py | `native/crates/fsc-py` | PyO3 module `fsc_engine` built with maturin; the backend's engine, which the window and MCP both drive |
 | Frontend | `frontend/` (vanilla TypeScript, Vite, port 5260) | `src/engine/` worker client, `src/viewport/` renderer, `src/ui/` shell, `src/styles/tokens.css` |
 | Backend | `backend/app/` (FastAPI, 127.0.0.1:8260) | routers system, io, projects, jobs, assets, mcp, nodemode; serves the built frontend |
