@@ -4,6 +4,7 @@ pub mod curve;
 pub mod head;
 pub mod ids;
 pub mod layers;
+pub mod locality;
 pub mod mesh;
 pub mod multires;
 pub mod paint_layers;
