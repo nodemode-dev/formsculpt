@@ -1,7 +1,7 @@
 import { VERSION } from './version';
 import { el, revealApp, saveBlob, setAttr, setText } from './ui/dom';
 import { browserEngine, dispatch, fetchBooleanPreview, fetchTriplanarPreview, fetchCatalogue, fetchFile, fetchMesh, fetchVersion, lightboxOpen, lightboxPreview, lightboxProjects, lightboxSave, postBody, postJson, uploadFile, useBrowserEngine, type ObjectSummary, type SceneSummary } from './engine/service';
-import { WasmEngine } from './engine/wasm';
+import { BrowserEngine } from './engine/browser-engine';
 import { dataUrl, HostLink } from './host';
 import { inDesktop, saveNative } from './ui/desktop';
 
@@ -7223,14 +7223,15 @@ async function poll(shell: Shell): Promise<void> {
 
 /**
  * Picks the engine before anything asks it: the engine service when it answers, otherwise the browser engine
- * (frontend/public/engine/fsc_engine.wasm) so the window still sculpts on its own. ?engine=wasm or ?engine=service
+ * (frontend/public/engine/fsc_engine.wasm, or fsc_engine_mt.wasm on its threads when the page is cross-origin
+ * isolated), run in its own worker, so the window still sculpts on its own. ?engine=wasm or ?engine=service
  * forces one.
  */
 async function chooseEngine(): Promise<boolean> {
   const want = new URLSearchParams(location.search).get('engine');
   if (want === 'service') return false;
   if (want !== 'wasm' && (await fetchVersion())) return false;
-  const engine = await WasmEngine.load();
+  const engine = await BrowserEngine.load();
   if (engine) useBrowserEngine(engine);
   return !!engine && want !== 'wasm';
 }

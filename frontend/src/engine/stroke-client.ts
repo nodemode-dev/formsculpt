@@ -1,5 +1,5 @@
 import { browserEngine, parseUpdate, type VertexUpdate } from './service';
-import type { WasmEngine } from './wasm';
+import type { BrowserEngine } from './browser-engine';
 import { keyMessage } from '../io/window-key';
 
 export interface BrushState {
@@ -41,6 +41,9 @@ export interface StrokeResult {
 
 type Vec3 = [number, number, number];
 
+/** Browser engine samples allowed in flight; newer pointer moves replace the held one, so a slow dab never queues. */
+const MAX_IN_FLIGHT = 2;
+
 export class StrokeClient {
   private socket: WebSocket | null = null;
   private opening: Promise<WebSocket> | null = null;
@@ -48,6 +51,9 @@ export class StrokeClient {
   private firstSeq = -1;
   private miss = false;
   private live = false;
+  /** Browser engine samples sent and not yet answered, and the newest one held back while that is at the limit. */
+  private inFlight = 0;
+  private pending: Record<string, unknown> | null = null;
   onUpdate: ((update: VertexUpdate) => void) | null = null;
   onEnd: ((result: StrokeResult | null) => void) | null = null;
   onError: ((message: string) => void) | null = null;
@@ -102,29 +108,50 @@ export class StrokeClient {
     else if (msg.type === 'error') this.onError?.(msg.message ?? 'stroke error');
   }
 
-  /** With the browser engine there is no socket: each message runs in the page at once. */
-  private sendLocal(engine: WasmEngine, payload: Record<string, unknown>): void {
-    try {
-      if (payload.type === 'begin') {
-        const refused = engine.strokeBegin(payload.id as number, payload.brush as Record<string, unknown>);
-        if (refused) {
-          this.live = false;
-          this.onError?.(refused);
-        }
-      } else if (payload.type === 'sample') {
-        const r = engine.strokeSample(payload.origin as number[], payload.dir as number[], payload.pressure as number, payload.tilt as number);
-        if (r.error) return;
-        if (r.topology) this.onTopology?.(this.objectId);
-        if (payload.seq === this.firstSeq && !r.hit) this.miss = true;
-        const update = r.update ? parseUpdate(r.update) : null;
-        if (update) this.onUpdate?.(update);
-      } else if (payload.type === 'end') {
-        const reply = engine.strokeEnd();
-        this.onEnd?.(reply.ok ? (reply.result as StrokeResult | null) : null);
-      }
-    } catch (err) {
+  /** With the browser engine there is no socket: each message goes to the engine worker, which answers in order, as
+   * the socket does. */
+  private sendLocal(engine: BrowserEngine, payload: Record<string, unknown>, flush = false): void {
+    const failed = (err: Error): void => {
       this.live = false;
-      this.onError?.(String((err as Error).message ?? err));
+      this.onError?.(String(err.message ?? err));
+    };
+    if (payload.type === 'sample' && !flush && payload.seq !== this.firstSeq && this.inFlight >= MAX_IN_FLIGHT) {
+      this.pending = payload;
+      return;
+    }
+    if (payload.type === 'end' && this.pending) {
+      const held = this.pending;
+      this.pending = null;
+      this.sendLocal(engine, held, true);
+    }
+    if (payload.type === 'begin') {
+      this.pending = null;
+      void engine.strokeBegin(payload.id as number, payload.brush as Record<string, unknown>).then((refused) => {
+        if (!refused) return;
+        this.live = false;
+        this.onError?.(refused);
+      }, failed);
+    } else if (payload.type === 'sample') {
+      const seq = payload.seq;
+      this.inFlight += 1;
+      const settled = (): void => {
+        this.inFlight -= 1;
+        const next = this.pending;
+        this.pending = null;
+        if (next) this.sendLocal(engine, next);
+      };
+      void engine
+        .strokeSample(payload.origin as number[], payload.dir as number[], payload.pressure as number, payload.tilt as number)
+        .then((r) => {
+          if (r.error) return;
+          if (r.topology) this.onTopology?.(this.objectId);
+          if (seq === this.firstSeq && !r.hit) this.miss = true;
+          const update = r.update ? parseUpdate(r.update) : null;
+          if (update) this.onUpdate?.(update);
+        }, failed)
+        .finally(settled);
+    } else if (payload.type === 'end') {
+      void engine.strokeEnd().then((reply) => this.onEnd?.(reply.ok ? (reply.result as StrokeResult | null) : null), failed);
     }
   }
 
