@@ -37,14 +37,19 @@ impl Engine {
     }
 
     fn save_bytes<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyBytes>> {
-        let session = self.session.lock().map_err(|_| PyValueError::new_err("engine session poisoned"))?;
-        let bytes = fsc_commands::save_data(&session).map_err(|e| PyValueError::new_err(e.message))?;
+        let bytes = py.detach(|| {
+            let session = self.session.lock().map_err(|_| PyValueError::new_err("engine session poisoned"))?;
+            fsc_commands::save_data(&session).map_err(|e| PyValueError::new_err(e.message))
+        })?;
         Ok(PyBytes::new(py, &bytes))
     }
 
-    fn open_bytes(&self, data: &[u8]) -> PyResult<String> {
-        let mut session = self.session.lock().map_err(|_| PyValueError::new_err("engine session poisoned"))?;
-        Ok(reply(fsc_commands::open_data(&mut session, data.to_vec())))
+    fn open_bytes(&self, py: Python<'_>, data: &[u8]) -> PyResult<String> {
+        let data = data.to_vec();
+        py.detach(|| {
+            let mut session = self.session.lock().map_err(|_| PyValueError::new_err("engine session poisoned"))?;
+            Ok(reply(fsc_commands::open_data(&mut session, data)))
+        })
     }
 
     #[pyo3(signature = (file_name, data, name=None, scale=1.0, up_axis="y", merge=false))]
