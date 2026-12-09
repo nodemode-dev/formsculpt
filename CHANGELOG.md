@@ -2,6 +2,17 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.31.0 · 2026-12-09
+
+Brushes and dynamic topology are faster again in the desktop app and in the browser, and the browser now runs most work within about 1.2 to 1.6 times the app's time.
+
+### Changed
+
+- Brush strokes do less bookkeeping per dab: draw and clay samples on a 1.3 million triangle mesh take about a fifth to a third less time in the app and in the browser than in 1.30.0, with exactly the same result.
+- Dynamic topology no longer rebuilds the mesh's connectivity or searches the whole mesh on every dab, only the part around the brush. A 30-sample stroke on the mesh above takes about 60 ms in the app (190 ms in 1.30.0, 970 ms in 1.29.0) and about 100 ms in the browser (270 ms in 1.30.0).
+- Dynamic topology gives the same result every time for the same stroke.
+- The browser engine is built with whole-program optimisation.
+
 ## 1.30.0 · 2026-12-09
 
 Dynamic topology, remeshing and big meshes are much faster in the desktop app and in the browser, and the browser now sits close to the app.
