@@ -7,6 +7,34 @@ use glam::{Mat3, Vec2, Vec3};
 use crate::alpha::Alpha;
 use crate::brush::{BrushKind, BrushSettings};
 
+/// The hash for the stroke's per-vertex maps, which are read and written for every vertex of every dab: vertex ids
+/// are small integers, so a multiply-rotate hash spreads them as well as SipHash at a fraction of the cost. Nothing
+/// reads these maps in hash order (keys are sorted where order matters), so results are unchanged.
+#[derive(Default, Clone, Copy)]
+struct VertexHash(u64);
+
+impl std::hash::Hasher for VertexHash {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    fn write(&mut self, bytes: &[u8]) {
+        for &b in bytes {
+            self.write_u64(b as u64);
+        }
+    }
+
+    fn write_u32(&mut self, n: u32) {
+        self.write_u64(n as u64);
+    }
+
+    fn write_u64(&mut self, n: u64) {
+        self.0 = (self.0.rotate_left(5) ^ n).wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+}
+
+type VertexMap<V> = HashMap<u32, V, std::hash::BuildHasherDefault<VertexHash>>;
+
 #[derive(Debug, Clone, Default)]
 pub struct VertexEdit {
     pub indices: Vec<u32>,
@@ -138,7 +166,7 @@ pub struct Stroke {
     transforms: Vec<Mat3>,
     last: Option<Vec3>,
     lazy_point: Option<Vec3>,
-    before: HashMap<u32, ([f32; 3], f32, Paint)>,
+    before: VertexMap<([f32; 3], f32, Paint)>,
     changed: Vec<u32>,
     grab: Option<Grab>,
     found: Vec<u32>,
@@ -164,12 +192,12 @@ pub struct Stroke {
     last_normal: Vec3,
     tilt: f32,
     /// With paint layers: the paint target's values before the stroke, and which target that was.
-    layer_before: HashMap<u32, LayerPaint>,
+    layer_before: VertexMap<LayerPaint>,
     paint_target: Option<Option<usize>>,
     /// Layer brush: per vertex the offset accumulated so far this stroke and the direction it rises along.
-    layer_acc: HashMap<u32, (f32, Vec3)>,
+    layer_acc: VertexMap<(f32, Vec3)>,
     /// Layer reset: per vertex the active layer's contribution at first touch and the share of it still left.
-    reset_left: HashMap<u32, (Vec3, f32)>,
+    reset_left: VertexMap<(Vec3, f32)>,
     /// Nudge: the surface as it was when the stroke began, which slid vertices are put back onto.
     nudge_surface: Option<(Mesh, fsc_core::Bvh)>,
     /// Set when a layer reset ran with no active sculpt layer.
@@ -182,9 +210,9 @@ pub struct Stroke {
     /// Protect group: the group under each symmetry copy's first dab.
     group_at: Vec<Option<u32>>,
     /// Accumulate off: per vertex the largest move one dab gave it.
-    dab_max: HashMap<u32, f32>,
+    dab_max: VertexMap<f32>,
     /// Texture painting: each texel's paint before the stroke first touched it.
-    tex_before: HashMap<u32, Paint>,
+    tex_before: VertexMap<Paint>,
 }
 
 pub enum StrokeEdit {
@@ -220,23 +248,23 @@ impl Stroke {
             jitter: (0.0, 1.0),
             last_normal: Vec3::Y,
             tilt: 0.0,
-            layer_before: HashMap::new(),
+            layer_before: VertexMap::default(),
             paint_target: None,
-            layer_acc: HashMap::new(),
-            reset_left: HashMap::new(),
+            layer_acc: VertexMap::default(),
+            reset_left: VertexMap::default(),
             nudge_surface: None,
             no_active_layer: false,
             view: settings.view_dir.and_then(|d| Vec3::from_array(d).try_normalize()),
             sharp: None,
             group_at: vec![None; transforms.len()],
-            dab_max: HashMap::new(),
-            tex_before: HashMap::new(),
+            dab_max: VertexMap::default(),
+            tex_before: VertexMap::default(),
             planes,
             snake_prev: None,
             transforms,
             last: None,
             lazy_point: None,
-            before: HashMap::new(),
+            before: VertexMap::default(),
             changed: Vec::new(),
             grab: None,
             found: Vec::new(),
