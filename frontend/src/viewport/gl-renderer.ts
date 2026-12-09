@@ -376,6 +376,9 @@ interface GpuMesh {
   /** The vertex lists of the stroke updates since the last upload, and whether any carried paint: every update in a
    * frame lands in one upload of the runs they touched. */
   dirty: { verts: Uint32Array[]; paint: boolean } | null;
+  /** Each vertex's corners in `drawn` (`list[start[v]..start[v + 1]]`), built the first time a stroke changes a mesh
+   * shown through a de-indexed copy; cleared when a topology delta replaces `drawn`. */
+  cornersOf: { start: Uint32Array; list: Uint32Array } | null;
 }
 
 /** A view of `n` items on `view`'s storage when it has room from its start, else a copy with half again as much. */
@@ -399,6 +402,17 @@ function runs(sorted: Uint32Array, extra: [number, number] | null): [number, num
   if (extra && extra[1] >= extra[0]) out.push(extra);
   if (out.length <= 256) return out;
   return [[Math.min(...out.map((r) => r[0])), Math.max(...out.map((r) => r[1]))]];
+}
+
+/** Each of `n` vertices' corners in `drawn`, as offsets and one list. */
+function cornerLists(drawn: Uint32Array, n: number): { start: Uint32Array; list: Uint32Array } {
+  const start = new Uint32Array(n + 1);
+  for (let k = 0; k < drawn.length; k++) if (drawn[k] < n) start[drawn[k] + 1]++;
+  for (let v = 0; v < n; v++) start[v + 1] += start[v];
+  const fill = start.slice(0, n);
+  const list = new Uint32Array(start[n]);
+  for (let k = 0; k < drawn.length; k++) if (drawn[k] < n) list[fill[drawn[k]]++] = k;
+  return { start, list };
 }
 
 interface Expanded {
@@ -590,7 +604,7 @@ export class GlRenderer {
         if (x > hi[c]) hi[c] = x;
       }
     }
-    const gpu: GpuMesh = { vao, buffers: paintBuf ? [pos, nrm, idx, msk, paintBuf] : [pos, nrm, idx, msk], count: drawn.length, revision: mesh.revision, cpu, paintBuf, drawn, drawnTris, expanded: null, checker: null, paintTexture: null, paintMr: null, lo, hi, lines: null, vroom: cpu.mask.length, troom: drawn.length / 3, dirty: null };
+    const gpu: GpuMesh = { vao, buffers: paintBuf ? [pos, nrm, idx, msk, paintBuf] : [pos, nrm, idx, msk], count: drawn.length, revision: mesh.revision, cpu, paintBuf, drawn, drawnTris, expanded: null, checker: null, paintTexture: null, paintMr: null, lo, hi, lines: null, vroom: cpu.mask.length, troom: drawn.length / 3, dirty: null, cornersOf: null };
     this.meshes.set(mesh.id, gpu);
     if (this.showGroups && groups) gpu.expanded = this.expand(gpu);
   }
@@ -650,18 +664,48 @@ export class GlRenderer {
     }
   }
 
-  private refreshExpanded(m: GpuMesh): void {
+  /** Brings the de-indexed copies up to date with the CPU arrays after the sorted vertices `verts` changed: only their
+   * corners (through `cornersOf`), uploaded by runs, rather than every corner of the mesh. */
+  private refreshExpanded(m: GpuMesh, verts: Uint32Array): void {
+    if (!m.expanded && !m.checker) return;
     const gl = this.gl;
+    const { start, list } = m.cornersOf ?? (m.cornersOf = cornerLists(m.drawn, m.cpu.mask.length));
+    let total = 0;
+    for (let i = 0; i < verts.length; i++) if (verts[i] + 1 < start.length) total += start[verts[i] + 1] - start[verts[i]];
+    const touched = new Uint32Array(total);
+    let at = 0;
+    for (let i = 0; i < verts.length; i++) {
+      const v = verts[i];
+      if (v + 1 >= start.length) continue;
+      touched.set(list.subarray(start[v], start[v + 1]), at);
+      at += start[v + 1] - start[v];
+    }
+    touched.sort();
+    const { positions, normals, mask } = m.cpu;
+    const spans = runs(touched, null);
     for (const ex of [m.expanded, m.checker]) {
       if (!ex) continue;
-      this.fillExpanded(m, ex);
+      for (let i = 0; i < touched.length; i++) {
+        const k = touched[i];
+        const v = m.drawn[k];
+        ex.pos[k * 3] = positions[v * 3];
+        ex.pos[k * 3 + 1] = positions[v * 3 + 1];
+        ex.pos[k * 3 + 2] = positions[v * 3 + 2];
+        ex.nrm[k * 3] = normals[v * 3];
+        ex.nrm[k * 3 + 1] = normals[v * 3 + 1];
+        ex.nrm[k * 3 + 2] = normals[v * 3 + 2];
+        ex.msk[k] = mask[v];
+      }
       const [pos, nrm, msk] = ex.buffers;
-      gl.bindBuffer(gl.ARRAY_BUFFER, pos);
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, ex.pos);
-      gl.bindBuffer(gl.ARRAY_BUFFER, nrm);
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, ex.nrm);
-      gl.bindBuffer(gl.ARRAY_BUFFER, msk);
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, ex.msk);
+      for (const [lo, hi] of spans) {
+        const c = hi - lo + 1;
+        gl.bindBuffer(gl.ARRAY_BUFFER, pos);
+        gl.bufferSubData(gl.ARRAY_BUFFER, lo * 12, ex.pos, lo * 3, c * 3);
+        gl.bindBuffer(gl.ARRAY_BUFFER, nrm);
+        gl.bufferSubData(gl.ARRAY_BUFFER, lo * 12, ex.nrm, lo * 3, c * 3);
+        gl.bindBuffer(gl.ARRAY_BUFFER, msk);
+        gl.bufferSubData(gl.ARRAY_BUFFER, lo * 4, ex.msk, lo, c);
+      }
     }
   }
 
@@ -891,7 +935,7 @@ export class GlRenderer {
         gl.bindBuffer(gl.ARRAY_BUFFER, msk);
         gl.bufferSubData(gl.ARRAY_BUFFER, lo * 4, cpu.mask, lo, c);
       }
-      this.refreshExpanded(m);
+      this.refreshExpanded(m, all);
     }
   }
 
@@ -929,6 +973,7 @@ export class GlRenderer {
     for (let k = 0; k < d.triangles.length; k++) if (d.triangles[k] < nT) indices.set(d.corners.subarray(k * 3, k * 3 + 3), d.triangles[k] * 3);
     cpu.indices = indices;
     m.drawn = indices;
+    m.cornersOf = null;
     m.count = indices.length;
     cpu.groups = null;
     m.drawnTris = roomy(m.drawnTris, nT, (n) => new Uint32Array(n));
