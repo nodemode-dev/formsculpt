@@ -731,3 +731,9 @@ Modelled on FormDAM's generator. NOTICE.md stays the human list; THIRD-PARTY-NOT
 - kind: rationale
 - logged: next release · 2026-11-29
 44 crates (the objc2 family, jni, ndk, webview2-com, unic, winapi gnu, tauri-plugin, selectors, sigchld and others) publish no licence file, so their sections carried only the SPDX id and repository. setup/licence_texts now keeps their texts, copied from the Form family licence-texts collection with each folder's SOURCE.txt: 42 are the upstream files at the commit the crate was published from (for the objc2 family, the texts the repository added later beside the LICENSE.md it had then), and 2 (selectors 0.36.1, sigchld 0.2.5) are reconstructed from the SPDX standard text with the holders the crate's authors name, because no file exists upstream. `describe` uses the kept texts only when the crate itself has no licence file, and the section's note names the upstream files and ref, or the SPDX text, and the SOURCE.txt. `--check` now also fails when a crate section still says it carries no licence file, so a new bare crate needs its text added here.
+
+### routers/engine.py · the stroke socket's delta flag
+- refers-to: app/routers/engine.py :: stroke (the sample message)
+- kind: rationale
+- logged: v1.30.0 · 2026-12-09
+After a topology change the engine's sample update is now an FSCT delta rather than empty (native side log, 1.30.0). The socket already sends the update as a binary message after the JSON when it is longer than 16 bytes; the JSON gains `delta`, true when a topology change comes with its delta, so the window patches the mesh instead of fetching it, and an engine that sends no delta still gets the fetch. Checked through TestClient on the socket: a dynamic topology stroke's five topology samples each came with `delta` true and an FSCT message, and the end result carried `topology` true.
