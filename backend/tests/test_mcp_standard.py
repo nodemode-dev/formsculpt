@@ -618,6 +618,54 @@ def test_a_path_outside_is_not_opened_before_the_person_answers(guard_client, tm
     assert there == missing
 
 
+def test_a_file_swapped_between_the_question_and_the_call_is_refused(tmp_path):
+    from app.services import agent_calls, agent_paths
+
+    model = tmp_path / "m.fsc"
+    model.write_bytes(b"first")
+    q = agent_calls.asked("open_project", {"path": str(model)}, [])
+    assert agent_calls.plan("open_project", {"path": str(model)}, q).targets
+    model.unlink()
+    (tmp_path / "other.fsc").write_bytes(b"second")
+    (tmp_path / "other.fsc").rename(model)
+    with pytest.raises(agent_paths.PathRefused):
+        agent_calls.plan("open_project", {"path": str(model)}, q)
+    folder = tmp_path / "out"
+    folder.mkdir()
+    q = agent_calls.asked("save_project", {"path": str(folder / "n.fsc")}, [])
+    folder.rename(tmp_path / "away")
+    folder.mkdir()
+    with pytest.raises(agent_paths.PathRefused):
+        agent_calls.plan("save_project", {"path": str(folder / "n.fsc")}, q)
+
+
+def test_files_a_gltf_names_outside_are_asked_about_by_name(guard_client, tmp_path):
+    from app.services import engine
+
+    set_policy("allowed")
+    rpc(guard_client, "add_primitive", {"kind": "cube"})
+    model = agent_dir() / "send.gltf"
+    for p in (model, model.with_suffix(".bin")):
+        p.unlink(missing_ok=True)
+    assert not rpc(guard_client, "export_mesh", {"path": str(model)}).get("isError")
+    outside = tmp_path / "in"
+    outside.mkdir()
+    (outside / "send.gltf").write_bytes(model.read_bytes())
+    (outside / "send.bin").write_bytes(model.with_suffix(".bin").read_bytes())
+    for p in (model, model.with_suffix(".bin")):
+        p.unlink()
+    engine.dispatch("new_scene", {})
+    guard_client.get("/api/mcp/window", headers=window_headers())
+    seen = set()
+    worker, out = in_thread(lambda: rpc(guard_client, "import_mesh", {"path": str(outside / "send.gltf")}))
+    first = answer_next(guard_client, "once", seen)
+    seen.add(first["id"])
+    second = answer_next(guard_client, "deny", seen)
+    worker.join(20)
+    assert os.path.join(os.path.realpath(outside), "send.bin") in second["text"]
+    assert out.get("isError") is True and engine.object_count() == 0
+
+
 def test_a_folder_swapped_after_the_answer_is_not_written_into(tmp_path):
     from app.services import agent_paths
 

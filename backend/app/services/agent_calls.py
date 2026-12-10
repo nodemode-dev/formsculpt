@@ -51,12 +51,22 @@ class Plan:
     stored: list[str] = field(default_factory=list)
 
 
-def asked(tool: str, args: dict, granted: list[Path]) -> list[str]:
-    """What the person is asked about before anything on disk is looked at: the final paths of the call's path arguments
-    that lie outside the granted folders (with the files a write puts beside them), and any stored paths the tool uses.
-    Only the argument strings are checked here; nothing is opened, so nothing about a file reaches the agent unasked.
-    Raises PathRefused for an argument that is not a full, exact path."""
-    out = [STORED_PATHS[tool]] if tool in STORED_PATHS else []
+RESOLVE_KIND = {"png": "read", "pictures": "folder_read"}
+
+
+@dataclass
+class Question:
+    """What the person is asked about, worked out from metadata only, and what each path argument named then."""
+    files: list[str] = field(default_factory=list)
+    seen: dict[str, tuple[str, tuple[int, int] | None]] = field(default_factory=dict)
+
+
+def asked(tool: str, args: dict, granted: list[Path]) -> Question:
+    """Before the answer: the final paths of the call's path arguments that lie outside the granted folders (with the
+    files a write puts beside them), any stored paths the tool uses, and what each argument names now. Nothing is
+    opened or read, so nothing about a file reaches the agent unasked. Raises PathRefused for an argument that is not
+    a full, exact path."""
+    out = Question([STORED_PATHS[tool]] if tool in STORED_PATHS else [])
     for arg, kind in PATH_ARGS.get(tool, {}).items():
         if arg not in args:
             continue
@@ -64,16 +74,21 @@ def asked(tool: str, args: dict, granted: list[Path]) -> list[str]:
         if why:
             raise PathRefused(f"{arg} {why}.")
         given = args[arg]
+        out.seen[arg] = agent_paths.sighting(given, RESOLVE_KIND.get(kind, kind))
         if agent_paths.inside(given, granted):
             continue
-        out.append(agent_paths.real(given))
+        out.files.append(out.seen[arg][0])
         stem, ext = os.path.splitext(given)
         sibling = WRITES_BESIDE.get(tool, {}).get(ext.lower()) if kind == "write" else None
         if sibling:
-            out.append(agent_paths.real(stem + sibling))
-        if kind == "read" and ext.lower() == ".gltf":
-            out.append(f"the files {os.path.basename(given)} names beside it")
+            out.files.append(agent_paths.real(stem + sibling))
     return out
+
+
+def unshown(p: Plan, q: Question, granted: list[Path]) -> list[str]:
+    """Files the call will read that the question did not name and that lie outside the granted folders, such as the
+    buffers and images a glTF names beside it."""
+    return [t.real for t in p.beside if t.kind == "read" and t.real not in q.files and not agent_paths.inside(t.real, granted)]
 
 
 def _gltf_beside(t: Target) -> list[Target]:
@@ -106,13 +121,16 @@ def _written_beside(tool: str, t: Target) -> list[Target]:
     return [agent_paths.resolve(t.arg, stem + sibling, "write")] if sibling else []
 
 
-def plan(tool: str, args: dict) -> Plan:
-    """After the person's answer: resolves every path argument once, recording what each one is. Raises PathRefused."""
+def plan(tool: str, args: dict, q: Question | None = None) -> Plan:
+    """After the person's answer: resolves every path argument, recording what each one is, and refuses if any of them
+    no longer names what the question saw. Raises PathRefused."""
     out = Plan(stored=[STORED_PATHS[tool]] if tool in STORED_PATHS else [])
     for arg, kind in PATH_ARGS.get(tool, {}).items():
         if arg not in args:
             continue
-        t = agent_paths.resolve(arg, args[arg], {"png": "read", "pictures": "folder_read"}.get(kind, kind))
+        t = agent_paths.resolve(arg, args[arg], RESOLVE_KIND.get(kind, kind))
+        if q is not None and q.seen.get(arg) != (t.real, t.identity):
+            raise PathRefused(f"{arg}: {args[arg]} changed after the question; formsculpt did not use it.")
         out.targets.append(t)
         if kind == "read" and tool == "import_mesh":
             out.beside.extend(_gltf_beside(t))

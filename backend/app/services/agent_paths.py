@@ -70,6 +70,22 @@ def _identity(path) -> tuple[int, int] | None:
     return st.st_dev, st.st_ino
 
 
+def sighting(given: str, kind: str) -> tuple[str, tuple[int, int] | None]:
+    """What a path argument names when the question is asked, from metadata only (nothing is opened): its final path
+    and the identity resolve() records for that kind. plan() must find the same after the answer."""
+    if kind == "read":
+        try:
+            st = os.lstat(given)
+        except OSError:
+            return real(given), None
+        return real(given), (st.st_dev, st.st_ino)
+    if kind == "write":
+        parent, name = os.path.split(given)
+        return os.path.join(real(parent), name), _identity(real(parent))
+    first = given if os.path.isdir(given) else os.path.dirname(given)
+    return real(given), _identity(real(first))
+
+
 def inside(path: str, folders: list[Path] | None = None) -> bool:
     """Whether the resolved path lies in one of the folders, judged by the folders' identity rather than by spelling,
     so a case-insensitive disk or another name for the same folder cannot change the answer."""
