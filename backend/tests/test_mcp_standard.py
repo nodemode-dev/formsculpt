@@ -195,6 +195,42 @@ def test_a_reload_keeps_the_claim_closed(tmp_path, monkeypatch):
         monkeypatch.setitem(window_key.STATE, "claimed", False)
         assert window_key.restore(tmp_path) is True
         assert window_key.STATE["claimed"] and window_key.valid(window_key.KEY)
+        assert window_key._CLAIM_DIGEST.hex() not in record.read_text()
+    finally:
+        window_key._DIGESTS.update(kept)
+
+
+def _planted(tmp_path, record: dict, mode: int = 0o600):
+    path = tmp_path / "window-session.json"
+    path.write_text(json.dumps(record))
+    os.chmod(path, mode)
+    return path
+
+
+@pytest.mark.parametrize("how", ["old plain digest", "made-up seal", "loose mode", "link", "no claim code"])
+def test_a_planted_session_record_does_not_restore(tmp_path, monkeypatch, how):
+    from app.core import window_key
+
+    monkeypatch.setattr(window_key, "_CLAIM_GIVEN", how != "no claim code")
+    monkeypatch.setattr(window_key, "_CLAIM_DIGEST", window_key._digest("given-code"))
+    monkeypatch.setitem(window_key.STATE, "claimed", False)
+    kept = dict(window_key._DIGESTS)
+    planted = window_key._digest("a key someone else chose").hex()
+    good_seal = window_key._session_mac(bytes.fromhex(planted)).hex()
+    records = {
+        "old plain digest": {"code": window_key._digest("given-code").hex(), "key": planted},
+        "made-up seal": {"key": planted, "mac": "00" * 32},
+        "loose mode": {"key": planted, "mac": good_seal},
+        "link": {"key": planted, "mac": good_seal},
+        "no claim code": {"key": planted, "mac": good_seal},
+    }
+    try:
+        path = _planted(tmp_path, records[how], 0o644 if how == "loose mode" else 0o600)
+        if how == "link":
+            path.rename(tmp_path / "elsewhere.json")
+            path.symlink_to(tmp_path / "elsewhere.json")
+        assert window_key.restore(tmp_path) is False
+        assert window_key.STATE["claimed"] is False and window_key._DIGESTS["key"] != bytes.fromhex(planted)
     finally:
         window_key._DIGESTS.update(kept)
 

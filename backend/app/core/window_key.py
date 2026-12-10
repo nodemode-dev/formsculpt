@@ -6,6 +6,7 @@ import json
 import os
 import re
 import secrets
+import stat
 import sys
 import time
 from pathlib import Path
@@ -74,11 +75,32 @@ def valid(value) -> bool:
     return _same(value, _DIGESTS["key"])
 
 
+def _session_mac(key_digest: bytes) -> bytes:
+    """The session record's seal, keyed by the launcher's claim code (held only as a digest in memory, never on disk)."""
+    return hmac.new(_CLAIM_DIGEST, b"formsculpt window session\n" + key_digest, hashlib.sha256).digest()
+
+
+def _private_record(target: Path) -> bytes | None:
+    """The record's bytes, only from a regular file of this user's with mode 0600, opened without following a link."""
+    try:
+        fd = os.open(target, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    except OSError:
+        return None
+    try:
+        st = os.fstat(fd)
+        owner = getattr(os, "getuid", lambda: st.st_uid)()
+        if not stat.S_ISREG(st.st_mode) or st.st_uid != owner or stat.S_IMODE(st.st_mode) != 0o600 or st.st_size > 4096:
+            return None
+        return os.read(fd, 4096)
+    finally:
+        os.close(fd)
+
+
 def _save() -> None:
     target = _SESSION["path"]
     if target is None or not STATE["claimed"]:
         return
-    record = {"code": _CLAIM_DIGEST.hex(), "key": _DIGESTS["key"].hex()}
+    record = {"key": _DIGESTS["key"].hex(), "mac": _session_mac(_DIGESTS["key"]).hex()}
     temp = target.with_name(f".{SESSION_FILE}.{secrets.token_hex(6)}")
     try:
         fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
@@ -95,14 +117,19 @@ def restore(data: Path) -> bool:
         return False
     target = Path(data) / SESSION_FILE
     _SESSION["path"] = target
-    try:
-        record = json.loads(target.read_text(encoding="utf-8"))
-        if not hmac.compare_digest(bytes.fromhex(record["code"]), _CLAIM_DIGEST):
-            target.unlink(missing_ok=True)
-            return False
-        _DIGESTS["key"] = bytes.fromhex(record["key"])
-    except (OSError, ValueError, KeyError, TypeError):
+    raw = _private_record(target)
+    if raw is None:
         return False
+    try:
+        record = json.loads(raw)
+        key_digest = bytes.fromhex(record["key"])
+        sealed = hmac.compare_digest(bytes.fromhex(record["mac"]), _session_mac(key_digest))
+    except (ValueError, KeyError, TypeError, AttributeError):
+        sealed = False
+    if not sealed or len(key_digest) != 32:
+        target.unlink(missing_ok=True)
+        return False
+    _DIGESTS["key"] = key_digest
     STATE["claimed"] = True
     return True
 
