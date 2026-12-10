@@ -2,6 +2,14 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.36.2 · 2026-12-10
+
+A fix release for the Linux AppImage on Wayland desktops.
+
+### Fixed
+
+- Linux AppImage: FormSculpt no longer crashes at start on Wayland desktops (issue #22). The AppImage carried its own, older copies of the Wayland libraries; it now uses the system's copies when there are some, so starting it with `LD_PRELOAD=/lib/x86_64-linux-gnu/libwayland-client.so.0` is no longer needed. `FORMSCULPT_BUNDLED_WAYLAND=1` keeps the AppImage's own copies. The deb, rpm and Flatpak do not carry these libraries and are not affected.
+
 ## 1.36.1 · 2026-12-10
 
 The agent surface brought to the family MCP standard: the window and agents each need their own key, and every change an agent asks for is put to the person first.
