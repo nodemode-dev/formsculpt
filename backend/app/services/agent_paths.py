@@ -30,6 +30,11 @@ class Target:
     real: str
     kind: str
     identity: tuple[int, int] | None = None
+    stamp: tuple[int, int, int] | None = None
+
+
+def _stamp(st: os.stat_result) -> tuple[int, int, int]:
+    return st.st_ctime_ns, st.st_mtime_ns, st.st_size
 
 
 def agent_dir() -> Path:
@@ -70,20 +75,20 @@ def _identity(path) -> tuple[int, int] | None:
     return st.st_dev, st.st_ino
 
 
-def sighting(given: str, kind: str) -> tuple[str, tuple[int, int] | None]:
+def sighting(given: str, kind: str) -> tuple[str, tuple[int, int] | None, tuple[int, int, int] | None]:
     """What a path argument names when the question is asked, from metadata only (nothing is opened): its final path
-    and the identity resolve() records for that kind. plan() must find the same after the answer."""
+    and the identity and stamp resolve() records for that kind. plan() must find the same after the answer."""
     if kind == "read":
         try:
             st = os.lstat(given)
         except OSError:
-            return real(given), None
-        return real(given), (st.st_dev, st.st_ino)
+            return real(given), None, None
+        return real(given), (st.st_dev, st.st_ino), _stamp(st)
     if kind == "write":
         parent, name = os.path.split(given)
-        return os.path.join(real(parent), name), _identity(real(parent))
+        return os.path.join(real(parent), name), _identity(real(parent)), None
     first = given if os.path.isdir(given) else os.path.dirname(given)
-    return real(given), _identity(real(first))
+    return real(given), _identity(real(first)), None
 
 
 def inside(path: str, folders: list[Path] | None = None) -> bool:
@@ -128,7 +133,7 @@ def resolve(arg: str, given: str, kind: str) -> Target:
         if st.st_nlink > 1:
             raise PathRefused(f"{arg}: {given} has other names (a hard link), so formsculpt cannot tell where it lives; copy it into formsculpt's Agent folder.")
         target = real(given)
-        return Target(arg, given, target, kind, (st.st_dev, st.st_ino))
+        return Target(arg, given, target, kind, (st.st_dev, st.st_ino), _stamp(st))
     if kind == "write":
         parent, name = os.path.split(given)
         if os.path.lexists(given):

@@ -58,7 +58,7 @@ RESOLVE_KIND = {"png": "read", "pictures": "folder_read"}
 class Question:
     """What the person is asked about, worked out from metadata only, and what each path argument named then."""
     files: list[str] = field(default_factory=list)
-    seen: dict[str, tuple[str, tuple[int, int] | None]] = field(default_factory=dict)
+    seen: dict[str, tuple[str, tuple[int, int] | None, tuple[int, int, int] | None]] = field(default_factory=dict)
     outside: set[str] = field(default_factory=set)
     granted: list[Path] = field(default_factory=list)
 
@@ -132,7 +132,7 @@ def plan(tool: str, args: dict, q: Question | None = None) -> Plan:
         if arg not in args:
             continue
         t = agent_paths.resolve(arg, args[arg], RESOLVE_KIND.get(kind, kind))
-        if q is not None and (q.seen.get(arg) != (t.real, t.identity) or agent_paths.inside(t.real, q.granted) == (arg in q.outside)):
+        if q is not None and (q.seen.get(arg) != (t.real, t.identity, t.stamp) or agent_paths.inside(t.real, q.granted) == (arg in q.outside)):
             raise PathRefused(f"{arg}: {args[arg]} changed after the question; formsculpt did not use it.")
         out.targets.append(t)
         if kind == "read" and tool == "import_mesh":
