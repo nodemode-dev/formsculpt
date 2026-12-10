@@ -2,6 +2,21 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.36.1 · 2026-12-10
+
+The agent surface brought to the family MCP standard: the window and agents each need their own key, and every change an agent asks for is put to the person first.
+
+### Changed
+
+- The window claims its key with a one-time code the launcher prints to the terminal (or the desktop shell passes), not by being first to ask; a second claim is refused and the claim survives a reload.
+- Every service route and `/mcp` needs a key except health, version, capabilities and the claim itself. Pictures and the event stream use short-lived signed tickets bound to one address.
+- Agents use a per-launch agent key (`mcp-agent.key`) that opens `/mcp` and nothing else; `./formsculpt mcp` sends it.
+- Each changing agent call is asked about in the window, showing the agent's name and every argument, with deny, once, or always for that tool (never offered for tools that run code or change settings). At most four questions wait, for 90 seconds; with no window open the call is refused.
+- Paths an agent gives are used exactly as given. Files in the Agent folder or a folder you granted need no path question; anything else is asked about every time, and nothing outside is opened before you answer. A file or folder that changes between the question and the call, including one deleted and replaced under the same name, is refused.
+- Reads go through private copies; writes are staged and published without replacing anything, and every file a call would write is named in the question.
+- `bridge_send` and `gof_send` are window-only for agents.
+- Every tool declares a title and its four hints, and refuses unknown or mistyped arguments with an error naming what it takes.
+
 ## 1.36.0 · 2026-12-09
 
 Faster drawing with face groups, the UV checker and shadows on, and a first measurement of brushes on the GPU.

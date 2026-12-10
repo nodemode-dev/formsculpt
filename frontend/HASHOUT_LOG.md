@@ -1677,7 +1677,7 @@ Removed from `refreshExpanded`: `this.fillExpanded(m, ex);` and the whole-buffer
 ### io/window-key.ts, ui/agent-link.ts · claim code, path tickets and the per-call question
 - refers-to: src/io/window-key.ts :: claimCode, forgetClaim, claim, streamTicket, ticketed, pictureSrc; src/ui/agent-link.ts (SETTLE_MS, answered); src/ui/home.ts :: showPicture, the template dialog; src/ui/zbrush-layout.ts (LightBox strip)
 - kind: rationale + removed
-- logged: v1.36.0 · 2026-12-09
+- logged: v1.36.1 · 2026-12-10
 1. The window claims its key with the launcher's code from the `#claim=` fragment (kept in sessionStorage for a reload, removed from the address at once, forgotten after the claim) instead of a bare POST any local program could make first (backend log).
 2. Every /api/ read now needs the key, so `<img>` sources that cannot send headers (sculpt and template thumbs, LightBox previews, chat images) and the event stream go through `pictureSrc`/`ticketed`, which ask for a ticket bound to that one path.
 3. The agent question shows who asks ("Outside agent: name"), the tool and every argument, with Decline, Allow, and Always for this tool when the service offers it. Its buttons do nothing for the first second so a click meant for something else cannot answer it. It answers by question id.
