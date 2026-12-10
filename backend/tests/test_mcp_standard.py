@@ -530,7 +530,7 @@ def test_a_file_link_is_never_written_through_or_read(guard_client, tmp_path):
         assert rpc(guard_client, "record_turntable", {"path": str(link)})["isError"] is True
         assert secret.read_bytes() == b"not a png"
         result = rpc(guard_client, "alpha_load", {"name": "x", "path": str(link)})
-        assert result["isError"] is True and "link" in text(result)
+        assert result["isError"] is True and "outside the folders" in text(result)
     finally:
         link.unlink()
 
@@ -595,19 +595,57 @@ def test_the_agent_tab_skips_the_change_question_but_not_the_folder_gate(guard_c
         agents.revoke(token)
 
 
-def test_gof_send_with_no_folder_is_asked_about_the_folder_it_would_use(guard_client, monkeypatch, tmp_path):
+@pytest.mark.parametrize("name,args", [("gof_send", {"target": "blender"}), ("gof_send", {"target": "blender", "folder": "/tmp/gof"}),
+                                       ("bridge_send", {"path": "/tmp/bridge.glb"})])
+def test_tools_that_keep_a_path_for_later_are_window_only(guard_client, monkeypatch, tmp_path, name, args):
     set_policy("allowed")
     monkeypatch.setenv("FORMSCULPT_GOF", str(tmp_path / "gof"))
     rpc(guard_client, "add_primitive", {"kind": "cube"})
-    result = rpc(guard_client, "gof_send", {"target": "blender"})
-    assert result["isError"] is True and "outside the folders" in text(result)
+    result = rpc(guard_client, name, args)
+    assert result["isError"] is True and "only the formsculpt window" in text(result)
     assert not (tmp_path / "gof").exists()
-    guard_client.get("/api/mcp/window", headers=window_headers())
-    worker, out = in_thread(lambda: rpc(guard_client, "gof_send", {"target": "blender"}))
-    q = answer_next(guard_client, "deny")
-    worker.join(20)
-    assert q["answers"] == ["deny", "once"] and str(tmp_path / "gof") in q["text"]
-    assert not (tmp_path / "gof").exists()
+    window = guard_client.post("/api/engine/dispatch", json={"name": "get_scene", "args": {}}, headers=window_headers())
+    assert window.status_code == 200
+
+
+def test_a_path_outside_is_not_opened_before_the_person_answers(guard_client, tmp_path):
+    set_policy("allowed")
+    model = tmp_path / "model.gltf"
+    model.write_text(json.dumps({"buffers": [{"uri": "/SECRET-URI-TEXT"}]}))
+    there = text(rpc(guard_client, "import_mesh", {"path": str(model)}))
+    missing = text(rpc(guard_client, "import_mesh", {"path": str(tmp_path / "missing.gltf")}))
+    assert "SECRET-URI-TEXT" not in there and "outside the folders" in there
+    assert there == missing
+
+
+def test_a_folder_swapped_after_the_answer_is_not_written_into(tmp_path):
+    from app.services import agent_paths
+
+    place = tmp_path / "place"
+    place.mkdir()
+    t = agent_paths.resolve("path", str(place / "new.fsc"), "write")
+    place.rename(tmp_path / "moved")
+    place.mkdir()
+    staged = tmp_path / "staged"
+    staged.mkdir()
+    (staged / "new.fsc").write_bytes(b"x")
+    with pytest.raises(agent_paths.PathRefused):
+        agent_paths.publish(staged, t, {"new.fsc"})
+    assert list(place.iterdir()) == [] and list((tmp_path / "moved").iterdir()) == []
+
+
+def test_substance_pictures_are_read_through_the_folder_without_links(tmp_path):
+    from app.services import agent_paths
+
+    folder = tmp_path / "painter"
+    folder.mkdir()
+    (folder / "A_BaseColor.png").write_bytes(b"png")
+    (tmp_path / "secret.png").write_bytes(b"secret")
+    (folder / "B_BaseColor.png").symlink_to(tmp_path / "secret.png")
+    os.link(tmp_path / "secret.png", folder / "C_BaseColor.png")
+    (folder / "notes.txt").write_text("x")
+    t = agent_paths.resolve("folder", str(folder), "folder_read")
+    assert agent_paths.folder_pictures(t, 64, 1 << 20) == [("A_BaseColor.png", b"png")]
 
 
 def test_a_gltf_export_outside_names_both_files_in_the_question(guard_client, tmp_path):
@@ -673,7 +711,8 @@ def test_every_argument_that_names_a_file_goes_through_the_path_check():
             kinds = spec.get("type") if isinstance(spec.get("type"), list) else [spec.get("type")]
             words = f"{arg} {spec.get('description', '')}".lower()
             if "string" in kinds and re.search(r"\b(path|file|folder|directory|png|exr|obj|glb)\b", words):
-                if arg not in agent_calls.PATH_ARGS.get(t["name"], {}) and (t["name"], arg) not in NOT_FILE_PATHS:
+                checked = arg in agent_calls.PATH_ARGS.get(t["name"], {}) or t["name"] in agent_calls.WINDOW_ONLY
+                if not checked and (t["name"], arg) not in NOT_FILE_PATHS:
                     unchecked.append(f"{t['name']}.{arg}")
     assert not unchecked, "path-like arguments the path check does not see: " + ", ".join(unchecked)
 
@@ -686,7 +725,7 @@ def test_tools_that_use_stored_paths_are_asked_every_time_without_always(guard_c
     assert set(agent_calls.STORED_PATHS) <= listed
     for name in agent_calls.STORED_PATHS:
         agents.ALWAYS_TOOLS.add(name)
-        assert agent_calls.plan(name, {}).asked([])
+        assert agent_calls.asked(name, {}, [])
         result = rpc(guard_client, name, {})
         assert result["isError"] is True and "outside the folders" in text(result)
 

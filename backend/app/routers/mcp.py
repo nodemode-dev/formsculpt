@@ -151,15 +151,17 @@ async def call_tool(name: str, args: dict, caller: str = "agent", client=None) -
     if caller == "window":
         reply = await run_in_threadpool(engine.dispatch, name, args)
         return _answer(reply)
+    if name in agent_calls.WINDOW_ONLY:
+        return _refusal(agent_calls.WINDOW_ONLY[name])
     try:
-        p = agent_calls.plan(name, args)
-        asked = p.asked(agent_paths.granted())
+        asked = agent_calls.asked(name, args, agent_paths.granted())
     except agent_paths.PathRefused as err:
         return _refusal(f"{err} Do not retry with the same path.")
     refusal = await agents.permit(name, args, inapp=caller == "tab", client=client, files=asked, changes=not engine.read_only(name))
     if refusal:
         return _refusal(refusal)
     try:
+        p = await run_in_threadpool(agent_calls.plan, name, args)
         staged = await run_in_threadpool(agent_calls.stage, name, args, p, engine.dispatch)
     except agent_paths.PathRefused as err:
         return _refusal(str(err))

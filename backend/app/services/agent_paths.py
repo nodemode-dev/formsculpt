@@ -119,12 +119,15 @@ def resolve(arg: str, given: str, kind: str) -> Target:
             raise PathRefused(f"{arg}: {given} already exists; formsculpt does not replace a file for an agent. Choose a new name.")
         if not os.path.isdir(parent):
             raise PathRefused(f"{arg}: the folder {parent} does not exist.")
-        return Target(arg, given, os.path.join(real(parent), name), kind)
+        return Target(arg, given, os.path.join(real(parent), name), kind, _identity(real(parent)))
     if os.path.islink(given):
         raise PathRefused(f"{arg}: {given} is a link; give the real folder.")
     if os.path.lexists(given) and not os.path.isdir(given):
         raise PathRefused(f"{arg}: {given} is not a folder.")
-    return Target(arg, given, real(given), kind)
+    if kind == "folder_read" and not os.path.isdir(given):
+        raise PathRefused(f"{arg}: the folder {given} does not exist.")
+    first = given if os.path.isdir(given) else os.path.dirname(given)
+    return Target(arg, given, real(given), kind, _identity(real(first)))
 
 
 def fd_path(fd: int) -> str | None:
@@ -165,7 +168,7 @@ def read_checked(t: Target) -> bytes:
         os.close(fd)
 
 
-def _parent_fd(folder: str, expected: str) -> int:
+def _parent_fd(folder: str, expected: str, identity: tuple[int, int] | None = None) -> int:
     if os.open not in os.supports_dir_fd:
         raise PathRefused("formsculpt cannot write files for an agent safely on this system; save from the window instead.")
     try:
@@ -173,16 +176,18 @@ def _parent_fd(folder: str, expected: str) -> int:
     except OSError as err:
         raise PathRefused(f"{folder} could not be opened ({err.strerror}); formsculpt did not write there.") from None
     opened = fd_path(fd)
-    if (opened is not None and real(opened) != expected) or (opened is None and real(folder) != expected):
+    st = os.fstat(fd)
+    moved = (opened is not None and real(opened) != expected) or (opened is None and real(folder) != expected)
+    if moved or (identity is not None and (st.st_dev, st.st_ino) != identity):
         os.close(fd)
         raise PathRefused(f"{folder} changed after the question; formsculpt did not write there.")
     return fd
 
 
-def publish_file(data: bytes, folder: str, expected_folder: str, name: str) -> None:
+def publish_file(data: bytes, folder: str, expected_folder: str, name: str, identity: tuple[int, int] | None = None) -> None:
     """Writes a new file into the folder the person was asked about, through the folder's own handle: never a link,
-    never over an existing file."""
-    pfd = _parent_fd(folder, expected_folder)
+    never over an existing file, and only if the folder is still the one resolved after the person's answer."""
+    pfd = _parent_fd(folder, expected_folder, identity)
     try:
         try:
             fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | NOFOLLOW | CLOEXEC, 0o644, dir_fd=pfd)
@@ -192,6 +197,32 @@ def publish_file(data: bytes, folder: str, expected_folder: str, name: str) -> N
             raise PathRefused(f"{os.path.join(folder, name)} could not be written ({err.strerror}).") from None
         with os.fdopen(fd, "wb") as out:
             out.write(data)
+    finally:
+        os.close(pfd)
+
+
+def folder_pictures(t: Target, limit: int, max_bytes: int) -> list[tuple[str, bytes]]:
+    """The PNG files directly in a folder the person was asked about, read through the folder's own handle: links,
+    other entries, files with other names and oversized files are skipped."""
+    pfd = _parent_fd(t.given, t.real, t.identity)
+    try:
+        found = []
+        for name in sorted(n for n in os.listdir(pfd) if n.lower().endswith(".png"))[:limit]:
+            try:
+                fd = os.open(name, os.O_RDONLY | NOFOLLOW | CLOEXEC, dir_fd=pfd)
+            except OSError:
+                continue
+            try:
+                st = os.fstat(fd)
+                if not stat.S_ISREG(st.st_mode) or st.st_nlink > 1 or st.st_size > max_bytes:
+                    continue
+                chunks = []
+                while chunk := os.read(fd, 1 << 20):
+                    chunks.append(chunk)
+                found.append((name, b"".join(chunks)))
+            finally:
+                os.close(fd)
+        return found
     finally:
         os.close(pfd)
 
@@ -216,14 +247,15 @@ def publish(staged: Path, t: Target, allowed: set[str] | None = None) -> list[st
         if taken:
             raise PathRefused(f"{', '.join(taken)} already exist in {parent}; formsculpt does not replace a file for an agent.")
         for item in files:
-            publish_file(item.read_bytes(), parent, os.path.dirname(t.real), item.name)
+            publish_file(item.read_bytes(), parent, os.path.dirname(t.real), item.name, t.identity)
         return [os.path.join(parent, p.name) for p in files]
     taken = [str(p.relative_to(staged)) for p in staged.rglob("*") if p.is_file() and os.path.lexists(os.path.join(t.given, str(p.relative_to(staged))))]
     if taken:
         raise PathRefused(f"{', '.join(taken)} already exist in {t.given}; formsculpt does not replace a file for an agent.")
-    if not os.path.lexists(t.given):
+    existed = os.path.lexists(t.given)
+    if not existed:
         parent, name = os.path.split(t.given)
-        pfd = _parent_fd(parent, os.path.dirname(t.real))
+        pfd = _parent_fd(parent, os.path.dirname(t.real), t.identity)
         try:
             os.mkdir(name, 0o755, dir_fd=pfd)
         finally:
@@ -242,7 +274,7 @@ def publish(staged: Path, t: Target, allowed: set[str] | None = None) -> list[st
             continue
         folder = os.path.join(t.given, str(rel.parent)) if str(rel.parent) != "." else t.given
         expected = os.path.join(t.real, str(rel.parent)) if str(rel.parent) != "." else t.real
-        publish_file(item.read_bytes(), folder, expected, item.name)
+        publish_file(item.read_bytes(), folder, expected, item.name, t.identity if existed and folder == t.given else None)
         written.append(os.path.join(folder, item.name))
     return written
 

@@ -25,15 +25,23 @@ PATH_ARGS: dict[str, dict[str, str]] = {
     "record_history": {"path": "write"},
     "bake_maps": {"path": "folder"},
     "send_to_substance": {"folder": "folder"},
-    "bridge_send": {"path": "linked"},
-    "gof_send": {"folder": "linked"},
-    "substance_sync": {"folder": "linked", "color": "read"},
+    "substance_sync": {"folder": "pictures", "color": "read"},
 }
 
+WINDOW_ONLY: dict[str, str] = {
+    "bridge_send": "bridge_send keeps the file it writes and reads it back later, so only the formsculpt window can start one. "
+                   "To hand a mesh over, export_mesh into formsculpt's Agent folder instead.",
+    "gof_send": "gof_send keeps the files it writes in the GoF folder and updates them later, so only the formsculpt window "
+                "can send with GoF. To hand a mesh over, export_mesh into formsculpt's Agent folder instead.",
+}
 
 STORED_PATHS: dict[str, str] = {
     "bridge_sync": "the files linked earlier with bridge_send, read again wherever they are",
 }
+
+WRITES_BESIDE = {"export_mesh": {".gltf": ".bin"}}
+PICTURES_MAX = 64
+PICTURE_BYTES_MAX = 256 << 20
 
 
 @dataclass
@@ -42,11 +50,30 @@ class Plan:
     beside: list[Target] = field(default_factory=list)
     stored: list[str] = field(default_factory=list)
 
-    def asked(self, granted: list[Path]) -> list[str]:
-        """The final files and folders the person is asked about: outside the granted folders, handed to another app,
-        or stored earlier and used again by the engine without a path argument."""
-        every = [*self.targets, *self.beside]
-        return [*self.stored, *(t.real for t in every if t.kind == "linked" or not agent_paths.inside(t.real, granted))]
+
+def asked(tool: str, args: dict, granted: list[Path]) -> list[str]:
+    """What the person is asked about before anything on disk is looked at: the final paths of the call's path arguments
+    that lie outside the granted folders (with the files a write puts beside them), and any stored paths the tool uses.
+    Only the argument strings are checked here; nothing is opened, so nothing about a file reaches the agent unasked.
+    Raises PathRefused for an argument that is not a full, exact path."""
+    out = [STORED_PATHS[tool]] if tool in STORED_PATHS else []
+    for arg, kind in PATH_ARGS.get(tool, {}).items():
+        if arg not in args:
+            continue
+        why = agent_paths.exact_error(args[arg])
+        if why:
+            raise PathRefused(f"{arg} {why}.")
+        given = args[arg]
+        if agent_paths.inside(given, granted):
+            continue
+        out.append(agent_paths.real(given))
+        stem, ext = os.path.splitext(given)
+        sibling = WRITES_BESIDE.get(tool, {}).get(ext.lower()) if kind == "write" else None
+        if sibling:
+            out.append(agent_paths.real(stem + sibling))
+        if kind == "read" and ext.lower() == ".gltf":
+            out.append(f"the files {os.path.basename(given)} names beside it")
+    return out
 
 
 def _gltf_beside(t: Target) -> list[Target]:
@@ -68,24 +95,9 @@ def _gltf_beside(t: Target) -> list[Target]:
             name = unquote(uri).replace("\\", "/")
             parts = name.split("/")
             if ":" in name or name.startswith("/") or any(p in ("", ".", "..") for p in parts):
-                raise PathRefused(f"the glTF names {uri}, which is not a file beside it.")
+                raise PathRefused("the glTF names a buffer or image that is not a file beside it, so formsculpt did not open it.")
             found.append(agent_paths.resolve("path", os.path.join(folder, *parts), "read"))
     return found
-
-
-def gof_folder() -> str:
-    """The folder gof_send uses when no folder is given, worked out as the engine does."""
-    named = os.environ.get("FORMSCULPT_GOF")
-    if named:
-        return named
-    home = os.environ.get("HOME") or os.environ.get("USERPROFILE")
-    if not home:
-        raise PathRefused("gof_send needs folder here: there is no home folder.")
-    return os.path.join(home, "Formsculpt", "GoF")
-
-
-DEFAULT_PATHS = {("gof_send", "folder"): gof_folder}
-WRITES_BESIDE = {"export_mesh": {".gltf": ".bin"}}
 
 
 def _written_beside(tool: str, t: Target) -> list[Target]:
@@ -95,17 +107,12 @@ def _written_beside(tool: str, t: Target) -> list[Target]:
 
 
 def plan(tool: str, args: dict) -> Plan:
-    """Checks every path argument the call gives, exactly as given, and resolves it once. A path the engine would
-    choose by itself is worked out and asked about too. Raises PathRefused."""
+    """After the person's answer: resolves every path argument once, recording what each one is. Raises PathRefused."""
     out = Plan(stored=[STORED_PATHS[tool]] if tool in STORED_PATHS else [])
     for arg, kind in PATH_ARGS.get(tool, {}).items():
-        if arg in args:
-            given = args[arg]
-        elif (tool, arg) in DEFAULT_PATHS:
-            given = DEFAULT_PATHS[(tool, arg)]()
-        else:
+        if arg not in args:
             continue
-        t = agent_paths.resolve(arg, given, "read" if kind == "png" else kind)
+        t = agent_paths.resolve(arg, args[arg], {"png": "read", "pictures": "folder_read"}.get(kind, kind))
         out.targets.append(t)
         if kind == "read" and tool == "import_mesh":
             out.beside.extend(_gltf_beside(t))
@@ -217,7 +224,14 @@ def _stage(tool: str, args: dict, p: Plan, dispatch, staging: Path) -> Staged:
             swaps.append((str(out), os.path.dirname(t.given) if kind == "write" else t.given))
             if kind == "write":
                 allowed.add(os.path.basename(t.given))
+        elif kind == "pictures":
+            folder = staging / "pictures"
+            for name, data in agent_paths.folder_pictures(t, PICTURES_MAX, PICTURE_BYTES_MAX):
+                _private_write(folder / name, data)
+            folder.mkdir(exist_ok=True)
+            given[t.arg] = str(folder)
+            swaps.append((str(folder), t.given))
         else:
-            given[t.arg] = t.real
+            raise PathRefused(f"{t.arg}: formsculpt has no safe way to hand this path to the engine.")
     reply = dispatch(tool, given)
     return Staged(reply, staging, outputs, swaps, allowed)
