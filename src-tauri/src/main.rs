@@ -11,6 +11,8 @@ use tauri_plugin_updater::UpdaterExt;
 
 mod engine_start;
 mod reveal;
+#[cfg(target_os = "linux")]
+mod system_wayland;
 mod text_edit;
 mod traffic_lights;
 #[cfg(windows)]
@@ -399,6 +401,8 @@ fn single_instance() -> tauri::plugin::TauriPlugin<tauri::Wry> {
 
 fn main() {
     reveal::mark_launch();
+    #[cfg(target_os = "linux")]
+    system_wayland::use_system_wayland();
     let app = tauri::Builder::default()
         .plugin(single_instance())
         .manage(OpenQueue(Mutex::new(Opens::default())))
