@@ -639,6 +639,25 @@ def test_a_file_swapped_between_the_question_and_the_call_is_refused(tmp_path):
         agent_calls.plan("save_project", {"path": str(folder / "n.fsc")}, q)
 
 
+def test_a_link_swapped_between_the_question_and_the_call_is_refused(tmp_path):
+    from app.services import agent_calls, agent_paths
+
+    granted = tmp_path / "granted"
+    (granted / "real").mkdir(parents=True)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    link = granted / "via"
+    link.symlink_to(granted / "real", target_is_directory=True)
+    args = {"path": str(link / "n.fsc")}
+    q = agent_calls.asked("save_project", args, [granted])
+    assert q.files == [] and q.outside == set()
+    link.unlink()
+    link.symlink_to(outside, target_is_directory=True)
+    with pytest.raises(agent_paths.PathRefused):
+        agent_calls.plan("save_project", args, q)
+    assert not (outside / "n.fsc").exists()
+
+
 def test_files_a_gltf_names_outside_are_asked_about_by_name(guard_client, tmp_path):
     from app.services import engine
 

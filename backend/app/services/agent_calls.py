@@ -59,6 +59,8 @@ class Question:
     """What the person is asked about, worked out from metadata only, and what each path argument named then."""
     files: list[str] = field(default_factory=list)
     seen: dict[str, tuple[str, tuple[int, int] | None]] = field(default_factory=dict)
+    outside: set[str] = field(default_factory=set)
+    granted: list[Path] = field(default_factory=list)
 
 
 def asked(tool: str, args: dict, granted: list[Path]) -> Question:
@@ -66,7 +68,7 @@ def asked(tool: str, args: dict, granted: list[Path]) -> Question:
     files a write puts beside them), any stored paths the tool uses, and what each argument names now. Nothing is
     opened or read, so nothing about a file reaches the agent unasked. Raises PathRefused for an argument that is not
     a full, exact path."""
-    out = Question([STORED_PATHS[tool]] if tool in STORED_PATHS else [])
+    out = Question([STORED_PATHS[tool]] if tool in STORED_PATHS else [], granted=list(granted))
     for arg, kind in PATH_ARGS.get(tool, {}).items():
         if arg not in args:
             continue
@@ -75,8 +77,9 @@ def asked(tool: str, args: dict, granted: list[Path]) -> Question:
             raise PathRefused(f"{arg} {why}.")
         given = args[arg]
         out.seen[arg] = agent_paths.sighting(given, RESOLVE_KIND.get(kind, kind))
-        if agent_paths.inside(given, granted):
+        if agent_paths.inside(out.seen[arg][0], granted):
             continue
+        out.outside.add(arg)
         out.files.append(out.seen[arg][0])
         stem, ext = os.path.splitext(given)
         sibling = WRITES_BESIDE.get(tool, {}).get(ext.lower()) if kind == "write" else None
@@ -129,7 +132,7 @@ def plan(tool: str, args: dict, q: Question | None = None) -> Plan:
         if arg not in args:
             continue
         t = agent_paths.resolve(arg, args[arg], RESOLVE_KIND.get(kind, kind))
-        if q is not None and q.seen.get(arg) != (t.real, t.identity):
+        if q is not None and (q.seen.get(arg) != (t.real, t.identity) or agent_paths.inside(t.real, q.granted) == (arg in q.outside)):
             raise PathRefused(f"{arg}: {args[arg]} changed after the question; formsculpt did not use it.")
         out.targets.append(t)
         if kind == "read" and tool == "import_mesh":
