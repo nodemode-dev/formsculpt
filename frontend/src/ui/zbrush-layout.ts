@@ -16,6 +16,7 @@
 import { overlayOpen } from './dialog';
 import { el, setAttr, setText } from './dom';
 import { t } from './i18n';
+import { pictureSrc } from '../io/window-key';
 import { alphaPreview, materialPreview, strokePreview } from './previews';
 import { DragValue, glyph, write } from './tablet-layout';
 
@@ -696,7 +697,7 @@ export class ZBrushLayout {
         let picture: Node = glyph('files');
         if (p.preview) {
           const img = el('img', 'zb-lb-pic') as HTMLImageElement;
-          img.src = api.preview(p.name, p.saved);
+          void pictureSrc(api.preview(p.name, p.saved)).then((src) => { img.src = src; });
           img.alt = '';
           img.width = 56;
           img.height = 56;

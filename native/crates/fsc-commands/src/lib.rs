@@ -67,7 +67,7 @@ pub enum Group {
     History,
 }
 
-#[derive(Debug, Clone, Copy, Serialize, Default)]
+#[derive(Debug, Clone, Copy, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Hints {
     pub read_only_hint: bool,
@@ -130,9 +130,14 @@ fn engine_info(_: &mut Session, _: &Value) -> Result<Value, CommandError> {
     Ok(json!({"engine": "formsculpt", "version": fsc_core::engine_version()}))
 }
 
-pub(crate) const READ: Hints = Hints { read_only_hint: true, destructive_hint: false, idempotent_hint: true, open_world_hint: false };
-pub(crate) const WRITE: Hints = Hints { read_only_hint: false, destructive_hint: false, idempotent_hint: false, open_world_hint: false };
-pub(crate) const DESTROY: Hints = Hints { read_only_hint: false, destructive_hint: true, idempotent_hint: false, open_world_hint: false };
+pub(crate) const fn hints(read_only: bool, destructive: bool, idempotent: bool, open_world: bool) -> Hints {
+    assert!(!(read_only && destructive), "a read-only command cannot be destructive");
+    Hints { read_only_hint: read_only, destructive_hint: destructive, idempotent_hint: idempotent, open_world_hint: open_world }
+}
+
+pub(crate) const READ: Hints = hints(true, false, true, false);
+pub(crate) const WRITE: Hints = hints(false, false, false, false);
+pub(crate) const DESTROY: Hints = hints(false, true, false, false);
 
 pub static COMMANDS: &[Command] = &[
     Command {
@@ -175,7 +180,7 @@ pub static COMMANDS: &[Command] = &[
         label: "Record Turntable",
         description: "Render the scene turning once around the vertical axis and write it as a looping animated PNG (plays in browsers like a GIF, in full colour): a presentation of the model from every side. Rendered headless with get_view's shading; the window's View section downloads one.",
         keys: &[],
-        hints: WRITE,
+        hints: DESTROY,
         schema: view_cmds::turntable_schema,
         run: view_cmds::record_turntable,
     },
@@ -186,7 +191,7 @@ pub static COMMANDS: &[Command] = &[
         label: "Record Animation",
         description: "Timeline: render keyframed camera moves (yaw, pitch, zoom) and sculpt layer strengths (morphs such as a smile or a blink) to a looping animated PNG, eased between keys. Keys are {time in seconds, yaw, pitch, zoom, layers: [{id, layer, strength}]}; a value a key leaves out carries on from the keys around it. The scene is left as it was. Use it for a camera fly-around, a reveal or a before-and-after morph.",
         keys: &[],
-        hints: WRITE,
+        hints: DESTROY,
         schema: view_cmds::animation_schema,
         run: view_cmds::record_animation,
     },
@@ -197,7 +202,7 @@ pub static COMMANDS: &[Command] = &[
         label: "Record History Movie",
         description: "Undo history movie: render the model at every step of the undo history from the start to now, one frame per step, to a looping animated PNG (optionally turning the camera across it), then leave the scene and history where they were. Shows how a sculpt was built up.",
         keys: &[],
-        hints: WRITE,
+        hints: DESTROY,
         schema: view_cmds::history_movie_schema,
         run: view_cmds::record_history,
     },
@@ -527,7 +532,7 @@ pub static COMMANDS: &[Command] = &[
         label: "Select Object",
         description: "Make an object the active one by id.",
         keys: &[],
-        hints: Hints { read_only_hint: false, destructive_hint: false, idempotent_hint: true, open_world_hint: false },
+        hints: hints(false, false, true, false),
         schema: scene_cmds::id_schema,
         run: scene_cmds::select_object,
     },
@@ -1011,7 +1016,7 @@ pub static COMMANDS: &[Command] = &[
         label: "Send to Substance Painter",
         description: "Write a Substance 3D Painter package to a folder: the mesh to texture as OBJ with UVs (level 0 when the object has subdivision levels), the high-resolution mesh to bake detail from, any baked maps under Painter's names, and a README with the steps. The object needs UVs (uv_unwrap).",
         keys: &[],
-        hints: WRITE,
+        hints: DESTROY,
         schema: sim_cmds::substance_schema,
         run: sim_cmds::substance_send,
     },
@@ -1253,7 +1258,7 @@ pub static COMMANDS: &[Command] = &[
         label: "Bake Maps",
         description: "Bake an unwrapped object's maps: colour and roughness-metal from paint, a tangent-space normal map and a 32-bit displacement map from the detail of its highest subdivision level (or another object with source_id), by casting along each texel's normal. The maps go into GLB export with UVs and tangents, and into PNG and EXR files when path is given. With tile (1001 to 1100) only that UDIM tile is baked, as if it were the unit square. With udim true every tile that holds UV islands (see uv_tiles) is baked and kept on the object, and written in the Mari naming, NAME_color.1001.png and so on, when path is given; the reply lists tiles. GLB and glTF export then writes one primitive and one material per tile, each with that tile's maps and its UVs moved into 0 to 1; triangles in tiles without maps keep the object's ordinary material. The object's own single map set is the maps of tile 1001 (or of the given tile, or of the first tile), and covered and hit describe that tile. A plain or single-tile bake drops the per-tile maps. Typical flow: multires_set_level 0, uv_unwrap, bake_maps, export_mesh to .glb.",
         keys: &[],
-        hints: WRITE,
+        hints: DESTROY,
         schema: bake_cmds::bake_schema,
         run: bake_cmds::bake,
     },
@@ -2001,7 +2006,7 @@ pub static COMMANDS: &[Command] = &[
         label: "Send with GoF",
         description: "GoF, formsculpt's own hand-off: write an object into the GoF folder for an app (target blender, unreal or formsurface as GLB, unity as FBX, substance as a Substance 3D Painter package, any as OBJ) and record it in the folder's gof.json manifest (name, file, format, target, revision, counts, time; with the scene's up axis y and mm_per_unit), so any app or add-on can watch one folder. FormSurface needs UVs (no_uvs without them; run uv_unwrap), and its maps come back with substance_sync on its export folder (the window's From FormSurface does this). Files other than the Substance package are bridges: when the other app saves over the file, bridge_sync brings the edit back into the same object (the window syncs on its own), and an object sent to several apps returns from each. Units: one scene unit is a metre, or the real size when the scene has one (set_real_size); GLB and OBJ are written in metres (glTF's unit), FBX in centimetres (its declared unit, which Unity converts to metres and Unreal uses as is); the entry records units and scale, and edits are read back at the inverse. The folder is folder, else FORMSCULPT_GOF, else Formsculpt/GoF in the home folder.",
         keys: &[],
-        hints: WRITE,
+        hints: DESTROY,
         schema: gof_cmds::gof_send_schema,
         run: gof_cmds::gof_send,
     },
@@ -2133,7 +2138,7 @@ pub static COMMANDS: &[Command] = &[
         label: "Copy Channel",
         description: "Copy an object's face groups, mask or vertex paint into the engine's clipboard (one channel at a time, replacing what was there) to paste onto another object with channel_paste. Changes no object.",
         keys: &[],
-        hints: Hints { read_only_hint: false, destructive_hint: false, idempotent_hint: true, open_world_hint: false },
+        hints: hints(false, false, true, false),
         schema: selection_cmds::copy_schema,
         run: selection_cmds::channel_copy,
     },

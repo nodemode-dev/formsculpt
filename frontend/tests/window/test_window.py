@@ -16,7 +16,9 @@ REPO = WINDOW_DIR.parents[2]
 APP_ID = "formsculpt"
 ENGINE_DIR = REPO / "backend"
 ENGINE_CMD = [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "{port}"]
-ENGINE_ENV = {"FSC_DATA_DIR": "{data}", "FSC_PORT": "{port}", "FSC_DIST": "{dist}", "FSC_AUTOSAVE_DIR": "{data}/autosave", "FSC_BRIDGE_DIR": "{data}/bridge", "FSC_SUBSTANCE_DIR": "{data}/substance"}
+CLAIM_CODE = "window-smoke-claim-code"
+ENGINE_ENV = {"FSC_DATA_DIR": "{data}", "FSC_PORT": "{port}", "FSC_DIST": "{dist}", "FSC_AUTOSAVE_DIR": "{data}/autosave", "FSC_BRIDGE_DIR": "{data}/bridge", "FSC_SUBSTANCE_DIR": "{data}/substance",
+              "FSC_WINDOW_CLAIM_CODE": CLAIM_CODE, "FSC_WINDOW_CLAIM_PRINT": "1"}
 CLEAR_ENV_PREFIX = "FSC_"
 DIST = REPO / "frontend" / "dist"
 HEALTH_PATH = "/api/health"
@@ -103,7 +105,7 @@ def test_window_loads_throttled_without_shift_errors_or_refusals(engine, path):
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.on("requestfailed", lambda r: failed.append(f"{r.url} {r.failure}") if not ignored(r.url) else None)
         page.on("response", lambda r: failed.append(f"{r.url} {r.status}") if r.status >= 400 and not ignored(r.url) else None)
-        page.goto(engine + path, wait_until="load", timeout=120_000)
+        page.goto(engine + path + (f"#claim={CLAIM_CODE}" if path == "/" else ""), wait_until="load", timeout=120_000)
         page.wait_for_load_state("networkidle", timeout=120_000)
         page.wait_for_timeout(SETTLE_MS)
         cls = page.evaluate("window.__cls")

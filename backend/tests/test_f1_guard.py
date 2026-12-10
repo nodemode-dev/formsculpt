@@ -18,6 +18,17 @@ FOREIGN_HOSTS = ["evil.example", f"evil.example:{ENGINE_PORT}", f"localhost.evil
 LOOPBACK = f"127.0.0.1:{ENGINE_PORT}"
 
 
+@pytest.fixture()
+def no_origin_client():
+    from fastapi.testclient import TestClient
+
+    from app.core import window_key
+    from app.main import app
+
+    with TestClient(app, base_url=own_origin(), headers={window_key.HEADER: window_key.KEY}) as c:
+        yield c
+
+
 def test_foreign_origins_are_not_in_the_apps_own_list():
     assert not set(FOREIGN_ORIGINS) & set(WINDOW_ORIGINS)
 
@@ -51,13 +62,13 @@ def test_a_refused_request_changes_nothing(guard_client):
     assert engine.object_count() == 0
 
 
-def test_cross_site_request_without_origin_is_refused(guard_client):
-    assert guard_client.get(HEALTH_PATH, headers={"sec-fetch-site": "cross-site"}).status_code == 403
+def test_cross_site_request_without_origin_is_refused(no_origin_client):
+    assert no_origin_client.get(HEALTH_PATH, headers={"sec-fetch-site": "cross-site"}).status_code == 403
 
 
 @pytest.mark.parametrize("value", ["CROSS-SITE", " cross-site "])
-def test_cross_site_marker_is_read_loosely(guard_client, value):
-    assert guard_client.get(HEALTH_PATH, headers={"sec-fetch-site": value}).status_code == 403
+def test_cross_site_marker_is_read_loosely(no_origin_client, value):
+    assert no_origin_client.get(HEALTH_PATH, headers={"sec-fetch-site": value}).status_code == 403
 
 
 @pytest.mark.parametrize("origin", [own_origin(), *WINDOW_ORIGINS])
@@ -84,8 +95,8 @@ def test_plain_client_without_origin_passes(guard_client):
 
 
 @pytest.mark.parametrize("host", [LOOPBACK, f"localhost:{ENGINE_PORT}", f"[::1]:{ENGINE_PORT}"])
-def test_loopback_hosts_pass(guard_client, host):
-    assert guard_client.get(HEALTH_PATH, headers={"host": host}).status_code == 200
+def test_loopback_hosts_pass(no_origin_client, host):
+    assert no_origin_client.get(HEALTH_PATH, headers={"host": host}).status_code == 200
 
 
 def test_testclient_default_host_is_not_loopback_and_is_refused():

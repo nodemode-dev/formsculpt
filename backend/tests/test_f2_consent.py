@@ -3,13 +3,13 @@ import time
 
 import pytest
 
-from family import CHANGING_TOOL, DECLINED_TEXT, INAPP_HEADER, MCP_PATH, NO_WINDOW_TEXT, READ_TOOL, inapp_token, set_policy
+from family import CHANGING_TOOL, DECLINED_TEXT, INAPP_HEADER, MCP_PATH, NO_WINDOW_TEXT, READ_TOOL, agent_headers, inapp_token, set_policy
 
 HOST = {"host": "127.0.0.1:8260"}
 
 
 def rpc(client, method, params=None, headers=None, rid=1):
-    r = client.post(MCP_PATH, json={"jsonrpc": "2.0", "id": rid, "method": method, "params": params or {}}, headers={**HOST, **(headers or {})})
+    r = client.post(MCP_PATH, json={"jsonrpc": "2.0", "id": rid, "method": method, "params": params or {}}, headers={**HOST, **agent_headers(), **(headers or {})})
     assert r.status_code == 200, r.text
     return r.json()
 
@@ -92,7 +92,7 @@ def test_allowed_policy_lets_a_changing_tool_through(guard_client):
 def test_inapp_token_skips_the_ask(guard_client):
     from app.services import engine
 
-    reply = call(guard_client, ("add_primitive", {"kind": "cube"}), {INAPP_HEADER: inapp_token()})
+    reply = call(guard_client, ("add_primitive", {"kind": "cube"}), {INAPP_HEADER: inapp_token(), "authorization": ""})
     assert not reply["result"].get("isError")
     assert engine.object_count() == 1
 
@@ -116,7 +116,7 @@ def test_the_window_answering_yes_lets_the_waiting_call_through(guard_client):
         time.sleep(0.05)
     assert asked and asked["tool"] == "add_primitive"
     assert engine.object_count() == 0
-    guard_client.post("/api/mcp/consent", json={"allow": True})
+    guard_client.post("/api/mcp/consent", json={"id": asked["id"], "answer": "once"})
     worker.join(20)
     assert not out["result"].get("isError")
     assert engine.object_count() == 1
@@ -133,8 +133,8 @@ def test_the_window_answering_no_refuses_and_starts_the_cooldown(guard_client):
         asked = guard_client.get("/api/mcp/window").json()["consent"]
         time.sleep(0.05)
     assert asked
-    guard_client.post("/api/mcp/consent", json={"allow": False})
+    guard_client.post("/api/mcp/consent", json={"id": asked["id"], "answer": "deny"})
     worker.join(20)
     assert refused(out, "declined")
     guard_client.get("/api/mcp/window")
-    assert refused(call(guard_client, CHANGING_TOOL), DECLINED_TEXT)
+    assert refused(call(guard_client, ("add_primitive", {"kind": "cube"})), DECLINED_TEXT)

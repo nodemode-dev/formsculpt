@@ -79,6 +79,8 @@ Render the scene turning once around the vertical axis and write it as a looping
 - `shading`: string (clay | wax | pearl | bronze | gray | pbr | groups); default "clay"
 - `size`: integer; default 384; range 64 to 1024; Width and height in pixels.
 
+Note: removes or replaces (undoable).
+
 ## record_animation
 
 Timeline: render keyframed camera moves (yaw, pitch, zoom) and sculpt layer strengths (morphs such as a smile or a blink) to a looping animated PNG, eased between keys. Keys are {time in seconds, yaw, pitch, zoom, layers: [{id, layer, strength}]}; a value a key leaves out carries on from the keys around it. The scene is left as it was. Use it for a camera fly-around, a reveal or a before-and-after morph.
@@ -92,6 +94,8 @@ Timeline: render keyframed camera moves (yaw, pitch, zoom) and sculpt layer stre
 - `shading`: string (clay | wax | pearl | bronze | gray | pbr | groups); default "clay"
 - `size`: integer; default 384; range 64 to 1024; Width and height in pixels.
 
+Note: removes or replaces (undoable).
+
 ## record_history
 
 Undo history movie: render the model at every step of the undo history from the start to now, one frame per step, to a looping animated PNG (optionally turning the camera across it), then leave the scene and history where they were. Shows how a sculpt was built up.
@@ -104,6 +108,8 @@ Undo history movie: render the model at every step of the undo history from the 
 - `size`: integer; default 384; range 64 to 1024
 - `turn`: number; default 0; range -720 to 720; Degrees the camera turns over the whole movie, so the build is seen from around it.
 - `view`: string (front | back | left | right | top | bottom | three_quarter); default "three_quarter"
+
+Note: removes or replaces (undoable).
 
 ## save_view
 
@@ -921,6 +927,8 @@ Write a Substance 3D Painter package to a folder: the mesh to texture as OBJ wit
 - `folder`: string; required; Where to write the package (created if missing).
 - `id`: integer; range 1 to inf; The object to texture; the active object when omitted. It needs UVs (uv_unwrap).
 
+Note: removes or replaces (undoable).
+
 ## pose_joint
 
 Pose an object made by skeleton_mesh by its own skeleton: turn one joint (by index, or the joint nearest point) about an axis, and every bone beyond it follows with the mesh around it, weighted automatically by distance to each bone so the bend blends across the joint (softness). Works after sculpting; detail rides along. One undo step.
@@ -1131,6 +1139,8 @@ Bake an unwrapped object's maps: colour and roughness-metal from paint, a tangen
 - `source_id`: integer; range 1 to inf; Bake detail from this object (a high-resolution sculpt) instead; by default the object's highest subdivision level, or the object itself.
 - `tile`: integer; range 1001 to 1100; Bake only this UDIM tile: the UVs are shifted by minus the tile's offset so the tile fills the texture, and texels outside the tile are left uncovered.
 - `udim`: boolean; default false; Bake every UDIM tile that holds UV islands (as uv_tiles lists them), one set of maps per tile, written as NAME_color.1001.png, NAME_roughness_metal.1001.png, NAME_normal.1001.png, NAME_displacement.1001.exr (and NAME_emissive.1001.png when it glows) when path is given. Every baked tile is also kept on the object, so GLB and glTF export gives one primitive and one material per tile with that tile's maps. Not together with tile.
+
+Note: removes or replaces (undoable).
 
 ## mask_invert
 
@@ -1775,6 +1785,8 @@ GoF, formsculpt's own hand-off: write an object into the GoF folder for an app (
 - `folder`: string; The GoF folder; FORMSCULPT_GOF when set, otherwise Formsculpt/GoF in the home folder.
 - `id`: integer; range 1 to inf; Object id; the active object when omitted.
 - `target`: string (blender | unreal | unity | formsurface | substance | any); required; The app it is for, which picks the file: blender, unreal and formsurface get GLB, unity FBX, substance a Substance 3D Painter package (OBJ meshes, baked maps, a README; needs UVs), any OBJ.
+
+Note: removes or replaces (undoable).
 
 ## link_pull
 
