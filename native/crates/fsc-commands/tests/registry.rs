@@ -20,6 +20,28 @@ fn ids_and_names_are_unique_and_well_formed() {
 }
 
 #[test]
+fn every_command_has_a_title_and_consistent_hints() {
+    for c in COMMANDS {
+        assert!(!c.label.trim().is_empty() && c.label != c.mcp, "{} has no title of its own", c.mcp);
+        assert!(!(c.hints.read_only_hint && c.hints.destructive_hint), "{} is read-only and destructive", c.mcp);
+        assert!(!c.hints.open_world_hint, "{} reaches outside this computer", c.mcp);
+    }
+}
+
+#[test]
+fn commands_that_write_files_are_destructive() {
+    let writers = ["save_project", "open_project", "export_mesh", "bridge_send", "gof_send", "send_to_substance", "bake_maps", "record_turntable", "record_animation", "record_history"];
+    for name in writers {
+        let c = COMMANDS.iter().find(|c| c.mcp == name).unwrap_or_else(|| panic!("no command {name}"));
+        assert!(c.hints.destructive_hint && !c.hints.read_only_hint, "{name} writes files but is not marked destructive");
+    }
+    for name in ["undo", "redo"] {
+        let c = COMMANDS.iter().find(|c| c.mcp == name).expect("undo and redo exist");
+        assert!(!c.hints.destructive_hint, "{name} is the undo history itself, not destructive");
+    }
+}
+
+#[test]
 fn every_schema_is_a_closed_object() {
     for c in COMMANDS {
         let s: Value = (c.schema)();

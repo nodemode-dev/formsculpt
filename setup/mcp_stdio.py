@@ -10,7 +10,30 @@ import urllib.request
 
 URL = os.environ.get("FSC_MCP_URL", "http://127.0.0.1:8260/mcp")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+AGENT_KEY_FILE = "mcp-agent.key"
 _started = False
+_client = {"name": ""}
+
+
+def data_dir() -> str:
+    raw = os.environ.get("FSC_DATA_DIR", "").strip()
+    return os.path.expanduser(raw) if raw else os.path.join(os.path.expanduser("~"), "Formsculpt")
+
+
+def agent_key() -> str:
+    try:
+        with open(os.path.join(data_dir(), AGENT_KEY_FILE), encoding="utf-8") as handle:
+            return handle.read().strip()
+    except OSError:
+        return ""
+
+
+def agent_headers() -> dict:
+    key = agent_key()
+    headers = {"Authorization": f"Bearer {key}"} if key else {}
+    if _client["name"]:
+        headers["X-Formsculpt-Client"] = _client["name"]
+    return headers
 
 
 def log(text: str) -> None:
@@ -47,8 +70,13 @@ def forward(line: str) -> str | None:
     except ValueError:
         return json.dumps({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}})
     params = (msg.get("params") or {}) if isinstance(msg, dict) else {}
+    if not isinstance(params, dict):
+        params = {}
+    info = params.get("clientInfo") if isinstance(msg, dict) and msg.get("method") == "initialize" else None
+    if isinstance(info, dict) and isinstance(info.get("name"), str):
+        _client["name"] = "".join(ch for ch in info["name"] if ch.isprintable() and ord(ch) < 0x80)[:60]
     version = (params.get("_meta") or {}).get("io.modelcontextprotocol/protocolVersion") or params.get("protocolVersion") or "2025-11-25"
-    req = urllib.request.Request(URL, data=line.encode(), method="POST", headers={"Content-Type": "application/json", "Accept": "application/json", "MCP-Protocol-Version": version})
+    req = urllib.request.Request(URL, data=line.encode(), method="POST", headers={"Content-Type": "application/json", "Accept": "application/json", "MCP-Protocol-Version": version, **agent_headers()})
     try:
         with urllib.request.urlopen(req, timeout=660) as r:
             body = r.read().decode()

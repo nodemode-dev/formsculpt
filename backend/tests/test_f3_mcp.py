@@ -1,13 +1,13 @@
 import json
 import subprocess
 
-from family import MCP_PATH, READ_TOOL, STDIO_CMD, tool_catalogue
+from family import MCP_PATH, READ_TOOL, STDIO_CMD, agent_headers, tool_catalogue
 
 HOST = {"host": "127.0.0.1:8260"}
 
 
 def post(client, method, params=None, rid=1, headers=None):
-    return client.post(MCP_PATH, json={"jsonrpc": "2.0", "id": rid, "method": method, "params": params or {}}, headers={**HOST, **(headers or {})})
+    return client.post(MCP_PATH, json={"jsonrpc": "2.0", "id": rid, "method": method, "params": params or {}}, headers={**HOST, **agent_headers(), **(headers or {})})
 
 
 def test_initialize_without_origin_answers(guard_client):

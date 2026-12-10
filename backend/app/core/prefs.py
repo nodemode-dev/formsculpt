@@ -8,6 +8,7 @@ DEFAULTS: dict = {
     "claudeFolder": "",
     "claudeBin": "",
     "claudeFirstMessage": "",
+    "agentFolders": [],
 }
 _lock = threading.Lock()
 

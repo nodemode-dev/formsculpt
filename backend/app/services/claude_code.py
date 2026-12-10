@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 
 from app.core import config, prefs
-from app.services import agent_lookup, agents, terminal
+from app.services import agent_lookup, agent_paths, agents, terminal
 from app.services.commands import CommandError, command
 
 INSTALL = "Claude Code is not installed: install it from https://claude.com/claude-code, run claude once in a terminal to sign in, then open it here again"
@@ -154,10 +154,15 @@ def open_(prompt: str | None = None, cols: int | None = None, rows: int | None =
     return session.describe()
 
 
-@command("agents.prefs", "Agent Settings", {"claudeFolder": {"type": "string"}, "claudeBin": {"type": "string"}, "claudeFirstMessage": {"type": "string"}},
-         description="Reads, or changes when values are given, the folder Claude Code starts in, the Claude Code program to run and a first message for new sessions. The window only.")
-def agent_prefs(claudeFolder: str | None = None, claudeBin: str | None = None, claudeFirstMessage: str | None = None) -> dict:
-    changes = {k: v for k, v in {"claudeFolder": claudeFolder, "claudeBin": claudeBin, "claudeFirstMessage": claudeFirstMessage}.items() if v is not None}
+@command("agents.prefs", "Agent Settings", {"claudeFolder": {"type": "string"}, "claudeBin": {"type": "string"}, "claudeFirstMessage": {"type": "string"}, "agentFolders": {"type": "array"}},
+         description="Reads, or changes when values are given, the folder Claude Code starts in, the Claude Code program to run, a first message for new sessions and the folders agents may use without asking. The window only.")
+def agent_prefs(claudeFolder: str | None = None, claudeBin: str | None = None, claudeFirstMessage: str | None = None, agentFolders: list | None = None) -> dict:
+    if agentFolders is not None:
+        try:
+            agentFolders = agent_paths.valid_folders(agentFolders)
+        except ValueError as err:
+            raise CommandError(str(err), 400) from None
+    changes = {k: v for k, v in {"claudeFolder": claudeFolder, "claudeBin": claudeBin, "claudeFirstMessage": claudeFirstMessage, "agentFolders": agentFolders}.items() if v is not None}
     current = prefs.update(changes) if changes else prefs.load()
     _cache["value"] = None
     agent_lookup.forget()

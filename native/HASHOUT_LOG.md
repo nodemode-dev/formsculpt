@@ -1091,3 +1091,12 @@ Removed from Stroke::finish: `let dropped = fsc_topo::drop_degenerate(&mut objec
 6. The 64-bit browser engine (memory64, wasm64-unknown-unknown, tier 3 so its standard library is built from source): `./formsculpt engine wasm64` writes frontend/public/engine/fsc_engine64.wasm, and the window loads it with ?engine=wasm64, for scenes past the 4 GiB a 32-bit module can address. The engine's three `target_arch = "wasm32"` gates became `target_family = "wasm"`, since on wasm64 std's Instant panicked (the first stroke trapped in fsc_paint::render) and the panic hook was missing. In Chromium 158 against the single-thread 32-bit build: draw 130 to 144 ms, smooth 271 to 335 ms, remesh 2,706 to 2,736 ms, so it stays opt-in and single thread; Chrome 133 and Firefox 134 run it, Safari does not yet.
 
 Removed from stroke.rs (smooth): the per-pass `let targets: Vec<Vec3> = found.iter().map(...).collect();` over `object.topology.neighbors_of(v)` and the write-back loop with its per-pass `free(object, v, hid)`.
+
+### fsc-commands · hints are built by one checked function
+- refers-to: native/crates/fsc-commands/src/lib.rs :: Hints, hints, READ, WRITE, DESTROY; select_object, channel_copy, record_turntable, record_animation, record_history, bake_maps, send_to_substance, gof_send; tests/registry.rs :: every_command_has_a_title_and_consistent_hints, commands_that_write_files_are_destructive
+- kind: rationale + removed
+- logged: v1.36.1 · 2026-12-10
+1. `Hints` derived `Default`, so a command could be declared with hints left out, and nothing stopped read-only and destructive together. `hints(read_only, destructive, idempotent, open_world)` is a `const fn` whose assert fails the build on read-only plus destructive; READ, WRITE and DESTROY and the two odd ones (select_object, channel_copy) go through it.
+2. Commands that write files an agent names (record_turntable, record_animation, record_history, bake_maps, send_to_substance, gof_send) were WRITE; they create or replace files on disk, so they are DESTROY now, like save_project and export_mesh. undo and redo stay non-destructive. The service also refuses any tool whose hints break these rules when it loads the catalogue (backend log).
+
+Removed from lib.rs: `#[derive(Debug, Clone, Copy, Serialize, Default)]` on Hints, now `#[derive(Debug, Clone, Copy, Serialize)]`.

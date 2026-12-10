@@ -49,7 +49,7 @@ VERSION_SITES = [
 STRIP_EXEMPT = []
 
 NO_WINDOW_TEXT = "window is not open"
-DECLINED_TEXT = "declined outside agents"
+DECLINED_TEXT = "did not allow"
 
 _SANDBOX = Path(tempfile.mkdtemp(prefix=f"{APP_ID}-tests-"))
 for _name in ("data", "home", "bridge"):
@@ -79,29 +79,41 @@ def tool_catalogue():
     return importlib.import_module("app.routers.mcp").tools()
 
 
+CLAIM_CODE = "family-claim-code-0123456789"
+
+
 def set_policy(mode):
     agents = importlib.import_module("app.services.agents")
     agents.reset()
     agents._last_poll = 0.0
+    names = [t["name"] for t in tool_catalogue()]
     if mode == "allowed":
-        agents.answer(True)
+        agents.ALWAYS_TOOLS.update(n for n in names if not agents.no_always(n))
     elif mode == "blocked":
-        agents.answer(False)
+        agents._declined.update({n: time.monotonic() + agents.DECLINE_SECONDS for n in names})
 
 
 def inapp_token():
-    return importlib.import_module("app.services.agents").INAPP_TOKEN
+    agents = importlib.import_module("app.services.agents")
+    return agents.issue()
 
 
 def window_headers():
     window_key = importlib.import_module("app.core.window_key")
-    return {window_key.HEADER: window_key.KEY}
+    return {window_key.HEADER: window_key.KEY, "origin": own_origin()}
+
+
+def agent_headers():
+    agent_key = importlib.import_module("app.core.agent_key")
+    config = importlib.import_module("app.core.config")
+    agent_key.ensure(config.data_dir())
+    return {WINDOW_KEY_HEADER: "", "authorization": f"Bearer {agent_key.read(config.data_dir())}"}
 
 
 def claim_window_key(base):
-    request = urllib.request.Request(base + "/api/window/key", data=b"", method="POST")
+    request = urllib.request.Request(base + "/api/window/key", data=json.dumps({"code": CLAIM_CODE}).encode(), method="POST", headers={"content-type": "application/json"})
     with urllib.request.urlopen(request, timeout=5) as r:
-        return {WINDOW_KEY_HEADER: json.loads(r.read().decode("utf-8"))["key"]}
+        return {WINDOW_KEY_HEADER: json.loads(r.read().decode("utf-8"))["key"], "origin": base}
 
 
 def free_port():
@@ -148,7 +160,7 @@ def engine_proc():
     port = free_port()
     data = _SANDBOX / "engine-data"
     data.mkdir()
-    env = dict(os.environ, **{DATA_ENV: str(data), PORT_ENV: str(port)})
+    env = dict(os.environ, **{DATA_ENV: str(data), PORT_ENV: str(port), "FSC_WINDOW_CLAIM_CODE": CLAIM_CODE, "FSC_WINDOW_CLAIM_PRINT": "1"})
     proc = subprocess.Popen(
         [sys.executable, "-m", "uvicorn", APP_MODULE, "--host", "127.0.0.1", "--port", str(port)],
         cwd=BACKEND, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,

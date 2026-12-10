@@ -5,6 +5,7 @@ startup lines. FSC_ACCESS_LOG=1 prints every request again, for debugging."""
 
 import logging
 import os
+import re
 
 
 class _FailuresOnly(logging.Filter):
@@ -16,9 +17,22 @@ class _FailuresOnly(logging.Filter):
         return True
 
 
+TICKET = re.compile(r"([?&]ticket=)[^&\s]*")
+
+
+class _NoTickets(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        args = record.args
+        if isinstance(args, tuple) and len(args) >= 3 and isinstance(args[2], str) and "ticket=" in args[2]:
+            record.args = (*args[:2], TICKET.sub(r"\1-", args[2]), *args[3:])
+        return True
+
+
 def install() -> None:
+    access = logging.getLogger("uvicorn.access")
+    if not any(isinstance(f, _NoTickets) for f in access.filters):
+        access.addFilter(_NoTickets())
     if os.environ.get("FSC_ACCESS_LOG") == "1":
         return
-    access = logging.getLogger("uvicorn.access")
     if not any(isinstance(f, _FailuresOnly) for f in access.filters):
         access.addFilter(_FailuresOnly())

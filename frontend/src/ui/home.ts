@@ -10,6 +10,7 @@ import { anyDialogOpen, Dialog, overlayRoot } from './dialog';
 import { fromHtml, patchList, setClass, setHidden } from './dom';
 import { onLanguage, t } from './i18n';
 import { icon } from './icons';
+import { pictureSrc } from '../io/window-key';
 import { MENU_MORE, menuCap, showMenuMore } from './menu';
 import { loadPrefs, updatePrefs } from './prefs';
 import { dismissToast, pushToast, toast, toastRoot } from './toast';
@@ -84,21 +85,24 @@ function size(bytes: number): string {
 function showPicture(img: HTMLImageElement, url: string, fail: () => void): void {
   if (img.dataset.want === url) return;
   img.dataset.want = url;
-  const probe = new Image();
-  probe.decoding = 'async';
-  probe.onload = () => {
+  void pictureSrc(url).then((src) => {
     if (img.dataset.want !== url) return;
-    const show = (): void => {
-      if (img.dataset.want === url) setHidden(img, false);
+    const probe = new Image();
+    probe.decoding = 'async';
+    probe.onload = () => {
+      if (img.dataset.want !== url) return;
+      const show = (): void => {
+        if (img.dataset.want === url) setHidden(img, false);
+      };
+      img.src = src;
+      if (typeof img.decode === 'function') img.decode().then(show, show);
+      else show();
     };
-    img.src = url;
-    if (typeof img.decode === 'function') img.decode().then(show, show);
-    else show();
-  };
-  probe.onerror = () => {
-    if (img.dataset.want === url) fail();
-  };
-  probe.src = url;
+    probe.onerror = () => {
+      if (img.dataset.want === url) fail();
+    };
+    probe.src = src;
+  });
 }
 
 const previewHtml = (glyph: string): string => `<span class="fs-card-preview"><img alt="" decoding="async" draggable="false" hidden><span class="fs-card-glyph" hidden>${icon(glyph, 28)}</span></span>`;
@@ -870,8 +874,13 @@ class TemplateDialog extends Dialog {
     this.setTitle(tpl.name);
     this.title.value = '';
     const url = tpl.thumb ? library.templateThumbUrl(tpl.id) : '';
-    if (url && this.picture.getAttribute('src') !== url) this.picture.src = url;
-    else if (!url) this.picture.removeAttribute('src');
+    if (url && this.picture.dataset.want !== url) {
+      this.picture.dataset.want = url;
+      void pictureSrc(url).then((src) => { if (this.picture.dataset.want === url) this.picture.src = src; });
+    } else if (!url) {
+      delete this.picture.dataset.want;
+      this.picture.removeAttribute('src');
+    }
     this.open(this.title);
   }
 }

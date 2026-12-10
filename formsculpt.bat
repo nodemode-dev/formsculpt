@@ -31,6 +31,7 @@ if /i "%CMD%"=="--help" goto usage
 echo [formsculpt] unknown command: %CMD%
 goto usage
 :boot
+set FSC_WINDOW_URL=http://localhost:5260
 start "formsculpt backend" cmd /c "cd backend && boot_backend.bat"
 cd frontend && call boot_frontend.bat
 goto end

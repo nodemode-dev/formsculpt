@@ -1673,3 +1673,13 @@ With two browser engine samples in flight, the client kept only the newest of th
 3. GPU brush prototype. gpu_smooth.mjs runs the Smooth brush's passes as WebGPU compute (one dispatch a pass, ping-ponging two buffers, all passes in one submission, one readback), on the same problem the engine builds for a dab (native log, 1.35.0): the dab's vertices then their neighbours outside it, neighbour indices, and each vertex's pull. gpu_smooth_bench.py checks it against the same passes on the CPU in f32 and times both, for one dab (9,500 vertices, 64 passes) and a whole-mesh smooth (916,080 vertices, 16 passes). Under Chromium's software adapter here, the GPU results equal the CPU's exactly (largest difference 0) and the timings are alike (50 and 50 ms, 846 and 1,064 ms), which says nothing of a real GPU: run it on one. It is not wired into strokes: the engine runs a dab synchronously, and a GPU pass is a round trip; wiring it means splitting the smooth dab into prepare, GPU and apply calls in the engine worker, worth doing only if a real GPU shows the dab-sized case coming out ahead.
 
 Removed from `refreshExpanded`: `this.fillExpanded(m, ex);` and the whole-buffer `bufferSubData` of positions, normals and mask; from `render`: `const shadowMap = (L.shadows || L.ground || subsurface) && this.meshes.size > 0 ? this.renderShadow(keyWorld) : null;`.
+
+### io/window-key.ts, ui/agent-link.ts · claim code, path tickets and the per-call question
+- refers-to: src/io/window-key.ts :: claimCode, forgetClaim, claim, streamTicket, ticketed, pictureSrc; src/ui/agent-link.ts (SETTLE_MS, answered); src/ui/home.ts :: showPicture, the template dialog; src/ui/zbrush-layout.ts (LightBox strip)
+- kind: rationale + removed
+- logged: v1.36.1 · 2026-12-10
+1. The window claims its key with the launcher's code from the `#claim=` fragment (kept in sessionStorage for a reload, removed from the address at once, forgotten after the claim) instead of a bare POST any local program could make first (backend log).
+2. Every /api/ read now needs the key, so `<img>` sources that cannot send headers (sculpt and template thumbs, LightBox previews, chat images) and the event stream go through `pictureSrc`/`ticketed`, which ask for a ticket bound to that one path.
+3. The agent question shows who asks ("Outside agent: name"), the tool and every argument, with Decline, Allow, and Always for this tool when the service offers it. Its buttons do nothing for the first second so a click meant for something else cannot answer it. It answers by question id.
+
+Removed from window-key.ts: the bodyless `fetch('/api/window/key', { method: 'POST' })` claim and the pathless `POST /api/window/ticket`; from agent-link.ts: the single `{ allow }` answer.

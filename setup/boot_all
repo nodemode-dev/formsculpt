@@ -2,11 +2,20 @@
 set -e
 source "$(dirname "$0")/lib.sh"
 cd "$FSC_ROOT"
+export FSC_WINDOW_URL="http://localhost:5260"
+if [ -t 1 ] && [ -t 2 ]; then
+  FSC_WINDOW_CLAIM_CODE="$(od -An -N18 -tx1 /dev/urandom | tr -d ' \n')"
+  export FSC_WINDOW_CLAIM_CODE
+fi
 pids=()
 ( cd backend && ./boot_backend ) &
 pids+=($!)
-( cd frontend && ./boot_frontend ) &
+( unset FSC_WINDOW_CLAIM_CODE; cd frontend && ./boot_frontend ) &
 pids+=($!)
 trap 'kill "${pids[@]}" 2>/dev/null' EXIT INT TERM
-fs_say "frontend http://localhost:5260 · backend http://127.0.0.1:${FSC_PORT:-8260}"
+if [ -n "${FSC_WINDOW_CLAIM_CODE:-}" ]; then
+  fs_say "open the window at $FSC_WINDOW_URL/#claim=$FSC_WINDOW_CLAIM_CODE · backend http://127.0.0.1:${FSC_PORT:-8260}"
+else
+  fs_say "frontend $FSC_WINDOW_URL · backend http://127.0.0.1:${FSC_PORT:-8260}; with no terminal there is no window claim code, so open the desktop app instead"
+fi
 wait

@@ -1,21 +1,28 @@
 import json
+import logging
 import urllib.parse
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
 from app import __version__
-from app.services import agents, engine, events
+from app.core import window_key
+from app.services import agent_calls, agent_paths, agents, engine, events
 
 router = APIRouter()
+log = logging.getLogger(__name__)
+CLIENT_HEADER = "x-formsculpt-client"
 VERSIONS = ["2026-07-28", "2025-11-25"]
 CACHE_HINTS = {"ttlMs": 300_000, "cacheScope": "public"}
 INSTRUCTIONS = (
     "formsculpt is a 3D sculpting app running on this computer; these tools change the scene its engine holds, which the "
     "formsculpt window shows live when it is open and which works without it. Start with get_scene for object ids, sizes and "
     "bounds. Coordinates are object space; a default sphere has radius 1, so brush radii around 0.05 to 0.3 suit it. Every change "
-    "is one undoable step (undo). For the order of work, get the sculpt_strategy prompt."
+    "is one undoable step (undo). For the order of work, get the sculpt_strategy prompt. A change asks the person in the "
+    "formsculpt window, per call and per tool; with no window open it is refused. Paths must be full paths, given exactly; "
+    "files are read and written freely only in formsculpt's Agent folder (Agent in formsculpt's data folder) and folders the "
+    "person granted, anything else is asked about every time, and an existing file is never replaced."
 )
 STRATEGY = """How to sculpt in formsculpt with these tools.
 
@@ -46,11 +53,81 @@ def _err(req_id, code: int, message: str) -> dict:
     return {"jsonrpc": "2.0", "id": req_id, "error": {"code": code, "message": message}}
 
 
+HINTS = ("readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint")
+JSON_TYPES = {"string": (str,), "number": (int, float), "integer": (int,), "boolean": (bool,), "array": (list,), "object": (dict,), "null": (type(None),)}
+
+
+def tool(c: dict) -> dict:
+    """One listed tool, refused at load when a hint is missing or not a boolean, a read-only tool is destructive, or the
+    title is empty or only the name."""
+    hints = c.get("annotations") or {}
+    if any(not isinstance(hints.get(h), bool) for h in HINTS):
+        raise ValueError(f"{c.get('name')} does not declare all four hints as booleans")
+    if hints["readOnlyHint"] and hints["destructiveHint"]:
+        raise ValueError(f"{c.get('name')} is read-only and destructive")
+    title = str(c.get("label") or "").strip()
+    if not title or title == c.get("name"):
+        raise ValueError(f"{c.get('name')} has no title of its own")
+    schema = c.get("inputSchema") or {}
+    if schema.get("additionalProperties") is not False:
+        raise ValueError(f"{c.get('name')} accepts unknown arguments")
+    return {"name": c["name"], "title": title, "description": c["description"], "inputSchema": schema, "annotations": {"title": title, **{h: hints[h] for h in HINTS}}}
+
+
+def _listed(c: dict) -> dict | None:
+    try:
+        return tool(c)
+    except ValueError as err:
+        log.error("MCP leaves out a tool that breaks the tool contract: %s", err)
+        return None
+
+
 def tools() -> list[dict]:
-    out = []
-    for c in engine.catalogue()["commands"]:
-        out.append({"name": c["name"], "title": c["label"], "description": c["description"], "inputSchema": c["inputSchema"], "annotations": c["annotations"]})
-    return out
+    return [t for t in (_listed(c) for c in engine.catalogue()["commands"]) if t is not None]
+
+
+def _type_ok(value, spec: dict) -> bool:
+    kinds = spec.get("type")
+    if kinds is None:
+        return True
+    for kind in kinds if isinstance(kinds, list) else [kinds]:
+        if kind in ("number", "integer") and isinstance(value, bool):
+            continue
+        if kind == "integer" and isinstance(value, float) and value.is_integer():
+            return True
+        if isinstance(value, JSON_TYPES.get(kind, ())):
+            return True
+        if isinstance(value, str) and kind in ("number", "integer", "boolean"):
+            text = value.strip()
+            if kind == "boolean" and text in ("true", "false"):
+                return True
+            try:
+                number = float(text)
+            except ValueError:
+                continue
+            if kind == "number" or number.is_integer():
+                return True
+    return False
+
+
+def bad_args(spec: dict, args: dict) -> str | None:
+    """Why the arguments do not fit the tool, naming what it takes, or None."""
+    schema = spec["inputSchema"]
+    props = schema.get("properties") or {}
+    takes = ", ".join(sorted(props)) or "no arguments"
+    unknown = sorted(k for k in args if k not in props)
+    if unknown:
+        return f"{spec['name']} does not take {', '.join(unknown)}. It takes: {takes}."
+    missing = [k for k in schema.get("required") or [] if k not in args]
+    if missing:
+        return f"{spec['name']} needs {', '.join(missing)}. It takes: {takes}."
+    for key, value in args.items():
+        rule = props[key]
+        if not _type_ok(value, rule):
+            return f"{spec['name']}: {key} must be {rule.get('type')}. It takes: {takes}."
+        if "enum" in rule and value not in rule["enum"]:
+            return f"{spec['name']}: {key} must be one of {', '.join(map(str, rule['enum']))}."
+    return None
 
 
 def _text(payload: dict, error: bool = False) -> dict:
@@ -60,12 +137,54 @@ def _text(payload: dict, error: bool = False) -> dict:
     return out
 
 
-async def call_tool(name: str, args: dict, inapp: bool = False) -> dict:
-    if not engine.read_only(name):
-        refusal = await agents.permit(name, inapp)
-        if refusal:
-            return {"content": [{"type": "text", "text": refusal}], "isError": True}
-    reply = await run_in_threadpool(engine.dispatch, name, args)
+def _refusal(text: str) -> dict:
+    return {"content": [{"type": "text", "text": text}], "structuredContent": {"error": "refused", "message": text}, "isError": True}
+
+
+async def call_tool(name: str, args: dict, caller: str = "agent", client=None) -> dict:
+    spec = next((t for t in tools() if t["name"] == name), None)
+    if spec is None:
+        return _refusal(f"No tool named {name}.")
+    problem = bad_args(spec, args)
+    if problem:
+        return _refusal(problem)
+    if caller == "window":
+        reply = await run_in_threadpool(engine.dispatch, name, args)
+        return _answer(reply)
+    if name in agent_calls.WINDOW_ONLY:
+        return _refusal(agent_calls.WINDOW_ONLY[name])
+    try:
+        q = agent_calls.asked(name, args, agent_paths.granted())
+    except agent_paths.PathRefused as err:
+        return _refusal(f"{err} Do not retry with the same path.")
+    refusal = await agents.permit(name, args, inapp=caller == "tab", client=client, files=q.files, changes=not engine.read_only(name))
+    if refusal:
+        return _refusal(refusal)
+    try:
+        p = await run_in_threadpool(agent_calls.plan, name, args, q)
+        more = agent_calls.unshown(p, q, agent_paths.granted())
+        if more:
+            refusal = await agents.permit(name, args, inapp=caller == "tab", client=client, files=more)
+            if refusal:
+                return _refusal(refusal)
+        staged = await run_in_threadpool(agent_calls.stage, name, args, p, engine.dispatch)
+    except agent_paths.PathRefused as err:
+        return _refusal(str(err))
+    try:
+        creates = staged.unasked(agent_paths.granted())
+        if creates:
+            refusal = await agents.permit(name, args, inapp=caller == "tab", client=client, files=creates)
+            if refusal:
+                return _refusal(f"{refusal} None of its files were written.")
+        reply = await run_in_threadpool(agent_calls.finish, staged)
+    except agent_paths.PathRefused as err:
+        return _refusal(str(err))
+    finally:
+        agent_paths.drop(staged.staging)
+    return _answer(reply)
+
+
+def _answer(reply: dict) -> dict:
     if reply.get("ok"):
         result = reply["result"]
         if isinstance(result, dict) and "png_base64" in result:
@@ -118,20 +237,21 @@ async def mcp(request: Request) -> Response:
     elif method == "tools/call":
         name, args = params.get("name"), params.get("arguments") or {}
         names = {t["name"] for t in tools()}
-        inapp = agents.is_inapp(request.headers.get(agents.INAPP_HEADER, ""))
-        if inapp:
+        caller = request.scope.get(window_key.CALLER) or "agent"
+        if caller == "tab":
             events.publish("agent.activity", tool=name)
         if not isinstance(args, dict):
             out = _err(req_id, -32602, "arguments must be an object")
         else:
-            out = _ok(req_id, await call_tool(name, args, inapp), modern) if isinstance(name, str) and name in names else _err(req_id, -32602, f"No tool named {name}")
+            out = _ok(req_id, await call_tool(name, args, caller, request.headers.get(CLIENT_HEADER)), modern) if isinstance(name, str) and name in names else _err(req_id, -32602, f"No tool named {name}")
     else:
         out = _err(req_id, -32601, f"Method not found: {method}")
     return Response(content=json.dumps(out), media_type="application/json")
 
 
 class Consent(BaseModel):
-    allow: bool
+    id: str
+    answer: str
 
 
 @router.get("/api/mcp/status")
@@ -147,7 +267,8 @@ def window(since: int = -1) -> dict:
 
 @router.post("/api/mcp/consent")
 def consent(body: Consent) -> dict:
-    agents.answer(body.allow)
+    if not agents.answer(body.id, body.answer):
+        raise HTTPException(409, "That question is no longer waiting, or the answer is not one it offers.")
     return agents.status()
 
 
