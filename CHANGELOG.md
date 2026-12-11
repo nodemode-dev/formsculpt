@@ -2,6 +2,19 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.38.0 · 2026-12-11
+
+Grok Build gets FormSculpt from `./formsculpt agents install`, and the string extractor reads the terminal dock's own English.
+
+### Added
+
+- `./formsculpt agents install` registers FormSculpt with Grok Build too, as `[mcp_servers.formsculpt]` in `~/.grok/config.toml` (`$GROK_HOME/config.toml` when GROK_HOME is set), so Grok started outside this folder and outside FormSculpt's dock has FormSculpt's tools. Only FormSculpt's own table is replaced; every other line of the file stays as written, the old file is kept as `config.toml.bak`, and a `formsculpt` server that FormSculpt did not write is left alone. `agents install grok` sets up Grok alone.
+
+### Fixed
+
+- `./formsculpt i18n extract` no longer takes the terminal dock's key names (`tourAskTitle`, `modeAsk` and others) for interface text, and now collects the dock's own sentences ("Close this tab", the guide, the Install and Outside agents wording) from its string table, so translators are asked for the words the window shows. `strings.json` is what extract writes, and running it again changes nothing.
+- The terminal dock's first-run guide, Install and More agents rows, the Outside agents question, Chat's modes and its error messages are now translated in all 23 full languages (machine-written, not yet reviewed by native speakers).
+
 ## 1.37.0 · 2026-12-11
 
 The Form suite release: Grok as the fifth agent program, Install buttons, Windows starts that no longer fail through cmd.exe, the AppImage in the applications menu, the family interface size, and 26 themes with FORM-DARK.
