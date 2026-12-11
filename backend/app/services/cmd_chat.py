@@ -78,8 +78,8 @@ def _usage_of(u: dict) -> tuple[int, int]:
     return context, int(u.get("output_tokens") or 0)
 
 
-def _argv(path: str, text: str, session: str | None, mcp: str | None = None, note: str | None = None) -> list[str]:
-    cmd = [path, "-p", text, "--output-format", "stream-json", "--verbose", "--include-partial-messages",
+def _argv(path: str, session: str | None, mcp: str | None = None, note: str | None = None) -> list[str]:
+    cmd = [path, "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
            "--mcp-config", mcp or claude_code.mcp_config(), "--allowedTools", "mcp__formsculpt",
            *(["--append-system-prompt-file", note] if note else ["--append-system-prompt", NOTE])]
     if session:
@@ -87,14 +87,14 @@ def _argv(path: str, text: str, session: str | None, mcp: str | None = None, not
     return agent_lookup.start_argv(cmd) if os.name == "nt" else terminal.login_shell() + ["-c", "exec " + shlex.join(cmd)]
 
 
-def _launch(path: str, text: str, session: str | None, token: str, folder: str) -> list[str]:
+def _launch(path: str, session: str | None, token: str, folder: str) -> list[str]:
     try:
-        return _argv(path, text, session)
+        return _argv(path, session)
     except agent_lookup.CommandLineRefused:
         if not agent_lookup.windows():
             raise
     path, mcp, note = claude_code.windows_words(path, claude_code.mcp_config(), token, Path(folder), NOTE)
-    return _argv(path, text, session, mcp, note)
+    return _argv(path, session, mcp, note)
 
 
 def _run(text: str, path: str, folder: str) -> None:
@@ -107,9 +107,11 @@ def _run(text: str, path: str, folder: str) -> None:
     usage = STATE["usage"]
     token = agents.issue()
     try:
-        proc = subprocess.Popen(_launch(path, text, STATE["session"], token, folder), cwd=folder, env=claude_code.child_env() | {agents.INAPP_VAR: token}, stdin=subprocess.DEVNULL,
+        proc = subprocess.Popen(_launch(path, STATE["session"], token, folder), cwd=folder, env=claude_code.child_env() | {agents.INAPP_VAR: token}, stdin=subprocess.PIPE,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1, encoding="utf-8", errors="replace")
         STATE["proc"] = proc
+        proc.stdin.write(text)
+        proc.stdin.close()
 
         def drain() -> None:
             for line in proc.stderr:

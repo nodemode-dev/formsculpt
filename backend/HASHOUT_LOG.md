@@ -784,3 +784,9 @@ On Windows a Claude Code installed as a plain `claude.cmd` goes through cmd.exe,
 - kind: fix
 - logged: v1.37.0 · 2026-12-11
 Read through for this release: the shell tab's command is the shell alone, with no word the app makes, and its folder goes to the pseudo terminal as its working folder (`PtyProcess.spawn(cwd=...)`, pywinpty on Windows), never through cmd.exe or a `cd` line, so a space, `&` or brackets in the path are not read by an interpreter. What changed: `COMSPEC` was used as it was, so a `COMSPEC` with quotes around it, or naming a file that is gone, left the tab dead. Now it is used when it names a file (quotes stripped), and otherwise `cmd.exe` from PATH, then PowerShell (`pwsh.exe`, `powershell.exe`).
+
+### app/services/cmd_chat.py · Chat's message on standard input
+- refers-to: app/services/cmd_chat.py :: _argv, _launch, _run
+- kind: fix
+- logged: v1.37.0 · 2026-12-11
+Chat passed the person's message (with the window's context) as the word after `-p`. Through cmd.exe that word was refused whenever it held `% & | < > ^ ( ) ! "` or a line break, so ordinary sculpting requests ("make it 50% taller") did not run on a Windows Claude Code installed as a `.cmd`, and anywhere a long message was bound by the command line's length. Now `claude -p` gets no message word: the message is written to its standard input, which is closed after it, and `-p` reads it from there. The words left are the app's own, which the file route of the entry above makes safe.
