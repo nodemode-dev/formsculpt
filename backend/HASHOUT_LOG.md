@@ -796,3 +796,9 @@ Chat passed the person's message (with the window's context) as the word after `
 - kind: feat
 - logged: v1.37.0 · 2026-12-11
 `terminal.install {kind, cols, rows}` opens a shell-kind tab titled "Install <Program>" in the home folder that runs `agent_lookup.install_argv(kind)`: the maker's line through PowerShell on Windows (an .exe, so cmd.exe reads none of it), through the login shell elsewhere. A kind with no line on this system, or no such kind, is refused with 400; a second click while the same install tab runs returns that tab. The tab starts with `$ <line>` as its first output (`banner`), kept in the scrollback so every attach shows the command, and written again after a restart clears the screen. When the tab ends or closes the finder and both status caches are cleared, so the dock's next `terminal.agents` sees the new program. It is a `terminal.*` service command, so MCP never lists it.
+
+### app/services/claude_code.py · open_ · a prompt for a running Claude Code tab arrives whole
+- refers-to: app/services/claude_code.py :: open_ (running tab), PASTE
+- kind: fix
+- logged: v1.37.0 · 2026-12-11
+When Claude Code was already running, `claudecode.open` typed the prompt followed by Enter, so each line break of a multi-line prompt (the Ask line keeps them, and Chat's hand-off sends several lines) submitted a partial message. The prompt now goes in as one bracketed paste, then Enter, the way `type_when_ready` types a first prompt.
