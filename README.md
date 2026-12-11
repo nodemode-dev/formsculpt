@@ -16,7 +16,7 @@
   <img alt="TypeScript" src="https://img.shields.io/badge/typescript-vite-3178c6?style=flat-square">
   <img alt="macOS, Windows, Linux" src="https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-native-2f7bf5?style=flat-square">
   <img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache--2.0-3a3a3a?style=flat-square">
-  <img alt="Status: released" src="https://img.shields.io/badge/status-released-d69e2e?style=flat-square">
+  <img alt="Status: Live - v1.36.2" src="https://img.shields.io/badge/status-Live%20--%20v1.36.2-2ea043?style=flat-square">
 </p>
 
 <p align="center">
@@ -105,16 +105,16 @@ FormSculpt opens on **Home**: your recent sculpts with previews, ten starting me
 184 commands live in one registry in `native/crates/fsc-commands`; the window, the keyboard and the MCP server all call them.
 
 ```sh
-./formsculpt mcp                       # MCP server on stdio for Claude Code, Codex, Cursor and Antigravity
+./formsculpt mcp                       # MCP server on stdio for Claude Code, Codex, Cursor, Antigravity and Grok
 ./formsculpt agents install            # register FormSculpt with Claude Code, Codex, Cursor and Antigravity
 ./formsculpt agents install --dry-run  # say what install would change, and change nothing
 ./formsculpt agents sync               # refresh the skill's tool reference, its .agents/skills mirror and agents/manifest.json
 ./formsculpt agents check              # validate the kit: mirror, skills, MCP configs, manifest, dock module
 ```
 
-`install` keeps every other entry in each program's settings, changes nothing on a second run and leaves alone a server named `formsculpt` it did not write. `.mcp.json`, `.codex/config.toml` and `.cursor/mcp.json` are already wired in this repo. See [`AGENTS.md`](AGENTS.md).
+`install` keeps every other entry in each program's settings, changes nothing on a second run and leaves alone a server named `formsculpt` it did not write. `.mcp.json` (read by Claude Code and Grok), `.codex/config.toml` and `.cursor/mcp.json` are already wired in this repo. See [`AGENTS.md`](AGENTS.md).
 
-The terminal dock under the viewport (Cmd or Ctrl+J; its side button moves it to a column at the viewport's right in every layout, and back) runs a shell, Chat, and the real Claude Code, Codex, Cursor and Antigravity programs in tabs, each already connected to FormSculpt's MCP server with a token made for that tab that ends when the tab closes. A program that is not installed shows its install line in the dock's More agents menu.
+The terminal dock under the viewport (Cmd or Ctrl+J; its side button moves it to a column at the viewport's right in every layout, and back) runs a shell, Chat, and the real Claude Code, Codex, Cursor, Antigravity and Grok programs in tabs, each already connected to FormSculpt's MCP server with a token made for that tab that ends when the tab closes. A program that is not installed gets an Install button in the dock's More agents menu, which runs its maker's own installer in a new tab with the command shown, then opens the program; the install line is shown there too.
 
 ## Under the hood
 
@@ -150,7 +150,7 @@ cd formsculpt
 To run with no service, build the browser engine with `./formsculpt engine wasm`, start `./formsculpt frontend`, and open `http://localhost:5260/?engine=wasm`. The browser engine runs in its own worker, so the window stays responsive while it works. It uses every core when the page is served cross-origin isolated (`Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`, as the dev server sends) and one core otherwise. The threaded build needs `rustup component add rust-src`. On Windows use `formsculpt_oc_install.bat` and `formsculpt.bat`. `./formsculpt desktop dev` opens the desktop window instead.
 
 > [!IMPORTANT]
-> **Status:** released. FormSculpt is built and bundled for macOS, Windows and Linux and has been tested on all three. See [`CHANGELOG.md`](CHANGELOG.md).
+> **Status:** live. FormSculpt is built and released for macOS, Windows and Linux. See [`CHANGELOG.md`](CHANGELOG.md).
 
 **Contributing:** branch from `main`, keep changes to source here, and leave packaging and releases to formcompiler. See [`CONTRIBUTING.md`](CONTRIBUTING.md), [`.docs/BRANCHING.md`](.docs/BRANCHING.md) and [`AGENTS.md`](AGENTS.md).
 
