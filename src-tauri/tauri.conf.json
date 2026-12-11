@@ -46,6 +46,11 @@
       "hardenedRuntime": true,
       "entitlements": "entitlements.plist"
     },
+    "windows": {
+      "nsis": {
+        "installerHooks": "./windows/hooks.nsh"
+      }
+    },
     "fileAssociations": [
       { "ext": ["fsc"], "name": "formsculpt Project", "description": "formsculpt sculpting project", "role": "Editor", "mimeType": "application/x-formsculpt" }
     ],
