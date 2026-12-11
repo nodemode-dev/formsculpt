@@ -1490,5 +1490,7 @@
  "Install Cursor": "Nainstalovat Cursor",
  "Install Antigravity": "Nainstalovat Antigravity",
  "Install Grok": "Nainstalovat Grok",
- "Runs the maker's own installer for this program in a new terminal tab of the dock, with its command shown.": "Spustí instalátor od výrobce tohoto programu na nové kartě doku terminálu a zobrazí jeho příkaz."
+ "Runs the maker's own installer for this program in a new terminal tab of the dock, with its command shown.": "Spustí instalátor od výrobce tohoto programu na nové kartě doku terminálu a zobrazí jeho příkaz.",
+ "FormSculpt was added to your applications menu. You can remove it now or turn this off at any time in Preferences.": "FormSculpt byl přidán do nabídky aplikací. Můžete ho teď odebrat nebo to kdykoli vypnout v Předvolbách.",
+ "Add to the applications menu (AppImage)": "Přidat do nabídky aplikací (AppImage)"
 }

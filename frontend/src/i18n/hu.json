@@ -1490,5 +1490,7 @@
  "Install Cursor": "Cursor telepítése",
  "Install Antigravity": "Antigravity telepítése",
  "Install Grok": "Grok telepítése",
- "Runs the maker's own installer for this program in a new terminal tab of the dock, with its command shown.": "Lefuttatja a program készítőjének saját telepítőjét a terminálpanel egy új lapján, a parancsot is megmutatva."
+ "Runs the maker's own installer for this program in a new terminal tab of the dock, with its command shown.": "Lefuttatja a program készítőjének saját telepítőjét a terminálpanel egy új lapján, a parancsot is megmutatva.",
+ "FormSculpt was added to your applications menu. You can remove it now or turn this off at any time in Preferences.": "A FormSculpt bekerült az alkalmazások menüjébe. Most eltávolíthatja, vagy bármikor kikapcsolhatja a Beállításokban.",
+ "Add to the applications menu (AppImage)": "Hozzáadás az alkalmazások menüjéhez (AppImage)"
 }

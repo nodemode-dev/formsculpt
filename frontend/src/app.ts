@@ -44,6 +44,7 @@ import { itemsOf, MenuBar, PopupMenu } from './ui/menu';
 import { PreferencesDialog } from './ui/preferences';
 import { showEngineNotice } from './ui/engine-notice';
 import { menuDefs, OBJECT_ROW_MENU, PIN_MENU, TOOLBAR_MENU, tidy, VIEWPORT_MENU } from './ui/menus';
+import { announceEntry } from './ui/desktop-entry';
 import { askUnsaved, desktopShell, noteScene, sceneEpoch, sceneSettled, startDesktopShell } from './ui/desktop-shell';
 import { scheduleChrome } from './ui/chrome';
 import { language, languages, onLanguage, setLanguage, t } from './ui/i18n';
@@ -7335,6 +7336,7 @@ async function boot(shell: Shell): Promise<void> {
     attachHome(view.homeHost());
     view.wireContextMenus();
     void desktopShell()?.listen({ open: (paths) => view.openPaths(paths), save: () => commands.call('file.save') });
+    void announceEntry();
     const tools = document.querySelector<HTMLElement>('.appbar-tools');
     const root = document.getElementById('app');
     if (tools && root) {

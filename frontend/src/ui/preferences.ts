@@ -1,4 +1,5 @@
 import type { Commands } from './commands';
+import { entryKnown, setEntry } from './desktop-entry';
 import { Dialog } from './dialog';
 import { fromHtml, q, setHidden } from './dom';
 import { language, languages, onLanguage, setLanguage } from './i18n';
@@ -13,6 +14,7 @@ export class PreferencesDialog extends Dialog {
   private readonly menus: HTMLInputElement;
   private readonly launch: HTMLInputElement;
   private readonly lastClose: HTMLInputElement;
+  private readonly entry: HTMLInputElement;
 
   constructor(private readonly commands: Commands) {
     super('Preferences', 460);
@@ -23,6 +25,7 @@ export class PreferencesDialog extends Dialog {
 <label class="fs-home-check" data-k="menus-row"><input type="checkbox" data-k="menus"><span>Menus in Window</span></label>
 <label class="fs-home-check"><input type="checkbox" data-k="launch"><span>Show Home Screen at Launch</span></label>
 <label class="fs-home-check"><input type="checkbox" data-k="last-close"><span>Show Home Screen When the Last Document Closes</span></label>
+<label class="fs-home-check" data-k="entry-row" hidden><input type="checkbox" data-k="entry"><span>Add to the applications menu (AppImage)</span></label>
 </div>`);
     this.theme = q(body, '[data-k="theme"]');
     this.layout = q(body, '[data-k="layout"]');
@@ -30,6 +33,7 @@ export class PreferencesDialog extends Dialog {
     this.menus = q(body, '[data-k="menus"]');
     this.launch = q(body, '[data-k="launch"]');
     this.lastClose = q(body, '[data-k="last-close"]');
+    this.entry = q(body, '[data-k="entry"]');
     for (const [code, name] of languages()) {
       const o = document.createElement('option');
       o.value = code;
@@ -45,6 +49,11 @@ export class PreferencesDialog extends Dialog {
     this.menus.addEventListener('change', () => this.flip('view.menus_in_window', this.menus));
     this.launch.addEventListener('change', () => this.flip('pref.home_launch', this.launch));
     this.lastClose.addEventListener('change', () => this.flip('pref.home_last_close', this.lastClose));
+    this.entry.addEventListener('change', () => {
+      void setEntry(this.entry.checked).then((s) => {
+        if (s) this.entry.checked = s.enabled;
+      });
+    });
     const keys = this.button('Keyboard Shortcuts', 'ghost', () => {
       this.close();
       commands.run('app.shortcuts');
@@ -87,6 +96,9 @@ export class PreferencesDialog extends Dialog {
     this.menus.checked = menus && this.checked('view.menus_in_window');
     this.launch.checked = this.checked('pref.home_launch');
     this.lastClose.checked = this.checked('pref.home_last_close');
+    const entry = entryKnown();
+    setHidden(q(this.body, '[data-k="entry-row"]'), !entry?.appimage);
+    this.entry.checked = !!entry?.enabled;
   }
 
   show(): void {

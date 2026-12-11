@@ -1703,3 +1703,9 @@ The adapter's kind union is `'antigravity' | 'grok'` and `tabs().builtin` lists 
 - kind: feat
 - logged: v1.37.0 · 2026-12-11
 The adapter's `install(kind, {cols, rows})` calls `terminal.install` and returns the tab record, so the dock shows its Install buttons (More agents rows and Claude Code's not-installed note), attaches the tab, and opens the program once the tab ends and the program is found. The command catalogue gets Install Claude Code, Codex, Cursor, Antigravity and Grok (`agent.install.<kind>`, group Window), which call `dock.install`; the five share one description. Six new strings, translated in all 23 tables; product names stay as written.
+
+### src/ui/desktop-entry.ts, src/app.ts, src/ui/preferences.ts · the applications menu notice and its switch
+- refers-to: src/ui/desktop-entry.ts (new) :: announceEntry, entryKnown, setEntry; src/app.ts :: boot (announceEntry); src/ui/preferences.ts :: entry, sync
+- kind: feat
+- logged: v1.37.0 · 2026-12-11
+In the desktop shell the window asks `desktop_entry_status` once after start. When the shell has just added the AppImage to the applications menu (`added`), one toast says so with a Remove button (the app's own toast with an action, 12 s), which calls `desktop_entry_set(false)`; `updated`, `kept`, `off` and `none` say nothing. Preferences has "Add to the applications menu (AppImage)", hidden unless the shell reports an AppImage; it shows the stored answer and turning it off or on calls `desktop_entry_set`. The row's visibility is set from the answer kept since start, before the dialog opens, so nothing moves while it is shown. Two strings, translated in all 23 tables.

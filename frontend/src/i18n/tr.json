@@ -1490,5 +1490,7 @@
  "Install Cursor": "Cursor kurulumu",
  "Install Antigravity": "Antigravity kurulumu",
  "Install Grok": "Grok kurulumu",
- "Runs the maker's own installer for this program in a new terminal tab of the dock, with its command shown.": "Bu programın yapımcısının kendi yükleyicisini terminal panelinde yeni bir sekmede, komutunu göstererek çalıştırır."
+ "Runs the maker's own installer for this program in a new terminal tab of the dock, with its command shown.": "Bu programın yapımcısının kendi yükleyicisini terminal panelinde yeni bir sekmede, komutunu göstererek çalıştırır.",
+ "FormSculpt was added to your applications menu. You can remove it now or turn this off at any time in Preferences.": "FormSculpt uygulamalar menünüze eklendi. Şimdi kaldırabilir veya bunu istediğiniz zaman Tercihler'den kapatabilirsiniz.",
+ "Add to the applications menu (AppImage)": "Uygulamalar menüsüne ekle (AppImage)"
 }
