@@ -2,6 +2,35 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.37.0 · 2026-12-11
+
+The Form suite release: Grok as the fifth agent program, Install buttons, Windows starts that no longer fail through cmd.exe, the AppImage in the applications menu, the family interface size, and 26 themes with FORM-DARK.
+
+### Added
+
+- Grok (xAI's Grok Build, the `grok` program) is the fifth agent program beside Claude Code, Codex, Cursor and Antigravity: a button and a More agents row in the terminal dock, a tab already connected to FormSculpt's tools (its entry goes into a `.mcp.json` in Grok's own tab folder, only while the tab is open), and `FSC_GROK_BIN` to point at a copy of your choice.
+- Install buttons: a program that is not on the computer gets an Install button in the dock's More agents menu (and Claude Code's not-installed note gets one too). One click runs the maker's own installer in a new terminal tab, PowerShell on Windows and your login shell elsewhere, with the command shown; when it is done the program opens. The command palette has Install Claude Code, Codex, Cursor, Antigravity and Grok.
+- The shared dock is module 2.3.1, and it opens on Claude Code when it has no tab and Chat was not the last one shown.
+- Linux AppImage: FormSculpt adds itself to your applications menu, with its icon, the first time it starts, and keeps the entry pointing at the AppImage when the file moves. A notice says so once with a Remove button, and Preferences > "Add to the applications menu (AppImage)" turns it off or on at any time. The deb and rpm are not affected.
+- Interface size for the whole window: 75, 90, 100, 110, 125 or 150%, or any value from 50 to 200%, in Preferences and in the settings panel, and View > Interface Size with Zoom In, Zoom Out and Actual Size on Ctrl/Cmd `=`, `-` and `0`. In the desktop app it is the window's own page zoom, so text stays sharp, and it is applied before the window first paints.
+- Themes: 26 in all. FormSculpt's own five stay (Follow NodeMode, Form family theme, Dark, Light and High contrast) and the Form family's are added: FORM-DARK, AMOLED Black, Studio Dark, NodeMode Dark, GitHub Dark, Midnight Blue, Forest, Ember, Violet Haze, Slate, Mono Ink, Deep Ocean, Rose Noir, Terminal Green, Graphite and Dusk, and the light Sand, Paper, Mist, Sage and Blossom.
+
+### Changed
+
+- New users start on FORM-DARK with FormSculpt's gold accent (`#f7d08a`). If you have already chosen a theme or an accent, it stays exactly as it was; the new themes are there to switch to.
+- Text on the accent colour (primary buttons, the ZUI layout's pressed Lightbox buttons) turns black or white by contrast, so it stays readable on any accent.
+- AMOLED Black is black on every surface, panels and fields included.
+- The old Interface size (Small, Normal, Large), which zoomed only the side panel, is replaced by the interface size above. A kept Small becomes 90% and Large 110% once, on the first start of this version.
+- Chat sends your message to Claude Code on standard input instead of as a command-line word, so any message (with `%`, `&`, quotes or line breaks, and of any length) reaches it as written.
+
+### Fixed
+
+- Windows: Claude Code installed as a `.cmd` starts in the dock and in Chat. Its connection settings and FormSculpt's instructions go in private files instead of the command line, paths with spaces use their short names, and a first prompt that cmd.exe would change is typed into the tab when it is ready instead of being refused. Codex's settings are written so cmd.exe passes them unchanged.
+- Windows: the Terminal tab starts your shell when `COMSPEC` is quoted or points at a file that is gone (cmd.exe from PATH, then PowerShell), and in a folder with spaces.
+- Windows: the installer ends a running FormSculpt engine before it replaces or removes its files, so updating while the app is open no longer stops with a file-in-use error.
+- A prompt sent to a Claude Code tab that is already running arrives whole even when it has several lines.
+- The agent finder is the family's 1.2.0: it knows Grok and each maker's install line (Cursor's for Windows too), and on Windows it gives a program or file whose path has a space by its short name before refusing to start it.
+
 ## 1.36.2 · 2026-12-10
 
 A fix release for the Linux AppImage on Wayland desktops.
