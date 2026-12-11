@@ -12,8 +12,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import family  # noqa: E402
 from family import engine_proc, guard_client, repo_version, repo_versions  # noqa: E402,F401
 
-AGENT_NAMES = ("claude", "codex", "cursor-agent", "agent", "agy")
-AGENT_KINDS = ("claude", "codex", "cursor", "antigravity")
+AGENT_NAMES = ("claude", "codex", "cursor-agent", "agent", "agy", "grok")
+AGENT_KINDS = ("claude", "codex", "cursor", "antigravity", "grok")
 STAND_INS = family.sandbox() / "bin"
 AGENT_CALLS = family.sandbox() / "agent-calls.log"
 AGENT_SHELL = """#!/bin/sh

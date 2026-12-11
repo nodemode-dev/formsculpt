@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 import time
 from pathlib import Path
 
@@ -13,11 +14,14 @@ PROGRAMS = {
     "codex": {"title": "Codex"},
     "cursor": {"title": "Cursor"},
     "antigravity": {"title": "Antigravity"},
+    "grok": {"title": "Grok"},
 }
 TABS = tuple(PROGRAMS)
+OWN_FOLDER = ("antigravity", "grok")
+TITLES = {"claude": "Claude Code", **{kind: p["title"] for kind, p in PROGRAMS.items()}}
 MCP_URL_VAR = "FSC_MCP_URL"
 SERVER = claude_code.TAB_SERVER
-CONTRACT = "2.2.1"
+CONTRACT = "2.3.1"
 _cache: dict = {"at": 0.0, "value": None}
 
 
@@ -31,8 +35,14 @@ def tab_folder(kind: str) -> Path:
     return folder
 
 
-def _mcp_file(folder: Path) -> Path:
-    return folder / ".agents" / "mcp_config.json"
+def _mcp_file(folder: Path, kind: str = "antigravity") -> Path:
+    return folder / ".mcp.json" if kind == "grok" else folder / ".agents" / "mcp_config.json"
+
+
+def _tab_entry(kind: str, token: str) -> dict:
+    if kind == "grok":
+        return {"type": "http", "url": mcp_url(), "headers": {agents.INAPP_HEADER: token}}
+    return {"serverUrl": mcp_url(), "headers": {agents.INAPP_HEADER: token}}
 
 
 def _servers(path: Path) -> dict:
@@ -50,15 +60,15 @@ def _replace(path: Path, data: dict) -> None:
     os.replace(part, path)
 
 
-def write_tab_entry(folder: Path, token: str) -> None:
-    path = _mcp_file(folder)
+def write_tab_entry(folder: Path, token: str, kind: str = "antigravity") -> None:
+    path = _mcp_file(folder, kind)
     data = _servers(path)
-    data.setdefault("mcpServers", {})[SERVER] = {"serverUrl": mcp_url(), "headers": {agents.INAPP_HEADER: token}}
+    data.setdefault("mcpServers", {})[SERVER] = _tab_entry(kind, token)
     _replace(path, data)
 
 
-def remove_tab_entry(folder: Path, token: str) -> None:
-    path = _mcp_file(folder)
+def remove_tab_entry(folder: Path, token: str, kind: str = "antigravity") -> None:
+    path = _mcp_file(folder, kind)
     try:
         data = _servers(path)
         entry = data.get("mcpServers", {}).get(SERVER)
@@ -83,8 +93,8 @@ def report(fresh: bool = False) -> dict:
 
 
 def codex_args() -> list[str]:
-    return ["-c", f'mcp_servers.{SERVER}.url="{mcp_url()}"',
-            "-c", f'mcp_servers.{SERVER}.env_http_headers={{"{agents.INAPP_HEADER}"="{agents.INAPP_VAR}"}}']
+    return ["-c", f"mcp_servers.{SERVER}.url='{mcp_url()}'",
+            "-c", f"mcp_servers.{SERVER}.env_http_headers={{'{agents.INAPP_HEADER}'='{agents.INAPP_VAR}'}}"]
 
 
 def cursor_config(folder: str) -> None:
@@ -114,7 +124,7 @@ def open_terminal(kind: str, cols: int, rows: int) -> dict:
         argv = agent_lookup.start_argv([found.path] + (codex_args() if kind == "codex" else []))
     except agent_lookup.CommandLineRefused as exc:
         raise CommandError(f"{PROGRAMS[kind]['title']} could not start: {exc}", 400) from None
-    own = tab_folder(kind) if kind == "antigravity" else None
+    own = tab_folder(kind) if kind in OWN_FOLDER else None
     folder = str(own) if own else str(claude_code.workdir())
     if kind == "cursor":
         cursor_config(folder)
@@ -122,14 +132,44 @@ def open_terminal(kind: str, cols: int, rows: int) -> dict:
     env = claude_code.terminal_env(token, found.path, {MCP_URL_VAR: mcp_url()})
     try:
         if own:
-            write_tab_entry(own, token)
+            write_tab_entry(own, token, kind)
         session = terminal.open_session(folder, cols, rows, PROGRAMS[kind]["title"], argv, env, kind)
     except OSError as exc:
         agents.revoke(token)
         if own:
-            remove_tab_entry(own, token)
+            remove_tab_entry(own, token, kind)
         raise CommandError(f"{PROGRAMS[kind]['title']} could not start: {exc}", 500) from None
     session.on_close.append(lambda: agents.revoke(token))
     if own:
-        session.on_close.append(lambda: remove_tab_entry(own, token))
+        session.on_close.append(lambda: remove_tab_entry(own, token, kind))
     return session.describe()
+
+
+def _forget_when_done(session: terminal.Session) -> None:
+    def wait() -> None:
+        while session.alive and session.id in terminal.SESSIONS:
+            time.sleep(1.0)
+        agent_lookup.forget()
+        _cache["value"] = None
+        claude_code._cache["value"] = None
+    threading.Thread(target=wait, name=f"install-{session.id}", daemon=True).start()
+
+
+def install_tab(kind: str, cols: int, rows: int) -> dict:
+    if kind not in TITLES:
+        raise CommandError(f"No agent program called {kind}; the kinds are {', '.join(TITLES)}", 400)
+    env = terminal.base_env()
+    argv = agent_lookup.install_argv(kind, env)
+    if not argv:
+        raise CommandError(f"formsculpt has no install command for {TITLES[kind]} on this computer", 400)
+    title = f"Install {TITLES[kind]}"
+    running = next((s for s in terminal.SESSIONS.values() if s.kind == "shell" and s.alive and s.title == title), None)
+    if running is not None:
+        return running.describe()
+    line = agent_lookup.install(kind)
+    try:
+        session = terminal.open_session(str(Path.home()), cols, rows, title, argv, env, "shell", f"$ {line}\r\n")
+    except OSError as exc:
+        raise CommandError(f"{title} could not start: {exc}", 500) from None
+    _forget_when_done(session)
+    return session.describe() | {"install": line}

@@ -1,6 +1,6 @@
 /**
  * Interface customization: every panel section folds away under its heading, the panel can sit on either side of the
- * viewport, and the panel can be drawn smaller or larger. Choices are kept in this browser (a blocked storage keeps
+ * viewport (its size is the family interface scale now, ui/ui-scale.ts). Choices are kept in this browser (a blocked storage keeps
  * them for the session only). A fold is the person's own action, so it never counts as an unexpected layout shift.
  */
 
@@ -44,6 +44,21 @@ function save(p: LayoutPrefs): void {
   }
 }
 
+/** The panel-only size kept by 1.36 and earlier, once: its scale when the family interface scale is not set yet, and
+ * the kept layout's size reset so it is never read again. */
+export function carryPanelSize(): number | null {
+  try {
+    const raw = localStorage.getItem(STORE);
+    const p = raw ? (JSON.parse(raw) as Partial<LayoutPrefs>) : null;
+    const scale = p?.size === 'small' ? 0.9 : p?.size === 'large' ? 1.1 : null;
+    if (!p || scale === null) return null;
+    localStorage.setItem(STORE, JSON.stringify({ ...p, size: 'normal' }));
+    return localStorage.getItem('formai.uiScale') === null ? scale : null;
+  } catch {
+    return null;
+  }
+}
+
 export class PanelLayout {
   private prefs = load();
   private readonly names = new WeakMap<Element, string>();
@@ -72,7 +87,6 @@ export class PanelLayout {
       this.fold(h, this.prefs.collapsed.includes(name), false);
     }
     this.setSide(this.prefs.panelLeft, false);
-    this.setSize(this.prefs.size, false);
   }
 
   /** Hides or shows everything from a heading to the next one. */
@@ -94,12 +108,11 @@ export class PanelLayout {
     }
   }
 
-  /** Re-reads the kept layout (after an import) and applies its folds, side, size and rail; listeners stay as they are. */
+  /** Re-reads the kept layout (after an import) and applies its folds, side and rail; listeners stay as they are. */
   reload(): void {
     this.prefs = load();
     for (const h of Array.from(this.panel.querySelectorAll<HTMLHeadingElement>(':scope > h2'))) this.fold(h, this.prefs.collapsed.includes(this.names.get(h) ?? h.textContent ?? ''), false);
     this.setSide(this.prefs.panelLeft, false);
-    this.setSize(this.prefs.size, false);
     this.drawRail();
   }
 
@@ -107,19 +120,9 @@ export class PanelLayout {
     return this.prefs.panelLeft;
   }
 
-  get size(): string {
-    return this.prefs.size;
-  }
-
   setSide(left: boolean, keep = true): void {
     this.root.classList.toggle('panel-left', left);
     this.prefs.panelLeft = left;
-    if (keep) save(this.prefs);
-  }
-
-  setSize(size: string, keep = true): void {
-    for (const s of ['small', 'large']) this.panel.classList.toggle(`panel-${s}`, s === size);
-    this.prefs.size = size;
     if (keep) save(this.prefs);
   }
 

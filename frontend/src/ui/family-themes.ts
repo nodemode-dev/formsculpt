@@ -2,11 +2,18 @@ const NODEMODE_STORE = 'nodemode_ui_settings';
 
 export const FAMILY_VARS = ['--bg-primary', '--bg-secondary', '--bg-tertiary', '--border-color', '--border-light', '--text-primary', '--text-secondary', '--text-muted', '--canvas-bg', '--grid-color'] as const;
 
-export const FAMILY_LIGHT = new Set(['light', 'sand', 'nineties', 'duck', 'pro-light-grey', 'pro-light', 'classic', 'adwaita-light', 'soft-light']);
+export const FAMILY_LIGHT = new Set(['light', 'sand', 'nineties', 'duck', 'pro-light-grey', 'pro-light', 'classic', 'adwaita-light', 'soft-light', 'paper', 'mist', 'sage', 'blossom']);
 
-export const FAMILY_OLED = new Set(['amoled']);
+export const FAMILY_OLED = new Set(['amoled', 'form-dark']);
 
 export const FAMILY_PROFILES: Record<string, readonly string[]> = {
+  'form-dark': ['#000000', '#000000', '#141414', '#262626', '#3a3a3a', '#ededed', '#a6a6a6', '#858585', '#000000', '#262626'],
+  'paper': ['#f4f4f2', '#ffffff', '#ebebe8', '#dadad6', '#c6c6c1', '#1d1d1b', '#46463f', '#85857c', '#efefec', 'rgba(40,40,30,0.10)'],
+  'mist': ['#e6eaef', '#f3f6f9', '#dbe1e8', '#c7d0da', '#b2bcc8', '#1c232b', '#3f4955', '#7a8592', '#e1e6ec', 'rgba(30,45,60,0.10)'],
+  'sage': ['#e5ebe2', '#f3f7f1', '#d9e1d5', '#c4cfbf', '#afbca9', '#1d261b', '#3f4b3c', '#7a8676', '#e0e7dc', 'rgba(35,55,30,0.10)'],
+  'blossom': ['#f1e6e8', '#fbf4f5', '#e8dadd', '#dbc6cb', '#c9b0b6', '#2a1d21', '#523f44', '#8f7a80', '#ede1e4', 'rgba(70,35,45,0.10)'],
+  'graphite': ['#16171a', '#1c1d21', '#26282d', '#30333a', '#3d4048', '#eceef1', '#a3a7af', '#71757d', '#1a1b1f', '#3a3d44'],
+  'dusk': ['#15121c', '#1c1826', '#272236', '#352e4a', '#443b5c', '#f0ecf7', '#aaa2bd', '#776f8c', '#19151f', '#3d3552'],
   'studio': ['#111111', '#17151b', '#222127', '#2a2a2a', '#34333a', '#f7f7f7', '#a4a4a4', '#717072', '#1c1b1d', '#5e5e60'],
   'nodemode-dark': ['#0a0a0a', '#121218', '#1a1a24', '#2a2a35', '#3a3a48', '#e8e8ee', '#a8a8b8', '#6a6a7a', '#0a0a0a', 'rgba(255,255,255,0.04)'],
   'light': ['#ecebe6', '#f7f6f1', '#e2e0d8', '#d1cdc1', '#beb9aa', '#26241d', '#4c4a40', '#8b887a', '#e7e5dd', 'rgba(70,60,30,0.10)'],
@@ -22,7 +29,7 @@ export const FAMILY_PROFILES: Record<string, readonly string[]> = {
   'rose': ['#170b10', '#211117', '#301a22', '#4d2b38', '#653a49', '#f5e7ec', '#cfa5b3', '#966b7b', '#170b10', 'rgba(255,190,215,0.05)'],
   'terminal': ['#050d05', '#0a140a', '#102010', '#1f3d1f', '#2b522b', '#d8f5d8', '#8fce8f', '#568a56', '#050d05', 'rgba(120,255,120,0.06)'],
   'contrast': ['#000000', '#0a0a0a', '#161616', '#555555', '#777777', '#ffffff', '#d8d8d8', '#9a9a9a', '#000000', 'rgba(255,255,255,0.10)'],
-  'amoled': ['#000000', '#000000', '#141414', '#262626', '#3a3a3a', '#ededed', '#a6a6a6', '#858585', '#000000', 'rgba(255,255,255,0.10)'],
+  'amoled': ['#000000', '#000000', '#000000', '#1f1f1f', '#333333', '#f2f2f2', '#a6a6a6', '#7a7a7a', '#000000', '#1f1f1f'],
   'nineties': ['#c0c0c0', '#d4d0c8', '#b4b0a8', '#808080', '#ffffff', '#000000', '#202020', '#585858', '#008080', 'rgba(0,0,0,0.12)'],
   'duck': ['#e9e4f7', '#f4f1fc', '#d9d2ef', '#c7bde6', '#b3a6dc', '#2b2540', '#4f4770', '#7a7299', '#e2dcf2', 'rgba(90,70,150,0.10)'],
   'pro-dark': ['#1f1f1f', '#2b2b2b', '#363636', '#4a4a4a', '#818181', '#ececec', '#bdbdbd', '#a0a0a0', '#181818', 'rgba(255,255,255,0.05)'],
@@ -41,9 +48,9 @@ export const FAMILY_PROFILES: Record<string, readonly string[]> = {
 export function familyThemeId(): string {
   try {
     const s = JSON.parse(localStorage.getItem(NODEMODE_STORE) ?? 'null') as { theme?: string } | null;
-    return s?.theme && FAMILY_PROFILES[s.theme] ? s.theme : 'studio';
+    return s?.theme && FAMILY_PROFILES[s.theme] ? s.theme : 'form-dark';
   } catch {
-    return 'studio';
+    return 'form-dark';
   }
 }
 

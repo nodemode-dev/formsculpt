@@ -28,7 +28,8 @@ import { ZBrushLayout } from './ui/zbrush-layout';
 import { Toolbars } from './ui/toolbars';
 import { exportLayout, importLayout, TOOL_SWAP_STORE } from './ui/layout-file';
 import { BindingsDialog, InputBindings } from './ui/bindings';
-import { applyTheme, loadTheme, parseTheme, saveTheme, THEME_EVENT } from './ui/theme';
+import { applyTheme, loadTheme, parseTheme, saveTheme, THEME_CHOICES, THEME_EVENT } from './ui/theme';
+import { readScale, scaleChord, setScale, UI_SCALE_EVENT, UI_SCALE_PRESETS, zoomIn, zoomOut, zoomReset } from './ui/ui-scale';
 import { familyOf } from './ui/tool-family';
 import { StrokeClient, type BrushState } from './engine/stroke-client';
 import { AgentLink } from './ui/agent-link';
@@ -44,6 +45,7 @@ import { itemsOf, MenuBar, PopupMenu } from './ui/menu';
 import { PreferencesDialog } from './ui/preferences';
 import { showEngineNotice } from './ui/engine-notice';
 import { menuDefs, OBJECT_ROW_MENU, PIN_MENU, TOOLBAR_MENU, tidy, VIEWPORT_MENU } from './ui/menus';
+import { announceEntry } from './ui/desktop-entry';
 import { askUnsaved, desktopShell, noteScene, sceneEpoch, sceneSettled, startDesktopShell } from './ui/desktop-shell';
 import { scheduleChrome } from './ui/chrome';
 import { language, languages, onLanguage, setLanguage, t } from './ui/i18n';
@@ -1443,9 +1445,9 @@ function buildShell(root: HTMLElement): Shell {
   panel.append(matcapInput);
   const referencePlace = choices('Reference place', [['screen', 'Over the view'], ['front', 'Front plane'], ['side', 'Side plane'], ['top', 'Top plane']]);
   const panelLeft = input('checkbox', { 'aria-label': 'Panel on the left' });
-  const uiSize = choices('Interface size', [['small', 'Small'], ['normal', 'Normal'], ['large', 'Large']]);
-  // The theme here, or NodeMode's (the default); translucent panels let the viewport show through (ui/theme.ts).
-  const themePick = choices('Theme', [['nodemode', 'Follow NodeMode'], ['family', 'Form family theme'], ['dark', 'Dark theme'], ['light', 'Light theme'], ['contrast', 'High contrast'], ['amoled', 'AMOLED Black']]);
+  const uiSize = choices('Interface size', [...UI_SCALE_PRESETS.map((p) => [String(p), `${Math.round(p * 100)}%`] as [string, string]), ['custom', 'Custom']]);
+  // The theme here (FORM-DARK for new users), or NodeMode's; translucent panels let the viewport show through (ui/theme.ts).
+  const themePick = choices('Theme', THEME_CHOICES.map(([id, label]) => [id, label] as [string, string]));
   const translucent = input('checkbox', { 'aria-label': 'Translucent panels' });
   {
     const kept = loadTheme();
@@ -1683,13 +1685,23 @@ function buildShell(root: HTMLElement): Shell {
     root.append(drag);
     for (const n of [drag, bar, menubar, ...bar.querySelectorAll('.spacer, .appbar-tools')]) n.setAttribute('data-tauri-drag-region', '');
   }
-  // Folds, panel side and size are layout only, so the window keeps them here rather than in the engine.
+  // Folds and panel side are layout only, so the window keeps them here rather than in the engine; the interface size is
+  // the family scale (ui/ui-scale.ts), the window's page zoom.
   const layout = new PanelLayout(root, panel);
   layout.apply();
   panelLeft.checked = layout.panelLeft;
-  uiSize.value = layout.size;
+  const showScale = (): void => {
+    const s = readScale();
+    const now = (UI_SCALE_PRESETS as readonly number[]).includes(s) ? String(s) : 'custom';
+    if (uiSize.value !== now) uiSize.value = now;
+  };
+  showScale();
+  document.addEventListener(UI_SCALE_EVENT, showScale);
   panelLeft.addEventListener('change', () => layout.setSide(panelLeft.checked));
-  uiSize.addEventListener('change', () => layout.setSize(uiSize.value));
+  uiSize.addEventListener('change', () => {
+    if (uiSize.value === 'custom') commands.run('app.preferences');
+    else void setScale(Number(uiSize.value));
+  });
   // Floating toolbars the person builds from commands, over the viewport.
   const toolbars = new Toolbars(stage, (id) => commands.get(id));
   toolbars.onDraw = scheduleChrome;
@@ -4837,9 +4849,9 @@ class SceneView {
       { id: 'view.tool_swap', label: 'Second Press Swaps Tool', run: () => toggle(s.toolSwap), checked: () => s.toolSwap.checked },
       { id: 'view.bindings', label: 'Input Bindings', run: () => this.bindingsDialog.show() },
       { id: 'history.replay', label: 'Replay History', icon: 'refresh', run: () => this.toggleReplay(), checked: () => this.replay.playing },
-      ...(['nodemode', 'family', 'dark', 'light', 'contrast', 'amoled'] as const).map((name) => ({
+      ...THEME_CHOICES.map(([name, label]) => ({
         id: `view.theme_${name}`,
-        label: { nodemode: 'Follow NodeMode', family: 'Form family theme', dark: 'Dark theme', light: 'Light theme', contrast: 'High contrast', amoled: 'AMOLED Black' }[name],
+        label,
         run: () => {
           s.themePick.value = name;
           s.themePick.dispatchEvent(new Event('change', { bubbles: true }));
@@ -4955,9 +4967,6 @@ class SceneView {
       list.push({ id, label, mutates: engine !== 'channel_copy', risky: id === 'channel.clear_paint', run: () => void this.run(engine, { id: this.scene.active, channel }) });
       NEEDS_OBJECT.add(id);
     }
-    for (const size of ['small', 'normal', 'large']) {
-      list.push({ id: `view.ui_${size}`, label: `Interface Size ${size[0].toUpperCase()}${size.slice(1)}`, run: () => this.setUiSize(size), checked: () => s.layout.size === size });
-    }
     for (const n of [0, 1, 2, 3]) {
       list.push({
         id: `view.smooth_${n}`,
@@ -4985,11 +4994,6 @@ class SceneView {
     s.toolbars.draw();
     s.layout.onDraw = scheduleChrome;
     scheduleChrome();
-  }
-
-  private setUiSize(size: string): void {
-    this.shell.layout.setSize(size);
-    this.shell.uiSize.value = size;
   }
 
   private async rename(): Promise<void> {
@@ -7258,6 +7262,9 @@ function wireChrome(root: HTMLElement, shell: Shell): void {
     { id: 'app.shortcuts', label: 'Keyboard Shortcuts', keys: ['Mod+/'], icon: 'keyboard', run: () => shortcuts.show() },
     { id: 'app.palette', label: 'Command Palette', keys: ['Mod+K'], icon: 'search', run: () => palette.show() },
     { id: 'app.about', label: 'About formsculpt', icon: 'info', run: () => about.show() },
+    { id: 'view.ui_zoom_in', label: 'Zoom In', keys: ['Mod+='], run: () => void zoomIn() },
+    { id: 'view.ui_zoom_out', label: 'Zoom Out', keys: ['Mod+-'], run: () => void zoomOut() },
+    { id: 'view.ui_zoom_reset', label: 'Actual Size', keys: ['Mod+0'], run: () => void zoomReset() },
     { id: 'app.home', label: 'Home', keys: ['Alt+Mod+H'], icon: 'home', run: () => showHome() },
     ...homeCommands(),
     {
@@ -7301,6 +7308,10 @@ function wireChrome(root: HTMLElement, shell: Shell): void {
     if (e.defaultPrevented || e.isComposing || e.repeat) return;
     const target = e.target instanceof HTMLElement ? e.target : null;
     if (target?.closest('.xterm, .dock')) return;
+    if (scaleChord(e)) {
+      e.preventDefault();
+      return;
+    }
     if (overlayOpen() || bar.isOpen) return;
     if (isHomeOpen() && !(e.metaKey || e.ctrlKey)) return;
     const cmd = commands.forEvent(e);
@@ -7335,6 +7346,7 @@ async function boot(shell: Shell): Promise<void> {
     attachHome(view.homeHost());
     view.wireContextMenus();
     void desktopShell()?.listen({ open: (paths) => view.openPaths(paths), save: () => commands.call('file.save') });
+    void announceEntry();
     const tools = document.querySelector<HTMLElement>('.appbar-tools');
     const root = document.getElementById('app');
     if (tools && root) {

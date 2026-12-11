@@ -1683,3 +1683,53 @@ Removed from `refreshExpanded`: `this.fillExpanded(m, ex);` and the whole-buffer
 3. The agent question shows who asks ("Outside agent: name"), the tool and every argument, with Decline, Allow, and Always for this tool when the service offers it. Its buttons do nothing for the first second so a click meant for something else cannot answer it. It answers by question id.
 
 Removed from window-key.ts: the bodyless `fetch('/api/window/key', { method: 'POST' })` claim and the pathless `POST /api/window/ticket`; from agent-link.ts: the single `{ allow }` answer.
+
+## formsculpt 1.37.0 · the Form suite
+
+### src/dock · the shared dock module is 2.3.1
+- refers-to: src/dock (all files); setup/agents.py :: DOCK, DOCK_VERSION; agents/manifest.json :: dock.tabs; backend app/services/agent_programs.py :: CONTRACT
+- kind: feat
+- logged: v1.37.0 · 2026-12-11
+Every file of the folder copied whole from the family's 2.3.1, so `MANIFEST.json` lists 15 of 15 matching. Over 2.2.1 it adds Grok as a known kind (`agents.ts`, its picture in `icons.ts`), an Install button in a missing program's More agents row and in Claude Code's not-installed note when the adapter gives `install`, Claude Code as the tab the dock opens on when it has no tab and Chat was not the last one shown, and four words (`grok`, `install`, `installing`, `installed`) with `programMissing`, `notInstalled` and the guide's two sentences reworded. 2.3.1 gives both Install buttons `classes.button` too. The module's sentences are still not in this app's language tables (the adapter passes the English through `t`, which falls back to it), so no table changed. `DOCK_VERSION`, the engine's `CONTRACT` and the dock tab list (now with `grok`) follow.
+
+### src/dock-adapter.ts, src/ui/home.ts · Grok in the dock
+- refers-to: src/dock-adapter.ts :: Program, tabs; src/ui/home.ts :: the Agents row; src/i18n/*.json
+- kind: feat
+- logged: v1.37.0 · 2026-12-11
+The adapter's kind union is `'antigravity' | 'grok'` and `tabs().builtin` lists `grok`, so the dock shows Grok's head button and More agents row when `terminal.agents` reports it; `terminal.open('grok')` goes to `terminal.agent` like the other programs. The home side panel's Agents row names the five programs; the string is product names, so every table keeps it as written.
+
+### src/dock-adapter.ts · install and the Install commands
+- refers-to: src/dock-adapter.ts :: adapter().install, registerDock (agent.install.*); src/i18n/*.json
+- kind: feat
+- logged: v1.37.0 · 2026-12-11
+The adapter's `install(kind, {cols, rows})` calls `terminal.install` and returns the tab record, so the dock shows its Install buttons (More agents rows and Claude Code's not-installed note), attaches the tab, and opens the program once the tab ends and the program is found. The command catalogue gets Install Claude Code, Codex, Cursor, Antigravity and Grok (`agent.install.<kind>`, group Window), which call `dock.install`; the five share one description. Six new strings, translated in all 23 tables; product names stay as written.
+
+### src/ui/desktop-entry.ts, src/app.ts, src/ui/preferences.ts · the applications menu notice and its switch
+- refers-to: src/ui/desktop-entry.ts (new) :: announceEntry, entryKnown, setEntry; src/app.ts :: boot (announceEntry); src/ui/preferences.ts :: entry, sync
+- kind: feat
+- logged: v1.37.0 · 2026-12-11
+In the desktop shell the window asks `desktop_entry_status` once after start. When the shell has just added the AppImage to the applications menu (`added`), one toast says so with a Remove button (the app's own toast with an action, 12 s), which calls `desktop_entry_set(false)`; `updated`, `kept`, `off` and `none` say nothing. Preferences has "Add to the applications menu (AppImage)", hidden unless the shell reports an AppImage; it shows the stored answer and turning it off or on calls `desktop_entry_set`. The row's visibility is set from the answer kept since start, before the dialog opens, so nothing moves while it is shown. Two strings, translated in all 23 tables.
+
+### src/ui/theme.ts, family-themes.ts, index.html, app.ts, preferences.ts, menus.ts, styles · 26 themes, FORM-DARK and the FormSculpt accent for new users
+- refers-to: src/ui/theme.ts :: THEME_CHOICES, DEFAULT_THEME, BUILT_IN, parseTheme, accentInk, applyTheme; src/ui/family-themes.ts :: FAMILY_LIGHT, FAMILY_OLED, FAMILY_PROFILES, familyThemeId; index.html (first-paint script); src/app.ts :: themePick, view.theme_*; src/ui/preferences.ts; src/ui/menus.ts :: WINDOW (Theme); src/styles/tokens.css, shell.css, zbrush.css
+- kind: feat
+- logged: v1.37.0 · 2026-12-11
+The theme pickers (the settings panel, Preferences, View > Theme and the palette's `view.theme_*`) now read one list, `THEME_CHOICES`, of exactly 26. FormSculpt's own five stay first: Follow NodeMode, Form family theme, Dark theme, Light theme and High contrast (its built-in stylesheet themes and modes). The family set fills the rest: FORM-DARK, AMOLED Black, Studio Dark, NodeMode Dark, GitHub Dark, Midnight Blue, Forest, Ember, Violet Haze, Slate, Mono Ink, Sand, Deep Ocean, Rose Noir, Terminal Green, Paper, Mist, Sage, Blossom, Graphite and Dusk. The family's own Light and High Contrast are FormSculpt's Light theme and High contrast here, and Fjord, Aurora and Cocoa (the last family dark themes) are left out to make 26; six of the 26 are light. A family theme is applied as before, its ten values written onto the body's `--bg-*`, `--border-*`, `--text-*`, `--canvas-bg` and `--grid-color`, so the family variables map onto the app's own; the seven new profiles are added in that order, FORM-DARK and AMOLED Black set `data-oled`, and the four new light ones set `theme-light`. AMOLED Black is now black on every background (`--bg-tertiary` and `--canvas-bg` too; borders stay grey so controls read); FORM-DARK carries the profile AMOLED Black had.
+
+Defaults for new users only: no kept `formsculpt.theme` (or one naming no known theme) means FORM-DARK, and the family mode's fallback, used when NodeMode has no theme, is FORM-DARK instead of Studio. The accent default (no `accentColor` in `nodemode_ui_settings`) is FormSculpt's catalogue hue `#f7d08a` instead of `#f97316`. A kept theme or accent is read as before and nothing is migrated, so existing choices stay. `index.html` mirrors this before first paint (the same list of picked ids, the same profiles), so the first frame is already the final theme.
+
+Text on the accent: `--text-on-accent` was `#fff` and unused, and the two fills that carry text (`.btn.primary` and the ZUI layout's pressed Lightbox buttons, `--zb-on-ink`) had fixed white or dark ink. Both now use `--text-on-accent`, which `accentInk()` (the family's, black or white by WCAG contrast) sets from the accent before first paint and again in `applyTheme`; it writes only when the value changes. `--accent-ink` keeps its meaning here (accent-coloured text). Twenty new theme names, translated in all 23 tables (FORM-DARK and the product names in two of them stay as written). Checked in headless Chromium: a new user gets FORM-DARK with `data-oled` and the gold accent with black ink; a kept Dark theme and orange accent come back unchanged; AMOLED Black reads `#000000` for all four grounds; Paper is light; every theme select offers 26.
+
+### src/ui/ui-scale.ts, src/main.ts, index.html, src/ui/layout.ts, src/app.ts · the family interface scale replaces the panel size
+- refers-to: src/ui/ui-scale.ts (new) :: bootScale, syncScale, setScale, readScale, scaleChord; src/main.ts; index.html (first script); src/ui/layout.ts :: carryPanelSize (new), PanelLayout (setSize and size removed); src/app.ts :: uiSize, showScale; src/styles/shell.css (.panel-small, .panel-large removed); src/ui/menus.ts :: WINDOW
+- kind: feat + removed
+- logged: v1.37.0 · 2026-12-11
+`ui-scale.ts` is the family's file, copied whole. In the desktop shell the scale is the web view's zoom, kept by the shell (`ui_scale_get`, `ui_scale_set`) and applied before the page paints; in a browser tab it is CSS `zoom` on the root, which the first script in `index.html` sets from `formai.uiScale` before anything is drawn. `main.ts` calls `bootScale()` before anything else and waits for `syncScale()` (the shell's value, kept in this browser too) with the language before the window starts.
+
+FormSculpt's own Interface size (Small, Normal, Large) zoomed only the side panel (0.9 and 1.12). It is replaced, never applied beside the family scale: `carryPanelSize()` runs once at start before the scale is applied, turns a kept Small into 90% and Large into 110% when no family scale is kept yet, and writes the layout's size back to normal so it is not read again; the `.panel-small` and `.panel-large` rules, `PanelLayout.setSize` and its `size` are gone, and an imported layout's size is ignored. The settings panel's Interface size now offers the family presets (75 to 150%) and follows the scale when it changes elsewhere. The three `view.ui_*` commands and their View submenu are removed here; the next entry gives View its Interface Size submenu with Zoom In, Zoom Out and Actual Size.
+
+### src/ui/preferences.ts, src/app.ts, src/ui/menus.ts, src/styles/menu.css · Interface size in Preferences, View > Interface Size and Ctrl/Cmd + - 0
+- refers-to: src/ui/preferences.ts :: scale, scaleCustom, syncScale; src/app.ts :: uiSize, showScale, wireChrome (view.ui_zoom_in, view.ui_zoom_out, view.ui_zoom_reset, the window keydown handler); src/ui/menus.ts :: WINDOW; src/styles/menu.css :: .fs-pref-scale
+- kind: feat
+- logged: v1.37.0 · 2026-12-11
+Preferences has an Interface size row: the presets 75, 90, 100, 110, 125 and 150%, Custom, and a number field (50 to 200%, step 5) that is always shown so nothing moves when Custom is picked; a value that is not a preset shows as Custom with its percent. Both follow `formai:ui-scale`, so a change from the menu or the keys shows at once. The settings panel's Interface size gains Custom, which opens Preferences. View > Interface Size holds Zoom In, Zoom Out and Actual Size (also in the palette), shown with Ctrl/Cmd `=`, `-` and `0`; the window's key handler gives those chords to `scaleChord` before any command, outside the terminal dock. FormSculpt has no Ctrl/Cmd chord for viewport zoom (the viewport zooms with the wheel, the pen and touch), so nothing was taken. Five new strings, translated in all 23 tables. Checked in headless Chromium at 75% and 150% (browser zoom): Home, Preferences and an empty scene in the default layout show no clipped or overlapping controls; a kept Large panel size came back as 110% with the layout's size reset to normal; 130% shows as Custom 130.

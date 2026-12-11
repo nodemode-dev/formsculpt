@@ -1,6 +1,6 @@
 [package]
 name = "formsculpt"
-version = "1.36.2"
+version = "1.37.0"
 description = "3D sculpting and modeling"
 authors = ["nodemode-ai"]
 license = "Apache-2.0"

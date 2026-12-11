@@ -26,8 +26,6 @@ button { font: inherit; color: inherit; }
 .panel h2.fold:hover, .panel h2.fold:focus-visible { color: var(--text-secondary); }
 .panel h2.fold:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 1px; border-radius: var(--radius-sm); }
 .panel .fold-hidden { display: none !important; }
-.panel.panel-small { zoom: 0.9; }
-.panel.panel-large { zoom: 1.12; }
 #app.panel-left { grid-template-columns: var(--panel-w) minmax(0, 1fr) var(--dock-w, 0px) var(--rail-w); grid-template-areas: "bar bar bar bar" "panel stage dockr rail" "dock dock dock dock" "status status status status"; }
 #app.panel-left .panel { border-left: 0; border-right: 1px solid var(--border-color); }
 #app.panel-left .rail { border-right: 0; border-left: 1px solid var(--border-color); }
@@ -116,7 +114,7 @@ button { font: inherit; color: inherit; }
 .btn { height: 30px; padding: 0 var(--space-2); border-radius: var(--radius-sm); border: 1px solid var(--border-color); background: var(--bg-tertiary); color: var(--text-primary); cursor: pointer; font-size: 12px; transition: border-color var(--transition-fast), background var(--transition-fast); }
 .btn:hover { border-color: var(--accent-color); }
 .btn:disabled { opacity: 0.45; cursor: default; border-color: var(--border-color); }
-.btn.primary { background: var(--accent-color); border-color: var(--accent-color); color: #ffffff; }
+.btn.primary { background: var(--accent-color); border-color: var(--accent-color); color: var(--text-on-accent); }
 .consent { position: fixed; inset: 0; z-index: var(--z-modal); display: grid; place-items: center; background: rgba(0, 0, 0, 0.45); }
 .consent[hidden] { display: none; }
 .consent-card { width: min(420px, calc(100vw - 32px)); max-height: calc(100vh - 32px); display: flex; flex-direction: column; background: var(--bg-secondary); border: 1px solid var(--border-light); border-radius: var(--radius-md); box-shadow: var(--shadow-lg); padding: var(--space-5); }

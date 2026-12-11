@@ -758,3 +758,47 @@ Measured against the 1.33.0 router with the same engine module, through uvicorn 
 6. Tool contract. `tool()` refuses at load a missing title, a title equal to the name, non-boolean hints, read-only with destructive, or additionalProperties other than false, and such a tool is left out of the list with an error in the log; `bad_args` returns unknown, missing, mistyped and out-of-enum arguments as a tool error naming what the tool takes.
 
 Removed from window_key.py: `needs_key(method, path)` with `OPEN = ("/mcp", "/api/window/key")`, `KEYED_READS`, `STREAMS` and `STREAM_PREFIXES`, the random one-time tickets (`ticket()`, `spend()`, `TICKET_LIFE = 30.0`) and the bodyless first-come `claim()`; from agents.py: `_allowed: bool | None`, the global `_declined_until` with `DECLINE_SECONDS = 600.0`, the single `_pending` question and `answer(allow: bool)`. `/api/mcp/reset` stays and now clears the per-tool "always" answers and declines.
+
+## formsculpt 1.37.0 · the Form suite
+
+### app/services/agent_lookup.py · the family's finder 1.2.0, copied whole
+- refers-to: app/services/agent_lookup.py :: VERSION, PROGRAMS, install_argv, short_name, start_argv; setup/agents.py :: LOOKUP_HASHES; tests/test_agent_start.py :: test_a_plain_cmd_in_a_folder_with_parentheses_is_refused
+- kind: feat
+- logged: v1.37.0 · 2026-12-11
+The family's finder 1.2.0, SHA-256 `83cce4f6826747d70ade7f0340e69602187ca27b8e386e0f913ac06b5bfd911b`, copied byte for byte and recorded in `LOOKUP_HASHES` beside 1.0.1 to 1.1.0. It adds Grok Build (`grok`, setting `grokBin`, folders `~/.grok/bin`, `%USERPROFILE%\.grok\bin` and `%LOCALAPPDATA%\Programs\grok`) with the maker's install lines, Cursor's Windows install line, `install_argv` (PowerShell on Windows, the login shell elsewhere) and `short_name`: when a `.cmd` or `.bat` goes through cmd.exe and the words would be refused, every word with a space or tab is retried by its 8.3 short name before anything is refused. A plain `.cmd` under `Program Files (x86)` therefore starts by its short name where the volume keeps them (the short name has no parentheses), and is refused only where it does not; the test expects whichever applies.
+
+### app/services/agent_programs.py, claude_code.py, cmd_terminal.py · Grok, the fifth agent program
+- refers-to: app/services/agent_programs.py :: PROGRAMS, OWN_FOLDER, _mcp_file, _tab_entry, write_tab_entry, remove_tab_entry, open_terminal; app/services/claude_code.py :: OVERRIDES; app/services/cmd_terminal.py :: agents_status, open_agent; tests/conftest.py :: AGENT_NAMES, AGENT_KINDS
+- kind: feat
+- logged: v1.37.0 · 2026-12-11
+`terminal.agents` reports `grok` beside Codex, Cursor and Antigravity (found by the finder, `FSC_GROK_BIN` overrides, `signedIn` null: Grok has no status command), and `terminal.agent` opens it in a tab of kind `grok`. Grok Build reads project `.mcp.json` files in Claude Code's format, so like Antigravity it gets a working folder of its own (`<data>/agent-tabs/grok`) and the tab's `formsculpt_tab` entry (`type` http, the MCP address, the tab token in the in-app header) goes into that folder's `.mcp.json`, written 0600 through a private part file with every other entry kept, and taken out on close when it still holds this tab's token. The test guard writes a `grok` stand-in and asks the finder for Grok too, so the suite never starts a real one.
+
+### app/services/claude_code.py, cmd_chat.py, agent_programs.py · Windows starts that take another route instead of refusing
+- refers-to: app/services/claude_code.py :: FILES, BESIDE, PASTE, private_file, drop_files, spaced, beside, windows_words, type_when_ready, argv, launch, open_; app/services/cmd_chat.py :: _argv, _launch, _run; app/services/agent_programs.py :: codex_args
+- kind: fix
+- logged: v1.37.0 · 2026-12-11
+On Windows a Claude Code installed as a plain `claude.cmd` goes through cmd.exe, which refuses the inline MCP JSON (its `"`), so `claudecode.open` used to answer every start with the refusal. formpdf's route now follows when the finder refuses and the system is Windows: the tab's MCP settings (still only the `${FSC_INAPP_TOKEN}` placeholder, the token stays in the environment) and the system note go into private files (0600, `<data>/AgentTokens`), passed as `--mcp-config <file>` and `--append-system-prompt-file <file>`; the program and both files are given by their 8.3 short names, and when a file's short name still has a space both are copied into `.formsculpt-tab` of the working folder and passed by relative path. A first prompt that cmd.exe would still change is left off the command line and typed into the tab once its screen has been still for 1.5 s (bracketed paste, within 45 s). The files go when the tab closes or the start fails. Only when no route is left is the refusal shown. Chat takes the same file route for its settings and its own note (its message moves off the command line in the next entry). Codex's two `-c` settings use TOML single-quoted strings, which mean the same and hold no `"`, so cmd.exe passes them.
+
+### app/services/terminal.py · login_shell · the Terminal tab on Windows
+- refers-to: app/services/terminal.py :: login_shell, _spawn, open_session
+- kind: fix
+- logged: v1.37.0 · 2026-12-11
+Read through for this release: the shell tab's command is the shell alone, with no word the app makes, and its folder goes to the pseudo terminal as its working folder (`PtyProcess.spawn(cwd=...)`, pywinpty on Windows), never through cmd.exe or a `cd` line, so a space, `&` or brackets in the path are not read by an interpreter. What changed: `COMSPEC` was used as it was, so a `COMSPEC` with quotes around it, or naming a file that is gone, left the tab dead. Now it is used when it names a file (quotes stripped), and otherwise `cmd.exe` from PATH, then PowerShell (`pwsh.exe`, `powershell.exe`).
+
+### app/services/cmd_chat.py · Chat's message on standard input
+- refers-to: app/services/cmd_chat.py :: _argv, _launch, _run
+- kind: fix
+- logged: v1.37.0 · 2026-12-11
+Chat passed the person's message (with the window's context) as the word after `-p`. Through cmd.exe that word was refused whenever it held `% & | < > ^ ( ) ! "` or a line break, so ordinary sculpting requests ("make it 50% taller") did not run on a Windows Claude Code installed as a `.cmd`, and anywhere a long message was bound by the command line's length. Now `claude -p` gets no message word: the message is written to its standard input, which is closed after it, and `-p` reads it from there. The words left are the app's own, which the file route of the entry above makes safe.
+
+### app/services/agent_programs.py, cmd_terminal.py, terminal.py · terminal.install, the Install buttons' engine side
+- refers-to: app/services/agent_programs.py :: TITLES, _forget_when_done, install_tab; app/services/cmd_terminal.py :: install_agent; app/services/terminal.py :: Session.banner, open_session, restart
+- kind: feat
+- logged: v1.37.0 · 2026-12-11
+`terminal.install {kind, cols, rows}` opens a shell-kind tab titled "Install <Program>" in the home folder that runs `agent_lookup.install_argv(kind)`: the maker's line through PowerShell on Windows (an .exe, so cmd.exe reads none of it), through the login shell elsewhere. A kind with no line on this system, or no such kind, is refused with 400; a second click while the same install tab runs returns that tab. The tab starts with `$ <line>` as its first output (`banner`), kept in the scrollback so every attach shows the command, and written again after a restart clears the screen. When the tab ends or closes the finder and both status caches are cleared, so the dock's next `terminal.agents` sees the new program. It is a `terminal.*` service command, so MCP never lists it.
+
+### app/services/claude_code.py · open_ · a prompt for a running Claude Code tab arrives whole
+- refers-to: app/services/claude_code.py :: open_ (running tab), PASTE
+- kind: fix
+- logged: v1.37.0 · 2026-12-11
+When Claude Code was already running, `claudecode.open` typed the prompt followed by Enter, so each line break of a multi-line prompt (the Ask line keeps them, and Chat's hand-off sends several lines) submitted a partial message. The prompt now goes in as one bracketed paste, then Enter, the way `type_when_ready` types a first prompt.

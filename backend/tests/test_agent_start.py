@@ -74,8 +74,12 @@ def test_a_plain_cmd_in_a_folder_with_parentheses_is_refused(tmp_path):
     folder.mkdir()
     path = folder / "plain.cmd"
     path.write_text("@echo %*\r\n", encoding="utf-8")
-    with pytest.raises(agent_lookup.CommandLineRefused, match="path of this program"):
-        agent_lookup.start_argv([str(path), "--version"], ENV, WIN)
+    short = agent_lookup.short_name(str(path))
+    if "(" in short:
+        with pytest.raises(agent_lookup.CommandLineRefused, match="path of this program"):
+            agent_lookup.start_argv([str(path), "--version"], ENV, WIN)
+    else:
+        assert agent_lookup.start_argv([str(path), "--version"], ENV, WIN) == ["cmd.exe", "/c", short, "--version"]
 
 
 @pytest.mark.parametrize("name", ["a&b", "50%", 'q"t', "hi!"])
