@@ -106,7 +106,7 @@ FormSculpt opens on **Home**: your recent sculpts with previews, ten starting me
 
 ```sh
 ./formsculpt mcp                       # MCP server on stdio for Claude Code, Codex, Cursor, Antigravity and Grok
-./formsculpt agents install            # register FormSculpt with Claude Code, Codex, Cursor and Antigravity
+./formsculpt agents install            # register FormSculpt with Claude Code, Codex, Cursor, Antigravity and Grok
 ./formsculpt agents install --dry-run  # say what install would change, and change nothing
 ./formsculpt agents sync               # refresh the skill's tool reference, its .agents/skills mirror and agents/manifest.json
 ./formsculpt agents check              # validate the kit: mirror, skills, MCP configs, manifest, dock module

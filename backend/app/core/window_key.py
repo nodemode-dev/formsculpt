@@ -23,7 +23,7 @@ LINE = "formsculpt-window-key: "
 CLAIM_LINE = "formsculpt window: open "
 REFUSED = "Only the formsculpt window can do this"
 AGENT_REFUSED = ("formsculpt's MCP server needs its agent key. Connect through formsculpt's stdio bridge (./formsculpt mcp), "
-                 "or run ./formsculpt agents install to set up Claude Code, Codex, Cursor and Antigravity.")
+                 "or run ./formsculpt agents install to set up Claude Code, Codex, Cursor, Antigravity and Grok.")
 CLAIM_CLOSED = ("This engine hands its window key only to the window it opened. Open formsculpt (the app, or the address "
                 "./formsculpt printed in its terminal).")
 NO_ORIGIN = "A change from the window carries its Origin; this request had none"
