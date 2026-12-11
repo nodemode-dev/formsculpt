@@ -758,3 +758,11 @@ Measured against the 1.33.0 router with the same engine module, through uvicorn 
 6. Tool contract. `tool()` refuses at load a missing title, a title equal to the name, non-boolean hints, read-only with destructive, or additionalProperties other than false, and such a tool is left out of the list with an error in the log; `bad_args` returns unknown, missing, mistyped and out-of-enum arguments as a tool error naming what the tool takes.
 
 Removed from window_key.py: `needs_key(method, path)` with `OPEN = ("/mcp", "/api/window/key")`, `KEYED_READS`, `STREAMS` and `STREAM_PREFIXES`, the random one-time tickets (`ticket()`, `spend()`, `TICKET_LIFE = 30.0`) and the bodyless first-come `claim()`; from agents.py: `_allowed: bool | None`, the global `_declined_until` with `DECLINE_SECONDS = 600.0`, the single `_pending` question and `answer(allow: bool)`. `/api/mcp/reset` stays and now clears the per-tool "always" answers and declines.
+
+## formsculpt 1.37.0 · the Form suite
+
+### app/services/agent_lookup.py · the family's finder 1.2.0, copied whole
+- refers-to: app/services/agent_lookup.py :: VERSION, PROGRAMS, install_argv, short_name, start_argv; setup/agents.py :: LOOKUP_HASHES; tests/test_agent_start.py :: test_a_plain_cmd_in_a_folder_with_parentheses_is_refused
+- kind: feat
+- logged: v1.37.0 · 2026-12-11
+The family's finder 1.2.0, SHA-256 `83cce4f6826747d70ade7f0340e69602187ca27b8e386e0f913ac06b5bfd911b`, copied byte for byte and recorded in `LOOKUP_HASHES` beside 1.0.1 to 1.1.0. It adds Grok Build (`grok`, setting `grokBin`, folders `~/.grok/bin`, `%USERPROFILE%\.grok\bin` and `%LOCALAPPDATA%\Programs\grok`) with the maker's install lines, Cursor's Windows install line, `install_argv` (PowerShell on Windows, the login shell elsewhere) and `short_name`: when a `.cmd` or `.bat` goes through cmd.exe and the words would be refused, every word with a space or tab is retried by its 8.3 short name before anything is refused. A plain `.cmd` under `Program Files (x86)` therefore starts by its short name where the volume keeps them (the short name has no parentheses), and is refused only where it does not; the test expects whichever applies.
