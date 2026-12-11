@@ -91,8 +91,8 @@ def report(fresh: bool = False) -> dict:
 
 
 def codex_args() -> list[str]:
-    return ["-c", f'mcp_servers.{SERVER}.url="{mcp_url()}"',
-            "-c", f'mcp_servers.{SERVER}.env_http_headers={{"{agents.INAPP_HEADER}"="{agents.INAPP_VAR}"}}']
+    return ["-c", f"mcp_servers.{SERVER}.url='{mcp_url()}'",
+            "-c", f"mcp_servers.{SERVER}.env_http_headers={{'{agents.INAPP_HEADER}'='{agents.INAPP_VAR}'}}"]
 
 
 def cursor_config(folder: str) -> None:
