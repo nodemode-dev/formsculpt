@@ -4,8 +4,7 @@ import { Dialog } from './dialog';
 import { fromHtml, q, setHidden } from './dom';
 import { language, languages, onLanguage, setLanguage } from './i18n';
 import { isLang } from './i18n/langs';
-
-const THEMES = ['nodemode', 'family', 'dark', 'light', 'contrast', 'amoled'];
+import { DEFAULT_THEME, THEME_CHOICES } from './theme';
 
 export class PreferencesDialog extends Dialog {
   private readonly theme: HTMLSelectElement;
@@ -19,7 +18,7 @@ export class PreferencesDialog extends Dialog {
   constructor(private readonly commands: Commands) {
     super('Preferences', 460);
     const body = fromHtml(`<div class="fs-prefs">
-<label class="fs-pref-row"><span>Theme</span><select class="fs-input" data-k="theme"><option value="nodemode">Follow NodeMode</option><option value="family">Form family theme</option><option value="dark">Dark theme</option><option value="light">Light theme</option><option value="contrast">High contrast</option><option value="amoled">AMOLED Black</option></select></label>
+<label class="fs-pref-row"><span>Theme</span><select class="fs-input" data-k="theme"></select></label>
 <label class="fs-pref-row"><span>Layout</span><select class="fs-input" data-k="layout"><option value="panel">Panel layout</option><option value="tablet">Tablet Layout</option><option value="zbrush">ZUI Layout</option></select></label>
 <label class="fs-pref-row"><span>Language</span><select class="fs-input" data-k="lang" data-no-i18n></select></label>
 <label class="fs-home-check" data-k="menus-row"><input type="checkbox" data-k="menus"><span>Menus in Window</span></label>
@@ -34,6 +33,12 @@ export class PreferencesDialog extends Dialog {
     this.launch = q(body, '[data-k="launch"]');
     this.lastClose = q(body, '[data-k="last-close"]');
     this.entry = q(body, '[data-k="entry"]');
+    for (const [id, label] of THEME_CHOICES) {
+      const o = document.createElement('option');
+      o.value = id;
+      o.textContent = label;
+      this.theme.appendChild(o);
+    }
     for (const [code, name] of languages()) {
       const o = document.createElement('option');
       o.value = code;
@@ -87,7 +92,7 @@ export class PreferencesDialog extends Dialog {
   }
 
   private sync(): void {
-    const theme = THEMES.find((n) => this.checked(`view.theme_${n}`)) ?? 'nodemode';
+    const theme = THEME_CHOICES.find(([n]) => this.checked(`view.theme_${n}`))?.[0] ?? DEFAULT_THEME;
     if (this.theme.value !== theme) this.theme.value = theme;
     if (this.layout.value !== this.current()) this.layout.value = this.current();
     if (this.lang.value !== language()) this.lang.value = language();

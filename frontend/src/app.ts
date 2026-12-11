@@ -28,7 +28,7 @@ import { ZBrushLayout } from './ui/zbrush-layout';
 import { Toolbars } from './ui/toolbars';
 import { exportLayout, importLayout, TOOL_SWAP_STORE } from './ui/layout-file';
 import { BindingsDialog, InputBindings } from './ui/bindings';
-import { applyTheme, loadTheme, parseTheme, saveTheme, THEME_EVENT } from './ui/theme';
+import { applyTheme, loadTheme, parseTheme, saveTheme, THEME_CHOICES, THEME_EVENT } from './ui/theme';
 import { familyOf } from './ui/tool-family';
 import { StrokeClient, type BrushState } from './engine/stroke-client';
 import { AgentLink } from './ui/agent-link';
@@ -1445,8 +1445,8 @@ function buildShell(root: HTMLElement): Shell {
   const referencePlace = choices('Reference place', [['screen', 'Over the view'], ['front', 'Front plane'], ['side', 'Side plane'], ['top', 'Top plane']]);
   const panelLeft = input('checkbox', { 'aria-label': 'Panel on the left' });
   const uiSize = choices('Interface size', [['small', 'Small'], ['normal', 'Normal'], ['large', 'Large']]);
-  // The theme here, or NodeMode's (the default); translucent panels let the viewport show through (ui/theme.ts).
-  const themePick = choices('Theme', [['nodemode', 'Follow NodeMode'], ['family', 'Form family theme'], ['dark', 'Dark theme'], ['light', 'Light theme'], ['contrast', 'High contrast'], ['amoled', 'AMOLED Black']]);
+  // The theme here (FORM-DARK for new users), or NodeMode's; translucent panels let the viewport show through (ui/theme.ts).
+  const themePick = choices('Theme', THEME_CHOICES.map(([id, label]) => [id, label] as [string, string]));
   const translucent = input('checkbox', { 'aria-label': 'Translucent panels' });
   {
     const kept = loadTheme();
@@ -4838,9 +4838,9 @@ class SceneView {
       { id: 'view.tool_swap', label: 'Second Press Swaps Tool', run: () => toggle(s.toolSwap), checked: () => s.toolSwap.checked },
       { id: 'view.bindings', label: 'Input Bindings', run: () => this.bindingsDialog.show() },
       { id: 'history.replay', label: 'Replay History', icon: 'refresh', run: () => this.toggleReplay(), checked: () => this.replay.playing },
-      ...(['nodemode', 'family', 'dark', 'light', 'contrast', 'amoled'] as const).map((name) => ({
+      ...THEME_CHOICES.map(([name, label]) => ({
         id: `view.theme_${name}`,
-        label: { nodemode: 'Follow NodeMode', family: 'Form family theme', dark: 'Dark theme', light: 'Light theme', contrast: 'High contrast', amoled: 'AMOLED Black' }[name],
+        label,
         run: () => {
           s.themePick.value = name;
           s.themePick.dispatchEvent(new Event('change', { bubbles: true }));
