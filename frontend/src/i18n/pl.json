@@ -1512,5 +1512,10 @@
  "Sage (light)": "Szałwia (jasny)",
  "Blossom (light)": "Kwiat (jasny)",
  "Graphite": "Grafit",
- "Dusk": "Zmierzch"
+ "Dusk": "Zmierzch",
+ "Custom": "Własny",
+ "Zoom In": "Powiększ",
+ "Zoom Out": "Pomniejsz",
+ "Actual Size": "Rzeczywisty rozmiar",
+ "Custom interface size in percent": "Własny rozmiar interfejsu w procentach"
 }

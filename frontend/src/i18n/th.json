@@ -1512,5 +1512,10 @@
  "Sage (light)": "เสจ (สว่าง)",
  "Blossom (light)": "ดอกไม้บาน (สว่าง)",
  "Graphite": "กราไฟต์",
- "Dusk": "สนธยา"
+ "Dusk": "สนธยา",
+ "Custom": "กำหนดเอง",
+ "Zoom In": "ซูมเข้า",
+ "Zoom Out": "ซูมออก",
+ "Actual Size": "ขนาดจริง",
+ "Custom interface size in percent": "ขนาดอินเทอร์เฟซที่กำหนดเองเป็นเปอร์เซ็นต์"
 }

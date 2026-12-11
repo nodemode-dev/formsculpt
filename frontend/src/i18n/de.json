@@ -1512,5 +1512,10 @@
  "Sage (light)": "Salbei (hell)",
  "Blossom (light)": "Blüte (hell)",
  "Graphite": "Graphit",
- "Dusk": "Dämmerung"
+ "Dusk": "Dämmerung",
+ "Custom": "Benutzerdefiniert",
+ "Zoom In": "Vergrößern",
+ "Zoom Out": "Verkleinern",
+ "Actual Size": "Originalgröße",
+ "Custom interface size in percent": "Eigene Oberflächengröße in Prozent"
 }

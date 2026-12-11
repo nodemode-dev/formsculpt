@@ -1512,5 +1512,10 @@
  "Sage (light)": "Daun Sage (terang)",
  "Blossom (light)": "Bunga (terang)",
  "Graphite": "Grafit",
- "Dusk": "Senja"
+ "Dusk": "Senja",
+ "Custom": "Kustom",
+ "Zoom In": "Perbesar",
+ "Zoom Out": "Perkecil",
+ "Actual Size": "Ukuran Sebenarnya",
+ "Custom interface size in percent": "Ukuran antarmuka kustom dalam persen"
 }

@@ -1512,5 +1512,10 @@
  "Sage (light)": "Xô thơm (sáng)",
  "Blossom (light)": "Hoa (sáng)",
  "Graphite": "Than chì",
- "Dusk": "Hoàng hôn"
+ "Dusk": "Hoàng hôn",
+ "Custom": "Tùy chỉnh",
+ "Zoom In": "Phóng to",
+ "Zoom Out": "Thu nhỏ",
+ "Actual Size": "Kích thước thực",
+ "Custom interface size in percent": "Kích thước giao diện tùy chỉnh theo phần trăm"
 }

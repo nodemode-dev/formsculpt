@@ -1512,5 +1512,10 @@
  "Sage (light)": "Шалфей (светлая)",
  "Blossom (light)": "Цветение (светлая)",
  "Graphite": "Графит",
- "Dusk": "Сумерки"
+ "Dusk": "Сумерки",
+ "Custom": "Другой",
+ "Zoom In": "Увеличить",
+ "Zoom Out": "Уменьшить",
+ "Actual Size": "Фактический размер",
+ "Custom interface size in percent": "Свой размер интерфейса в процентах"
 }

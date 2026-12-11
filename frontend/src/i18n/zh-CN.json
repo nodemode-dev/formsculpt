@@ -1512,5 +1512,10 @@
  "Sage (light)": "鼠尾草（浅色）",
  "Blossom (light)": "花开（浅色）",
  "Graphite": "石墨",
- "Dusk": "黄昏"
+ "Dusk": "黄昏",
+ "Custom": "自定义",
+ "Zoom In": "放大",
+ "Zoom Out": "缩小",
+ "Actual Size": "实际大小",
+ "Custom interface size in percent": "自定义界面大小（百分比）"
 }

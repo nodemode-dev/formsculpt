@@ -1512,5 +1512,10 @@
  "Sage (light)": "세이지(라이트)",
  "Blossom (light)": "블러섬(라이트)",
  "Graphite": "그래파이트",
- "Dusk": "더스크"
+ "Dusk": "더스크",
+ "Custom": "사용자 지정",
+ "Zoom In": "확대",
+ "Zoom Out": "축소",
+ "Actual Size": "실제 크기",
+ "Custom interface size in percent": "사용자 지정 인터페이스 크기(퍼센트)"
 }

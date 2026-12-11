@@ -1512,5 +1512,10 @@
  "Sage (light)": "Adaçayı (açık)",
  "Blossom (light)": "Çiçek (açık)",
  "Graphite": "Grafit",
- "Dusk": "Alacakaranlık"
+ "Dusk": "Alacakaranlık",
+ "Custom": "Özel",
+ "Zoom In": "Yakınlaştır",
+ "Zoom Out": "Uzaklaştır",
+ "Actual Size": "Gerçek boyut",
+ "Custom interface size in percent": "Yüzde olarak özel arayüz boyutu"
 }

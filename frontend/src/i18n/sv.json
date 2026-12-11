@@ -1512,5 +1512,10 @@
  "Sage (light)": "Salvia (ljus)",
  "Blossom (light)": "Blom (ljus)",
  "Graphite": "Grafit",
- "Dusk": "Skymning"
+ "Dusk": "Skymning",
+ "Custom": "Anpassad",
+ "Zoom In": "Zooma in",
+ "Zoom Out": "Zooma ut",
+ "Actual Size": "Verklig storlek",
+ "Custom interface size in percent": "Anpassad gränssnittsstorlek i procent"
 }

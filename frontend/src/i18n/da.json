@@ -1512,5 +1512,10 @@
  "Sage (light)": "Salvie (lys)",
  "Blossom (light)": "Blomst (lys)",
  "Graphite": "Grafit",
- "Dusk": "Skumring"
+ "Dusk": "Skumring",
+ "Custom": "Brugerdefineret",
+ "Zoom In": "Zoom ind",
+ "Zoom Out": "Zoom ud",
+ "Actual Size": "Faktisk størrelse",
+ "Custom interface size in percent": "Brugerdefineret grænsefladestørrelse i procent"
 }

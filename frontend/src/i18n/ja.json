@@ -1512,5 +1512,10 @@
  "Sage (light)": "セージ（ライト）",
  "Blossom (light)": "ブロッサム（ライト）",
  "Graphite": "グラファイト",
- "Dusk": "ダスク"
+ "Dusk": "ダスク",
+ "Custom": "カスタム",
+ "Zoom In": "拡大",
+ "Zoom Out": "縮小",
+ "Actual Size": "実際のサイズ",
+ "Custom interface size in percent": "カスタムのインターフェースサイズ（パーセント）"
 }

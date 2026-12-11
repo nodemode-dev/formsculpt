@@ -1512,5 +1512,10 @@
  "Sage (light)": "Salvia (vaalea)",
  "Blossom (light)": "Kukka (vaalea)",
  "Graphite": "Grafiitti",
- "Dusk": "Hämärä"
+ "Dusk": "Hämärä",
+ "Custom": "Mukautettu",
+ "Zoom In": "Lähennä",
+ "Zoom Out": "Loitonna",
+ "Actual Size": "Todellinen koko",
+ "Custom interface size in percent": "Mukautettu käyttöliittymän koko prosentteina"
 }

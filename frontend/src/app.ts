@@ -29,7 +29,7 @@ import { Toolbars } from './ui/toolbars';
 import { exportLayout, importLayout, TOOL_SWAP_STORE } from './ui/layout-file';
 import { BindingsDialog, InputBindings } from './ui/bindings';
 import { applyTheme, loadTheme, parseTheme, saveTheme, THEME_CHOICES, THEME_EVENT } from './ui/theme';
-import { readScale, setScale, UI_SCALE_EVENT, UI_SCALE_PRESETS } from './ui/ui-scale';
+import { readScale, scaleChord, setScale, UI_SCALE_EVENT, UI_SCALE_PRESETS, zoomIn, zoomOut, zoomReset } from './ui/ui-scale';
 import { familyOf } from './ui/tool-family';
 import { StrokeClient, type BrushState } from './engine/stroke-client';
 import { AgentLink } from './ui/agent-link';
@@ -1445,7 +1445,7 @@ function buildShell(root: HTMLElement): Shell {
   panel.append(matcapInput);
   const referencePlace = choices('Reference place', [['screen', 'Over the view'], ['front', 'Front plane'], ['side', 'Side plane'], ['top', 'Top plane']]);
   const panelLeft = input('checkbox', { 'aria-label': 'Panel on the left' });
-  const uiSize = choices('Interface size', UI_SCALE_PRESETS.map((p) => [String(p), `${Math.round(p * 100)}%`] as [string, string]));
+  const uiSize = choices('Interface size', [...UI_SCALE_PRESETS.map((p) => [String(p), `${Math.round(p * 100)}%`] as [string, string]), ['custom', 'Custom']]);
   // The theme here (FORM-DARK for new users), or NodeMode's; translucent panels let the viewport show through (ui/theme.ts).
   const themePick = choices('Theme', THEME_CHOICES.map(([id, label]) => [id, label] as [string, string]));
   const translucent = input('checkbox', { 'aria-label': 'Translucent panels' });
@@ -1691,13 +1691,17 @@ function buildShell(root: HTMLElement): Shell {
   layout.apply();
   panelLeft.checked = layout.panelLeft;
   const showScale = (): void => {
-    const now = String(readScale());
+    const s = readScale();
+    const now = (UI_SCALE_PRESETS as readonly number[]).includes(s) ? String(s) : 'custom';
     if (uiSize.value !== now) uiSize.value = now;
   };
   showScale();
   document.addEventListener(UI_SCALE_EVENT, showScale);
   panelLeft.addEventListener('change', () => layout.setSide(panelLeft.checked));
-  uiSize.addEventListener('change', () => void setScale(Number(uiSize.value)));
+  uiSize.addEventListener('change', () => {
+    if (uiSize.value === 'custom') commands.run('app.preferences');
+    else void setScale(Number(uiSize.value));
+  });
   // Floating toolbars the person builds from commands, over the viewport.
   const toolbars = new Toolbars(stage, (id) => commands.get(id));
   toolbars.onDraw = scheduleChrome;
@@ -7258,6 +7262,9 @@ function wireChrome(root: HTMLElement, shell: Shell): void {
     { id: 'app.shortcuts', label: 'Keyboard Shortcuts', keys: ['Mod+/'], icon: 'keyboard', run: () => shortcuts.show() },
     { id: 'app.palette', label: 'Command Palette', keys: ['Mod+K'], icon: 'search', run: () => palette.show() },
     { id: 'app.about', label: 'About formsculpt', icon: 'info', run: () => about.show() },
+    { id: 'view.ui_zoom_in', label: 'Zoom In', keys: ['Mod+='], run: () => void zoomIn() },
+    { id: 'view.ui_zoom_out', label: 'Zoom Out', keys: ['Mod+-'], run: () => void zoomOut() },
+    { id: 'view.ui_zoom_reset', label: 'Actual Size', keys: ['Mod+0'], run: () => void zoomReset() },
     { id: 'app.home', label: 'Home', keys: ['Alt+Mod+H'], icon: 'home', run: () => showHome() },
     ...homeCommands(),
     {
@@ -7301,6 +7308,10 @@ function wireChrome(root: HTMLElement, shell: Shell): void {
     if (e.defaultPrevented || e.isComposing || e.repeat) return;
     const target = e.target instanceof HTMLElement ? e.target : null;
     if (target?.closest('.xterm, .dock')) return;
+    if (scaleChord(e)) {
+      e.preventDefault();
+      return;
+    }
     if (overlayOpen() || bar.isOpen) return;
     if (isHomeOpen() && !(e.metaKey || e.ctrlKey)) return;
     const cmd = commands.forEvent(e);

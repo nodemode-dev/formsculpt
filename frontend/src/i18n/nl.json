@@ -1512,5 +1512,10 @@
  "Sage (light)": "Salie (licht)",
  "Blossom (light)": "Bloesem (licht)",
  "Graphite": "Grafiet",
- "Dusk": "Schemering"
+ "Dusk": "Schemering",
+ "Custom": "Aangepast",
+ "Zoom In": "Inzoomen",
+ "Zoom Out": "Uitzoomen",
+ "Actual Size": "Werkelijke grootte",
+ "Custom interface size in percent": "Aangepaste interfacegrootte in procenten"
 }

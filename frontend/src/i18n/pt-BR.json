@@ -1512,5 +1512,10 @@
  "Sage (light)": "Sálvia (claro)",
  "Blossom (light)": "Flor (claro)",
  "Graphite": "Grafite",
- "Dusk": "Crepúsculo"
+ "Dusk": "Crepúsculo",
+ "Custom": "Personalizado",
+ "Zoom In": "Ampliar",
+ "Zoom Out": "Reduzir",
+ "Actual Size": "Tamanho real",
+ "Custom interface size in percent": "Tamanho da interface personalizado em porcentagem"
 }

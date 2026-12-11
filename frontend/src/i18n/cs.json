@@ -1512,5 +1512,10 @@
  "Sage (light)": "Šalvěj (světlý)",
  "Blossom (light)": "Květ (světlý)",
  "Graphite": "Grafit",
- "Dusk": "Soumrak"
+ "Dusk": "Soumrak",
+ "Custom": "Vlastní",
+ "Zoom In": "Přiblížit",
+ "Zoom Out": "Oddálit",
+ "Actual Size": "Skutečná velikost",
+ "Custom interface size in percent": "Vlastní velikost rozhraní v procentech"
 }
