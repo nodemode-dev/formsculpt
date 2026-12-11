@@ -29,6 +29,7 @@ import { Toolbars } from './ui/toolbars';
 import { exportLayout, importLayout, TOOL_SWAP_STORE } from './ui/layout-file';
 import { BindingsDialog, InputBindings } from './ui/bindings';
 import { applyTheme, loadTheme, parseTheme, saveTheme, THEME_CHOICES, THEME_EVENT } from './ui/theme';
+import { readScale, setScale, UI_SCALE_EVENT, UI_SCALE_PRESETS } from './ui/ui-scale';
 import { familyOf } from './ui/tool-family';
 import { StrokeClient, type BrushState } from './engine/stroke-client';
 import { AgentLink } from './ui/agent-link';
@@ -1444,7 +1445,7 @@ function buildShell(root: HTMLElement): Shell {
   panel.append(matcapInput);
   const referencePlace = choices('Reference place', [['screen', 'Over the view'], ['front', 'Front plane'], ['side', 'Side plane'], ['top', 'Top plane']]);
   const panelLeft = input('checkbox', { 'aria-label': 'Panel on the left' });
-  const uiSize = choices('Interface size', [['small', 'Small'], ['normal', 'Normal'], ['large', 'Large']]);
+  const uiSize = choices('Interface size', UI_SCALE_PRESETS.map((p) => [String(p), `${Math.round(p * 100)}%`] as [string, string]));
   // The theme here (FORM-DARK for new users), or NodeMode's; translucent panels let the viewport show through (ui/theme.ts).
   const themePick = choices('Theme', THEME_CHOICES.map(([id, label]) => [id, label] as [string, string]));
   const translucent = input('checkbox', { 'aria-label': 'Translucent panels' });
@@ -1684,13 +1685,19 @@ function buildShell(root: HTMLElement): Shell {
     root.append(drag);
     for (const n of [drag, bar, menubar, ...bar.querySelectorAll('.spacer, .appbar-tools')]) n.setAttribute('data-tauri-drag-region', '');
   }
-  // Folds, panel side and size are layout only, so the window keeps them here rather than in the engine.
+  // Folds and panel side are layout only, so the window keeps them here rather than in the engine; the interface size is
+  // the family scale (ui/ui-scale.ts), the window's page zoom.
   const layout = new PanelLayout(root, panel);
   layout.apply();
   panelLeft.checked = layout.panelLeft;
-  uiSize.value = layout.size;
+  const showScale = (): void => {
+    const now = String(readScale());
+    if (uiSize.value !== now) uiSize.value = now;
+  };
+  showScale();
+  document.addEventListener(UI_SCALE_EVENT, showScale);
   panelLeft.addEventListener('change', () => layout.setSide(panelLeft.checked));
-  uiSize.addEventListener('change', () => layout.setSize(uiSize.value));
+  uiSize.addEventListener('change', () => void setScale(Number(uiSize.value)));
   // Floating toolbars the person builds from commands, over the viewport.
   const toolbars = new Toolbars(stage, (id) => commands.get(id));
   toolbars.onDraw = scheduleChrome;
@@ -4956,9 +4963,6 @@ class SceneView {
       list.push({ id, label, mutates: engine !== 'channel_copy', risky: id === 'channel.clear_paint', run: () => void this.run(engine, { id: this.scene.active, channel }) });
       NEEDS_OBJECT.add(id);
     }
-    for (const size of ['small', 'normal', 'large']) {
-      list.push({ id: `view.ui_${size}`, label: `Interface Size ${size[0].toUpperCase()}${size.slice(1)}`, run: () => this.setUiSize(size), checked: () => s.layout.size === size });
-    }
     for (const n of [0, 1, 2, 3]) {
       list.push({
         id: `view.smooth_${n}`,
@@ -4986,11 +4990,6 @@ class SceneView {
     s.toolbars.draw();
     s.layout.onDraw = scheduleChrome;
     scheduleChrome();
-  }
-
-  private setUiSize(size: string): void {
-    this.shell.layout.setSize(size);
-    this.shell.uiSize.value = size;
   }
 
   private async rename(): Promise<void> {

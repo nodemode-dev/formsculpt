@@ -10,10 +10,15 @@ import './styles/chat.css';
 import { start } from './app';
 import { startLanguage, startPageTranslator } from './ui/i18n';
 import { startWindowKey } from './io/window-key';
+import { carryPanelSize } from './ui/layout';
+import { bootScale, setScale, syncScale } from './ui/ui-scale';
 
+const carried = carryPanelSize();
+if (carried === null) bootScale();
+const scaled = carried === null ? syncScale() : setScale(carried);
 const root = document.getElementById('app');
 if (root) {
-  void startWindowKey().then(startLanguage).finally(() => {
+  void Promise.all([startWindowKey().then(startLanguage), scaled.catch(() => 1)]).finally(() => {
     start(root);
     startPageTranslator();
   });

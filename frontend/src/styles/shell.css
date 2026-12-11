@@ -26,8 +26,6 @@ button { font: inherit; color: inherit; }
 .panel h2.fold:hover, .panel h2.fold:focus-visible { color: var(--text-secondary); }
 .panel h2.fold:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 1px; border-radius: var(--radius-sm); }
 .panel .fold-hidden { display: none !important; }
-.panel.panel-small { zoom: 0.9; }
-.panel.panel-large { zoom: 1.12; }
 #app.panel-left { grid-template-columns: var(--panel-w) minmax(0, 1fr) var(--dock-w, 0px) var(--rail-w); grid-template-areas: "bar bar bar bar" "panel stage dockr rail" "dock dock dock dock" "status status status status"; }
 #app.panel-left .panel { border-left: 0; border-right: 1px solid var(--border-color); }
 #app.panel-left .rail { border-right: 0; border-left: 1px solid var(--border-color); }
