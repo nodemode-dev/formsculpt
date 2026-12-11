@@ -13,8 +13,10 @@ PROGRAMS = {
     "codex": {"title": "Codex"},
     "cursor": {"title": "Cursor"},
     "antigravity": {"title": "Antigravity"},
+    "grok": {"title": "Grok"},
 }
 TABS = tuple(PROGRAMS)
+OWN_FOLDER = ("antigravity", "grok")
 MCP_URL_VAR = "FSC_MCP_URL"
 SERVER = claude_code.TAB_SERVER
 CONTRACT = "2.3.1"
@@ -31,8 +33,14 @@ def tab_folder(kind: str) -> Path:
     return folder
 
 
-def _mcp_file(folder: Path) -> Path:
-    return folder / ".agents" / "mcp_config.json"
+def _mcp_file(folder: Path, kind: str = "antigravity") -> Path:
+    return folder / ".mcp.json" if kind == "grok" else folder / ".agents" / "mcp_config.json"
+
+
+def _tab_entry(kind: str, token: str) -> dict:
+    if kind == "grok":
+        return {"type": "http", "url": mcp_url(), "headers": {agents.INAPP_HEADER: token}}
+    return {"serverUrl": mcp_url(), "headers": {agents.INAPP_HEADER: token}}
 
 
 def _servers(path: Path) -> dict:
@@ -50,15 +58,15 @@ def _replace(path: Path, data: dict) -> None:
     os.replace(part, path)
 
 
-def write_tab_entry(folder: Path, token: str) -> None:
-    path = _mcp_file(folder)
+def write_tab_entry(folder: Path, token: str, kind: str = "antigravity") -> None:
+    path = _mcp_file(folder, kind)
     data = _servers(path)
-    data.setdefault("mcpServers", {})[SERVER] = {"serverUrl": mcp_url(), "headers": {agents.INAPP_HEADER: token}}
+    data.setdefault("mcpServers", {})[SERVER] = _tab_entry(kind, token)
     _replace(path, data)
 
 
-def remove_tab_entry(folder: Path, token: str) -> None:
-    path = _mcp_file(folder)
+def remove_tab_entry(folder: Path, token: str, kind: str = "antigravity") -> None:
+    path = _mcp_file(folder, kind)
     try:
         data = _servers(path)
         entry = data.get("mcpServers", {}).get(SERVER)
@@ -114,7 +122,7 @@ def open_terminal(kind: str, cols: int, rows: int) -> dict:
         argv = agent_lookup.start_argv([found.path] + (codex_args() if kind == "codex" else []))
     except agent_lookup.CommandLineRefused as exc:
         raise CommandError(f"{PROGRAMS[kind]['title']} could not start: {exc}", 400) from None
-    own = tab_folder(kind) if kind == "antigravity" else None
+    own = tab_folder(kind) if kind in OWN_FOLDER else None
     folder = str(own) if own else str(claude_code.workdir())
     if kind == "cursor":
         cursor_config(folder)
@@ -122,14 +130,14 @@ def open_terminal(kind: str, cols: int, rows: int) -> dict:
     env = claude_code.terminal_env(token, found.path, {MCP_URL_VAR: mcp_url()})
     try:
         if own:
-            write_tab_entry(own, token)
+            write_tab_entry(own, token, kind)
         session = terminal.open_session(folder, cols, rows, PROGRAMS[kind]["title"], argv, env, kind)
     except OSError as exc:
         agents.revoke(token)
         if own:
-            remove_tab_entry(own, token)
+            remove_tab_entry(own, token, kind)
         raise CommandError(f"{PROGRAMS[kind]['title']} could not start: {exc}", 500) from None
     session.on_close.append(lambda: agents.revoke(token))
     if own:
-        session.on_close.append(lambda: remove_tab_entry(own, token))
+        session.on_close.append(lambda: remove_tab_entry(own, token, kind))
     return session.describe()

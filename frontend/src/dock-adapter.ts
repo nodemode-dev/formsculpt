@@ -10,7 +10,7 @@ import { t } from './ui/i18n';
 import { icon } from './ui/icons';
 import { THEME_EVENT } from './ui/theme';
 
-type Program = 'antigravity';
+type Program = 'antigravity' | 'grok';
 type Kind = DockKind | Program;
 
 export interface DockHost {
@@ -77,7 +77,7 @@ function adapter(host: DockHost, dock: () => Dock<Program>): DockAdapter<Program
     },
     isDockChord,
     chordLabel: () => `${isMac ? 'Cmd' : 'Ctrl'}+J`,
-    tabs: () => ({ builtin: host.available() ? ['chat', 'shell', 'claude', 'codex', 'cursor', 'antigravity'] : [] }),
+    tabs: () => ({ builtin: host.available() ? ['chat', 'shell', 'claude', 'codex', 'cursor', 'antigravity', 'grok'] : [] }),
     classes: { iconButton: 'cv-tt-btn', button: 'cv-btn', primaryButton: 'cv-btn', input: 'cv-input', select: 'cv-input', note: 'cv-note' },
     t: (_key, english) => t(english),
     onTheme: (handler) => { window.addEventListener(THEME_EVENT, handler); },

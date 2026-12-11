@@ -1691,3 +1691,9 @@ Removed from window-key.ts: the bodyless `fetch('/api/window/key', { method: 'PO
 - kind: feat
 - logged: v1.37.0 · 2026-12-11
 Every file of the folder copied whole from the family's 2.3.1, so `MANIFEST.json` lists 15 of 15 matching. Over 2.2.1 it adds Grok as a known kind (`agents.ts`, its picture in `icons.ts`), an Install button in a missing program's More agents row and in Claude Code's not-installed note when the adapter gives `install`, Claude Code as the tab the dock opens on when it has no tab and Chat was not the last one shown, and four words (`grok`, `install`, `installing`, `installed`) with `programMissing`, `notInstalled` and the guide's two sentences reworded. 2.3.1 gives both Install buttons `classes.button` too. The module's sentences are still not in this app's language tables (the adapter passes the English through `t`, which falls back to it), so no table changed. `DOCK_VERSION`, the engine's `CONTRACT` and the dock tab list (now with `grok`) follow.
+
+### src/dock-adapter.ts, src/ui/home.ts · Grok in the dock
+- refers-to: src/dock-adapter.ts :: Program, tabs; src/ui/home.ts :: the Agents row; src/i18n/*.json
+- kind: feat
+- logged: v1.37.0 · 2026-12-11
+The adapter's kind union is `'antigravity' | 'grok'` and `tabs().builtin` lists `grok`, so the dock shows Grok's head button and More agents row when `terminal.agents` reports it; `terminal.open('grok')` goes to `terminal.agent` like the other programs. The home side panel's Agents row names the five programs; the string is product names, so every table keeps it as written.

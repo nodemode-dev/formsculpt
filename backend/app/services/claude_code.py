@@ -11,7 +11,7 @@ from app.services.commands import CommandError, command
 
 INSTALL = "Claude Code is not installed: install it from https://claude.com/claude-code, run claude once in a terminal to sign in, then open it here again"
 INSTALL_LINE = agent_lookup.install("claude")
-OVERRIDES = {"claude": ("FSC_CLAUDE_BIN",), "codex": ("FSC_CODEX_BIN",), "cursor": ("FSC_CURSOR_BIN",), "antigravity": ("FSC_ANTIGRAVITY_BIN",)}
+OVERRIDES = {"claude": ("FSC_CLAUDE_BIN",), "codex": ("FSC_CODEX_BIN",), "cursor": ("FSC_CURSOR_BIN",), "antigravity": ("FSC_ANTIGRAVITY_BIN",), "grok": ("FSC_GROK_BIN",)}
 SETTINGS = {"claude": "claudeBin"}
 SHELL_WAIT = 10.0
 CHECK_WAIT = 15.0
