@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 import time
 from pathlib import Path
 
@@ -17,6 +18,7 @@ PROGRAMS = {
 }
 TABS = tuple(PROGRAMS)
 OWN_FOLDER = ("antigravity", "grok")
+TITLES = {"claude": "Claude Code", **{kind: p["title"] for kind, p in PROGRAMS.items()}}
 MCP_URL_VAR = "FSC_MCP_URL"
 SERVER = claude_code.TAB_SERVER
 CONTRACT = "2.3.1"
@@ -141,3 +143,33 @@ def open_terminal(kind: str, cols: int, rows: int) -> dict:
     if own:
         session.on_close.append(lambda: remove_tab_entry(own, token, kind))
     return session.describe()
+
+
+def _forget_when_done(session: terminal.Session) -> None:
+    def wait() -> None:
+        while session.alive and session.id in terminal.SESSIONS:
+            time.sleep(1.0)
+        agent_lookup.forget()
+        _cache["value"] = None
+        claude_code._cache["value"] = None
+    threading.Thread(target=wait, name=f"install-{session.id}", daemon=True).start()
+
+
+def install_tab(kind: str, cols: int, rows: int) -> dict:
+    if kind not in TITLES:
+        raise CommandError(f"No agent program called {kind}; the kinds are {', '.join(TITLES)}", 400)
+    env = terminal.base_env()
+    argv = agent_lookup.install_argv(kind, env)
+    if not argv:
+        raise CommandError(f"formsculpt has no install command for {TITLES[kind]} on this computer", 400)
+    title = f"Install {TITLES[kind]}"
+    running = next((s for s in terminal.SESSIONS.values() if s.kind == "shell" and s.alive and s.title == title), None)
+    if running is not None:
+        return running.describe()
+    line = agent_lookup.install(kind)
+    try:
+        session = terminal.open_session(str(Path.home()), cols, rows, title, argv, env, "shell", f"$ {line}\r\n")
+    except OSError as exc:
+        raise CommandError(f"{title} could not start: {exc}", 500) from None
+    _forget_when_done(session)
+    return session.describe() | {"install": line}

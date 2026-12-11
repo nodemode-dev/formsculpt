@@ -1484,5 +1484,11 @@
  "This sculpt has changes that are not saved. Save them first?": "Tác phẩm điêu khắc này có thay đổi chưa lưu. Lưu trước?",
  "Third-party notices": "Thông báo của bên thứ ba",
  "Loading the notices...": "Đang tải thông báo...",
- "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "Không thể tải thông báo. THIRD-PARTY-NOTICES.txt bên cạnh ứng dụng có cùng nội dung."
+ "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "Không thể tải thông báo. THIRD-PARTY-NOTICES.txt bên cạnh ứng dụng có cùng nội dung.",
+ "Install Claude Code": "Cài đặt Claude Code",
+ "Install Codex": "Cài đặt Codex",
+ "Install Cursor": "Cài đặt Cursor",
+ "Install Antigravity": "Cài đặt Antigravity",
+ "Install Grok": "Cài đặt Grok",
+ "Runs the maker's own installer for this program in a new terminal tab of the dock, with its command shown.": "Chạy trình cài đặt của nhà phát triển chương trình này trong một tab mới của terminal dock, kèm hiển thị lệnh."
 }

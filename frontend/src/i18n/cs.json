@@ -1484,5 +1484,11 @@
  "This sculpt has changes that are not saved. Save them first?": "Tato socha obsahuje neuložené změny. Chcete je nejprve uložit?",
  "Third-party notices": "Oznámení třetích stran",
  "Loading the notices...": "Načítání oznámení...",
- "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "Oznámení se nepodařilo načíst. Stejný text obsahuje soubor THIRD-PARTY-NOTICES.txt vedle aplikace."
+ "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "Oznámení se nepodařilo načíst. Stejný text obsahuje soubor THIRD-PARTY-NOTICES.txt vedle aplikace.",
+ "Install Claude Code": "Nainstalovat Claude Code",
+ "Install Codex": "Nainstalovat Codex",
+ "Install Cursor": "Nainstalovat Cursor",
+ "Install Antigravity": "Nainstalovat Antigravity",
+ "Install Grok": "Nainstalovat Grok",
+ "Runs the maker's own installer for this program in a new terminal tab of the dock, with its command shown.": "Spustí instalátor od výrobce tohoto programu na nové kartě doku terminálu a zobrazí jeho příkaz."
 }

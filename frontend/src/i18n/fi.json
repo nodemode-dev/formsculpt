@@ -1484,5 +1484,11 @@
  "This sculpt has changes that are not saved. Save them first?": "Tässä veistoksessa on tallentamattomia muutoksia. Tallennetaanko ne ensin?",
  "Third-party notices": "Kolmannen osapuolen ilmoitukset",
  "Loading the notices...": "Ladataan ilmoituksia...",
- "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "Ilmoituksia ei voitu ladata. Sovelluksen vieressä oleva THIRD-PARTY-NOTICES.txt sisältää saman tekstin."
+ "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "Ilmoituksia ei voitu ladata. Sovelluksen vieressä oleva THIRD-PARTY-NOTICES.txt sisältää saman tekstin.",
+ "Install Claude Code": "Asenna Claude Code",
+ "Install Codex": "Asenna Codex",
+ "Install Cursor": "Asenna Cursor",
+ "Install Antigravity": "Asenna Antigravity",
+ "Install Grok": "Asenna Grok",
+ "Runs the maker's own installer for this program in a new terminal tab of the dock, with its command shown.": "Suorittaa tämän ohjelman valmistajan oman asennusohjelman päätetelakan uudessa välilehdessä ja näyttää sen komennon."
 }

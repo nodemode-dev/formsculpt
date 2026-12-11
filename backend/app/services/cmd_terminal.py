@@ -79,3 +79,10 @@ def agents_status(fresh: bool | None = None) -> dict:
          description="Starts Codex, Cursor, Antigravity or Grok in a terminal tab of formsculpt's dock, connected to formsculpt's MCP tools with a token that ends when the tab closes. The window only.")
 def open_agent(kind: str, cols: int | None = None, rows: int | None = None) -> dict:
     return agent_programs.open_terminal(kind, max(10, min(int(cols or 100), 500)), max(4, min(int(rows or 30), 200)))
+
+
+@command("terminal.install", "Install an Agent Program", {"kind": {"type": "string", "description": "claude, codex, cursor, antigravity or grok"},
+                                                           "cols": {"type": "integer"}, "rows": {"type": "integer"}},
+         description="Runs the maker's install command for Claude Code, Codex, Cursor, Antigravity or Grok on this computer in a new terminal tab of formsculpt's dock (PowerShell on Windows, the login shell elsewhere), the command shown first. The window only.")
+def install_agent(kind: str, cols: int | None = None, rows: int | None = None) -> dict:
+    return agent_programs.install_tab(kind, max(10, min(int(cols or 100), 500)), max(4, min(int(rows or 30), 200)))

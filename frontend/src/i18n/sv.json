@@ -1484,5 +1484,11 @@
  "This sculpt has changes that are not saved. Save them first?": "Den här skulpturen har ändringar som inte har sparats. Vill du spara dem först?",
  "Third-party notices": "Meddelanden från tredje part",
  "Loading the notices...": "Läser in meddelandena...",
- "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "Meddelandena kunde inte läsas in. THIRD-PARTY-NOTICES.txt bredvid appen innehåller samma text."
+ "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "Meddelandena kunde inte läsas in. THIRD-PARTY-NOTICES.txt bredvid appen innehåller samma text.",
+ "Install Claude Code": "Installera Claude Code",
+ "Install Codex": "Installera Codex",
+ "Install Cursor": "Installera Cursor",
+ "Install Antigravity": "Installera Antigravity",
+ "Install Grok": "Installera Grok",
+ "Runs the maker's own installer for this program in a new terminal tab of the dock, with its command shown.": "Kör tillverkarens eget installationsprogram för det här programmet i en ny flik i terminaldockan, med kommandot synligt."
 }

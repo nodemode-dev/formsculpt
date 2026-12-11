@@ -1484,5 +1484,11 @@
  "This sculpt has changes that are not saved. Save them first?": "此雕塑有未保存的更改。要先保存吗？",
  "Third-party notices": "第三方声明",
  "Loading the notices...": "正在加载声明...",
- "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "无法加载声明。应用旁边的 THIRD-PARTY-NOTICES.txt 包含相同的文本。"
+ "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "无法加载声明。应用旁边的 THIRD-PARTY-NOTICES.txt 包含相同的文本。",
+ "Install Claude Code": "安装 Claude Code",
+ "Install Codex": "安装 Codex",
+ "Install Cursor": "安装 Cursor",
+ "Install Antigravity": "安装 Antigravity",
+ "Install Grok": "安装 Grok",
+ "Runs the maker's own installer for this program in a new terminal tab of the dock, with its command shown.": "在终端面板的新标签页中运行该程序厂商自己的安装程序，并显示其命令。"
 }

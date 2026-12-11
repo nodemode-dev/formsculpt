@@ -1484,5 +1484,11 @@
  "This sculpt has changes that are not saved. Save them first?": "Bu heykelde kaydedilmemiş değişiklikler var. Önce kaydedilsin mi?",
  "Third-party notices": "Üçüncü taraf bildirimleri",
  "Loading the notices...": "Bildirimler yükleniyor...",
- "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "Bildirimler yüklenemedi. Uygulamanın yanındaki THIRD-PARTY-NOTICES.txt aynı metni içerir."
+ "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "Bildirimler yüklenemedi. Uygulamanın yanındaki THIRD-PARTY-NOTICES.txt aynı metni içerir.",
+ "Install Claude Code": "Claude Code kurulumu",
+ "Install Codex": "Codex kurulumu",
+ "Install Cursor": "Cursor kurulumu",
+ "Install Antigravity": "Antigravity kurulumu",
+ "Install Grok": "Grok kurulumu",
+ "Runs the maker's own installer for this program in a new terminal tab of the dock, with its command shown.": "Bu programın yapımcısının kendi yükleyicisini terminal panelinde yeni bir sekmede, komutunu göstererek çalıştırır."
 }

@@ -1484,5 +1484,11 @@
  "This sculpt has changes that are not saved. Save them first?": "У цій скульптурі є незбережені зміни. Спершу зберегти їх?",
  "Third-party notices": "Повідомлення третіх сторін",
  "Loading the notices...": "Завантаження повідомлень...",
- "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "Не вдалося завантажити повідомлення. Той самий текст містить файл THIRD-PARTY-NOTICES.txt поруч із застосунком."
+ "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "Не вдалося завантажити повідомлення. Той самий текст містить файл THIRD-PARTY-NOTICES.txt поруч із застосунком.",
+ "Install Claude Code": "Встановити Claude Code",
+ "Install Codex": "Встановити Codex",
+ "Install Cursor": "Встановити Cursor",
+ "Install Antigravity": "Встановити Antigravity",
+ "Install Grok": "Встановити Grok",
+ "Runs the maker's own installer for this program in a new terminal tab of the dock, with its command shown.": "Запускає інсталятор від розробника цієї програми в новій вкладці панелі термінала й показує його команду."
 }

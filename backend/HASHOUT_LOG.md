@@ -790,3 +790,9 @@ Read through for this release: the shell tab's command is the shell alone, with 
 - kind: fix
 - logged: v1.37.0 · 2026-12-11
 Chat passed the person's message (with the window's context) as the word after `-p`. Through cmd.exe that word was refused whenever it held `% & | < > ^ ( ) ! "` or a line break, so ordinary sculpting requests ("make it 50% taller") did not run on a Windows Claude Code installed as a `.cmd`, and anywhere a long message was bound by the command line's length. Now `claude -p` gets no message word: the message is written to its standard input, which is closed after it, and `-p` reads it from there. The words left are the app's own, which the file route of the entry above makes safe.
+
+### app/services/agent_programs.py, cmd_terminal.py, terminal.py · terminal.install, the Install buttons' engine side
+- refers-to: app/services/agent_programs.py :: TITLES, _forget_when_done, install_tab; app/services/cmd_terminal.py :: install_agent; app/services/terminal.py :: Session.banner, open_session, restart
+- kind: feat
+- logged: v1.37.0 · 2026-12-11
+`terminal.install {kind, cols, rows}` opens a shell-kind tab titled "Install <Program>" in the home folder that runs `agent_lookup.install_argv(kind)`: the maker's line through PowerShell on Windows (an .exe, so cmd.exe reads none of it), through the login shell elsewhere. A kind with no line on this system, or no such kind, is refused with 400; a second click while the same install tab runs returns that tab. The tab starts with `$ <line>` as its first output (`banner`), kept in the scrollback so every attach shows the command, and written again after a restart clears the screen. When the tab ends or closes the finder and both status caches are cleared, so the dock's next `terminal.agents` sees the new program. It is a `terminal.*` service command, so MCP never lists it.

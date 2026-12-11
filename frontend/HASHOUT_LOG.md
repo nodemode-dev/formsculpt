@@ -1697,3 +1697,9 @@ Every file of the folder copied whole from the family's 2.3.1, so `MANIFEST.json
 - kind: feat
 - logged: v1.37.0 · 2026-12-11
 The adapter's kind union is `'antigravity' | 'grok'` and `tabs().builtin` lists `grok`, so the dock shows Grok's head button and More agents row when `terminal.agents` reports it; `terminal.open('grok')` goes to `terminal.agent` like the other programs. The home side panel's Agents row names the five programs; the string is product names, so every table keeps it as written.
+
+### src/dock-adapter.ts · install and the Install commands
+- refers-to: src/dock-adapter.ts :: adapter().install, registerDock (agent.install.*); src/i18n/*.json
+- kind: feat
+- logged: v1.37.0 · 2026-12-11
+The adapter's `install(kind, {cols, rows})` calls `terminal.install` and returns the tab record, so the dock shows its Install buttons (More agents rows and Claude Code's not-installed note), attaches the tab, and opens the program once the tab ends and the program is found. The command catalogue gets Install Claude Code, Codex, Cursor, Antigravity and Grok (`agent.install.<kind>`, group Window), which call `dock.install`; the five share one description. Six new strings, translated in all 23 tables; product names stay as written.

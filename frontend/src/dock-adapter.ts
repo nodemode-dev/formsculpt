@@ -104,6 +104,7 @@ function adapter(host: DockHost, dock: () => Dock<Program>): DockAdapter<Program
       close: async (id) => { await api.cmd('terminal.close', { id }); },
       channel: (id) => socketChannel(id),
     },
+    install: (kind, o) => api.cmd<DockTerminal<Program>>('terminal.install', { kind, cols: o.cols, rows: o.rows }),
     agentStatus: async () => {
       try {
         return await api.cmd<DockAgentStatus<Program>>('terminal.agents');
@@ -181,6 +182,11 @@ export function registerDock(host: DockHost): Dock<Program> {
       description: 'Opens the Chat tab, where Claude answers in plain language and works through formsculpt\'s tools.',
       run: () => void dock.show('chat'),
     },
+    { id: 'agent.install.claude', label: 'Install Claude Code', group: 'Window', enabled: why, description: 'Runs the maker\'s own installer for this program in a new terminal tab of the dock, with its command shown.', run: () => void dock.install('claude') },
+    { id: 'agent.install.codex', label: 'Install Codex', group: 'Window', enabled: why, description: 'Runs the maker\'s own installer for this program in a new terminal tab of the dock, with its command shown.', run: () => void dock.install('codex') },
+    { id: 'agent.install.cursor', label: 'Install Cursor', group: 'Window', enabled: why, description: 'Runs the maker\'s own installer for this program in a new terminal tab of the dock, with its command shown.', run: () => void dock.install('cursor') },
+    { id: 'agent.install.antigravity', label: 'Install Antigravity', group: 'Window', enabled: why, description: 'Runs the maker\'s own installer for this program in a new terminal tab of the dock, with its command shown.', run: () => void dock.install('antigravity') },
+    { id: 'agent.install.grok', label: 'Install Grok', group: 'Window', enabled: why, description: 'Runs the maker\'s own installer for this program in a new terminal tab of the dock, with its command shown.', run: () => void dock.install('grok') },
   );
 
   if (host.available()) {

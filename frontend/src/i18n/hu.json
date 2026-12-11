@@ -1484,5 +1484,11 @@
  "This sculpt has changes that are not saved. Save them first?": "Ebben a szoborban nem mentett módosítások vannak. Menti őket előbb?",
  "Third-party notices": "Harmadik felek közleményei",
  "Loading the notices...": "A közlemények betöltése...",
- "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "A közleményeket nem sikerült betölteni. Az alkalmazás melletti THIRD-PARTY-NOTICES.txt ugyanezt a szöveget tartalmazza."
+ "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "A közleményeket nem sikerült betölteni. Az alkalmazás melletti THIRD-PARTY-NOTICES.txt ugyanezt a szöveget tartalmazza.",
+ "Install Claude Code": "Claude Code telepítése",
+ "Install Codex": "Codex telepítése",
+ "Install Cursor": "Cursor telepítése",
+ "Install Antigravity": "Antigravity telepítése",
+ "Install Grok": "Grok telepítése",
+ "Runs the maker's own installer for this program in a new terminal tab of the dock, with its command shown.": "Lefuttatja a program készítőjének saját telepítőjét a terminálpanel egy új lapján, a parancsot is megmutatva."
 }

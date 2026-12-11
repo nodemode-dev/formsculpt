@@ -1484,5 +1484,11 @@
  "This sculpt has changes that are not saved. Save them first?": "งานปั้นนี้มีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก ต้องการบันทึกก่อนหรือไม่",
  "Third-party notices": "ประกาศของบุคคลที่สาม",
  "Loading the notices...": "กำลังโหลดประกาศ...",
- "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "โหลดประกาศไม่ได้ THIRD-PARTY-NOTICES.txt ที่อยู่ข้างแอปมีข้อความเดียวกัน"
+ "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "โหลดประกาศไม่ได้ THIRD-PARTY-NOTICES.txt ที่อยู่ข้างแอปมีข้อความเดียวกัน",
+ "Install Claude Code": "ติดตั้ง Claude Code",
+ "Install Codex": "ติดตั้ง Codex",
+ "Install Cursor": "ติดตั้ง Cursor",
+ "Install Antigravity": "ติดตั้ง Antigravity",
+ "Install Grok": "ติดตั้ง Grok",
+ "Runs the maker's own installer for this program in a new terminal tab of the dock, with its command shown.": "เรียกใช้ตัวติดตั้งของผู้ผลิตโปรแกรมนี้ในแท็บใหม่ของด็อกเทอร์มินัล พร้อมแสดงคำสั่ง"
 }
