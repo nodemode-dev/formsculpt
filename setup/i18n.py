@@ -5,6 +5,7 @@
 
 English is the source and the key: every table frontend/src/i18n/<code>.json maps an English string to its
 translation. Regional variants (es-MX, fr-CA) keep only the words that differ from their parent.
+The shared dock (frontend/src/dock) is read from its STRINGS table, never by the patterns, whose matches there are key names.
 """
 
 import json
@@ -35,6 +36,16 @@ CALLS = [
     re.compile(r"\bdef\(\s*'((?:[^'\\]|\\.)+)'"),
 ]
 RUST_LABEL = re.compile(r'^\s*label:\s*"([^"]+)"', re.M)
+DOCK = SRC / "dock"
+DOCK_TABLE = re.compile(r"^export const STRINGS = \{\n(.*?)^\} as const;", re.M | re.S)
+DOCK_ENTRY = re.compile(r"^\s*\w+:\s*(?:'((?:[^'\\]|\\.)*)'|\"((?:[^\"\\]|\\.)*)\"),?\s*$", re.M)
+
+
+def dock_strings() -> set[str]:
+    table = DOCK_TABLE.search((DOCK / "strings.ts").read_text(encoding="utf-8"))
+    if not table:
+        raise SystemExit("[formsculpt] frontend/src/dock/strings.ts has no STRINGS table")
+    return {(m.group(1) if m.group(1) is not None else m.group(2)).replace("\\'", "'").replace('\\"', '"') for m in DOCK_ENTRY.finditer(table.group(1))}
 
 
 def looks_like_text(s: str) -> bool:
@@ -50,7 +61,7 @@ def looks_like_text(s: str) -> bool:
 def extract() -> int:
     found: set[str] = set()
     for f in sorted(SRC.rglob("*.ts")):
-        if "i18n" in f.parts:
+        if "i18n" in f.parts or f.is_relative_to(DOCK):
             continue
         text = f.read_text(encoding="utf-8")
         for rx in CALLS:
@@ -58,6 +69,7 @@ def extract() -> int:
                 s = m.group(m.lastindex or 1).replace("\\'", "'")
                 if looks_like_text(s):
                     found.add(s.strip())
+    found |= dock_strings()
     for f in sorted(REGISTRY.glob("*.rs")):
         for m in RUST_LABEL.finditer(f.read_text(encoding="utf-8")):
             found.add(m.group(1))

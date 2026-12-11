@@ -17,3 +17,11 @@ The owner's decision for every app: a Windows engine is packaged with no console
 - kind: rationale
 - logged: v1.25.0 · 2026-11-20
 `./formsculpt agents check` already compared every file of `frontend/src/dock` with the hashes in its `MANIFEST.json`; a folder copied whole from an older or newer release passed that, since its manifest matches its own files. It now also says when the manifest's version is not `DOCK_VERSION` (2.2.1, FormFabric's shape), so the app and the module it was built for cannot drift apart unseen. The CI's engine job runs this check (workflow, same version).
+
+## formsculpt 1.38.0 · the dock's own English in strings.json, Grok in agents install
+
+### i18n.py · the dock is read from its STRINGS table
+- refers-to: setup/i18n.py :: DOCK, DOCK_TABLE, DOCK_ENTRY, dock_strings, extract
+- kind: rationale
+- logged: v1.38.0 · 2026-12-11
+`./formsculpt i18n extract` ran its patterns over `frontend/src/dock` like any other folder. There `title:` and `label:` hold key names (`tour.ts` steps name `tourAskTitle`, `chat.ts` modes `modeAsk`), so eleven key names went into `strings.json` as interface text, while the dock's sentences, which it passes to the app's `t()` as `STRINGS` values, were missed. Since the shared dock arrived (1.22.0) `strings.json` had been kept by hand around that, and it held four strings no code shows any longer (Small and Large from the old panel size, and two dock sentences with `{noun}` already filled in). The extractor now skips every file under `src/dock` and adds the values of `export const STRINGS = { ... } as const;` in `dock/strings.ts`, as written, `{placeholders}` included, which is the English the adapter's `t: (_key, english) => t(english)` looks up. It stops with a message when that table is not found, since a silent miss would drop the dock's 98 entries. `strings.json` was then written by the extractor; a second run changes nothing. 77 of those sentences have no row in the language tables yet, so `i18n check` shows 1513 of 1590.
