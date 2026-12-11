@@ -1683,3 +1683,11 @@ Removed from `refreshExpanded`: `this.fillExpanded(m, ex);` and the whole-buffer
 3. The agent question shows who asks ("Outside agent: name"), the tool and every argument, with Decline, Allow, and Always for this tool when the service offers it. Its buttons do nothing for the first second so a click meant for something else cannot answer it. It answers by question id.
 
 Removed from window-key.ts: the bodyless `fetch('/api/window/key', { method: 'POST' })` claim and the pathless `POST /api/window/ticket`; from agent-link.ts: the single `{ allow }` answer.
+
+## formsculpt 1.37.0 · the Form suite
+
+### src/dock · the shared dock module is 2.3.1
+- refers-to: src/dock (all files); setup/agents.py :: DOCK, DOCK_VERSION; agents/manifest.json :: dock.tabs; backend app/services/agent_programs.py :: CONTRACT
+- kind: feat
+- logged: v1.37.0 · 2026-12-11
+Every file of the folder copied whole from the family's 2.3.1, so `MANIFEST.json` lists 15 of 15 matching. Over 2.2.1 it adds Grok as a known kind (`agents.ts`, its picture in `icons.ts`), an Install button in a missing program's More agents row and in Claude Code's not-installed note when the adapter gives `install`, Claude Code as the tab the dock opens on when it has no tab and Chat was not the last one shown, and four words (`grok`, `install`, `installing`, `installed`) with `programMissing`, `notInstalled` and the guide's two sentences reworded. 2.3.1 gives both Install buttons `classes.button` too. The module's sentences are still not in this app's language tables (the adapter passes the English through `t`, which falls back to it), so no table changed. `DOCK_VERSION`, the engine's `CONTRACT` and the dock tab list (now with `grok`) follow.
