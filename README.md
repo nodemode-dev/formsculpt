@@ -11,12 +11,12 @@
 </p>
 
 <p align="center">
-  <img alt="version 1.37.0" src="https://img.shields.io/badge/version-1.37.0-eef0f4?style=flat-square">
+  <img alt="version 1.38.0" src="https://img.shields.io/badge/version-1.38.0-eef0f4?style=flat-square">
   <img alt="Rust" src="https://img.shields.io/badge/rust-1.99.1-f97316?style=flat-square&logo=rust&logoColor=white">
   <img alt="TypeScript" src="https://img.shields.io/badge/typescript-vite-3178c6?style=flat-square">
   <img alt="macOS, Windows, Linux" src="https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-native-2f7bf5?style=flat-square">
   <img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache--2.0-3a3a3a?style=flat-square">
-  <img alt="Status: Live - v1.37.0" src="https://img.shields.io/badge/status-Live%20--%20v1.37.0-2ea043?style=flat-square">
+  <img alt="Status: Live - v1.38.0" src="https://img.shields.io/badge/status-Live%20--%20v1.38.0-2ea043?style=flat-square">
 </p>
 
 <p align="center">
@@ -106,7 +106,7 @@ FormSculpt opens on **Home**: your recent sculpts with previews, ten starting me
 
 ```sh
 ./formsculpt mcp                       # MCP server on stdio for Claude Code, Codex, Cursor, Antigravity and Grok
-./formsculpt agents install            # register FormSculpt with Claude Code, Codex, Cursor and Antigravity
+./formsculpt agents install            # register FormSculpt with Claude Code, Codex, Cursor, Antigravity and Grok
 ./formsculpt agents install --dry-run  # say what install would change, and change nothing
 ./formsculpt agents sync               # refresh the skill's tool reference, its .agents/skills mirror and agents/manifest.json
 ./formsculpt agents check              # validate the kit: mirror, skills, MCP configs, manifest, dock module
