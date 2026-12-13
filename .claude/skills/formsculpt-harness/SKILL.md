@@ -4,7 +4,7 @@ description: "Guides work on formsculpt, the Form-family 3D sculpting app by nod
 license: Apache-2.0
 metadata:
   nodemode.author: nodemode-ai
-  nodemode.pack-version: "0.2.0"
+  nodemode.pack-version: "0.3.0"
 ---
 
 # Formsculpt Harness

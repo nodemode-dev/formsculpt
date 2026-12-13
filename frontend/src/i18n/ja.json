@@ -1,4 +1,10 @@
 {
+ "Symmetry line": "対称線",
+ "Surface cursor": "サーフェスカーソル",
+ "Brush reach": "ブラシの影響範囲",
+ "Show Symmetry Line": "対称線を表示",
+ "Show Surface Cursor": "サーフェスカーソルを表示",
+ "Show Brush Reach": "ブラシの影響範囲を表示",
  "1 level": "1レベル",
  "2 levels": "2レベル",
  "3 levels": "3レベル",

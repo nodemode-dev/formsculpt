@@ -190,8 +190,48 @@ vec3 envAt(vec3 d, float lod) {
 ${TONE_GLSL}
 uniform float uImage;
 uniform sampler2D uMatcap;
+uniform float uGuide;
+uniform int uGuideCount;
+uniform vec3 uGuideAt[16];
+uniform float uGuideRadius;
+uniform float uGuideRing;
+uniform float uGuideReach;
+uniform float uGuideFall[17];
+uniform vec3 uGuideColor;
+uniform int uSymCount;
+uniform vec4 uSymPlane[8];
+uniform vec3 uSymSide[8];
+uniform vec3 uSymColor[8];
+uniform vec3 uSymCenter;
 out vec4 outColor;
 const float PI = 3.14159265;
+vec3 guides(vec3 col) {
+  vec3 rel = vWorld - uSymCenter;
+  for (int i = 0; i < 8; i++) if (i < uSymCount) {
+    if (uSymPlane[i].w > 0.5 && dot(rel, uSymSide[i]) < 0.0) continue;
+    float d = dot(rel, uSymPlane[i].xyz);
+    float line = 1.0 - smoothstep(0.6, 1.6, abs(d) / max(fwidth(d), 1e-7));
+    col = mix(col, uSymColor[i], line * 0.9);
+  }
+  float weight = 0.0;
+  float mark = 0.0;
+  for (int i = 0; i < 16; i++) if (i < uGuideCount) {
+    float d = distance(vWorld, uGuideAt[i]);
+    float px = max(fwidth(d), 1e-7);
+    float t = d / uGuideRadius;
+    if (t < 1.0) {
+      float x = t * 16.0;
+      int k = int(floor(x));
+      weight = max(weight, mix(uGuideFall[k], uGuideFall[min(k + 1, 16)], fract(x)));
+    }
+    float ring = 1.0 - smoothstep(0.7, 1.7, abs(d - uGuideRadius) / px);
+    float pin = 1.0 - smoothstep(2.5, 3.5, d / px);
+    mark = max(mark, max(ring, pin) * (i == 0 ? 1.0 : 0.6));
+  }
+  if (uGuideReach > 0.5) col = mix(col, uGuideColor, clamp(weight, 0.0, 1.0) * 0.5 * (1.0 - clamp(vMask, 0.0, 1.0)));
+  if (uGuideRing > 0.5) col = mix(col, uGuideColor, mark);
+  return col;
+}
 vec3 light(vec3 n, vec3 v, vec3 l, vec3 radiance, vec3 albedo, float rough, float metal) {
   vec3 h = normalize(l + v);
   float ndl = max(dot(n, l), 0.0);
@@ -325,6 +365,7 @@ void main() {
   // Emissive paint glows in its own colour whatever the light or matcap.
   if (uPainted > 0.5 && vFx.y > 0.0) col = mix(col, pow(albedo, vec3(1.0 / 2.2)) * 1.15, clamp(vFx.y, 0.0, 1.0));
   col = mix(col, col * vec3(0.32, 0.34, 0.4), clamp(vMask, 0.0, 1.0) * 0.85);
+  if (uGuide > 0.5) col = guides(col);
   // An additive material is drawn with additive blending after everything else, scaled by its opacity.
   // With screen-space reflections on (drawing offscreen, never in X-ray), alpha carries the reflectivity instead; an
   // additive surface adds none.
@@ -1241,9 +1282,31 @@ export class GlRenderer {
     const blendAt = gl.getUniformLocation(this.meshProgram, 'uBlend');
     const opacityAt = gl.getUniformLocation(this.meshProgram, 'uOpacity');
     const flatAt = gl.getUniformLocation(this.meshProgram, 'uFlat');
+    const guideAt = gl.getUniformLocation(this.meshProgram, 'uGuide');
+    const g = this.guides;
+    if (g) {
+      const u = (name: string): WebGLUniformLocation | null => gl.getUniformLocation(this.meshProgram, name);
+      const count = Math.min(16, Math.floor(g.at.length / 3));
+      gl.uniform1i(u('uGuideCount'), count);
+      if (count) gl.uniform3fv(u('uGuideAt'), new Float32Array(g.at.slice(0, count * 3)));
+      gl.uniform1f(u('uGuideRadius'), Math.max(1e-6, g.radius));
+      gl.uniform1f(u('uGuideRing'), g.ring ? 1 : 0);
+      gl.uniform1f(u('uGuideReach'), g.reach ? 1 : 0);
+      gl.uniform1fv(u('uGuideFall'), new Float32Array(Array.from({ length: 17 }, (_, i) => g.fall[i] ?? 0)));
+      gl.uniform3f(u('uGuideColor'), ...g.color);
+      const planes = g.planes.slice(0, 8);
+      gl.uniform1i(u('uSymCount'), planes.length);
+      if (planes.length) {
+        gl.uniform4fv(u('uSymPlane'), new Float32Array(planes.flatMap((p) => [...p.normal, p.side ? 1 : 0])));
+        gl.uniform3fv(u('uSymSide'), new Float32Array(planes.flatMap((p) => p.side ?? [0, 0, 0])));
+        gl.uniform3fv(u('uSymColor'), new Float32Array(planes.flatMap((p) => p.color)));
+      }
+      gl.uniform3f(u('uSymCenter'), ...g.center);
+    }
     let adding = false;
     for (const [id, m] of order) {
       gl.uniformMatrix4fv(model, false, this.previews.get(id) ?? IDENTITY);
+      gl.uniform1f(guideAt, g && id === this.active ? 1 : 0);
       const mat = this.materials.get(id);
       if (!adding && !this.xray && mat?.blend === 'additive') {
         adding = true;
@@ -1372,6 +1435,13 @@ export class GlRenderer {
   /** Darkens the objects that are not active by this share (0 to 0.9), so the active one stands out. */
   setDimOthers(share: number): void {
     this.dimOthers = Math.max(0, Math.min(0.9, share));
+  }
+
+  private guides: Guides | null = null;
+
+  /** Draws the brush and symmetry guides on the active object, or none. */
+  setGuides(g: Guides | null): void {
+    this.guides = g;
   }
 
   /** Draws every object see-through. */
@@ -1896,6 +1966,19 @@ void main() {
   if (alpha < 0.004) discard;
   outColor = vec4(color, alpha);
 }`;
+
+/** What the active object shows while sculpting: the brush's dab centres (the pointer's first, then its symmetry copies)
+ * with its reach and the falloff weights it gives (17, centre to rim), and the symmetry planes it mirrors across. */
+export interface Guides {
+  at: number[];
+  radius: number;
+  ring: boolean;
+  reach: boolean;
+  fall: number[];
+  color: [number, number, number];
+  planes: { normal: [number, number, number]; side: [number, number, number] | null; color: [number, number, number] }[];
+  center: [number, number, number];
+}
 
 /** The viewport's backdrop: a vertical studio gradient (with a vignette) or a flat colour, and the floor grid. */
 export interface Backdrop {
