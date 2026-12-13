@@ -2,6 +2,15 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.38.1 · 2026-12-13
+
+Symmetry sculpts both sides alike: Grab with Mirror X no longer tears the side you grab.
+
+### Fixed
+
+- Grab and Elastic with Mirror X (or any symmetry) moved the mesh near the mirror plane unevenly: the side you grabbed tore into thin spikes while the other side moved smoothly, because each mirror copy's pull overwrote the other where they overlap. The copies' pulls are now blended, so both sides move as mirror images and the middle stays on the plane (issue 26).
+- The other sculpting brushes with symmetry now work out every mirror copy from the same surface, so strokes on or near the plane come out exactly mirrored instead of slightly different on each side.
+
 ## 1.38.0 · 2026-12-11
 
 Grok Build gets FormSculpt from `./formsculpt agents install`, and the string extractor reads the terminal dock's own English.

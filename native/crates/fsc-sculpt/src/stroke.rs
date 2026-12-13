@@ -433,9 +433,13 @@ impl Stroke {
                 self.snake_prev = Some(c);
                 continue;
             }
-            for k in 0..self.transforms.len() {
-                let m = self.transforms[k];
-                self.dab(object, k, self.settings.symmetry.place(m, c), pressure.clamp(0.0, 1.0));
+            if self.transforms.len() > 1 && self.settings.kind.moves_vertices() {
+                self.mirrored_dabs(object, c, pressure.clamp(0.0, 1.0));
+            } else {
+                for k in 0..self.transforms.len() {
+                    let m = self.transforms[k];
+                    self.dab(object, k, self.settings.symmetry.place(m, c), pressure.clamp(0.0, 1.0));
+                }
             }
             self.dabs += 1;
         }
@@ -742,6 +746,38 @@ impl Stroke {
         self.nudge_surface = Some((surface, tree));
         self.finish_dab(object, &found);
         self.found = found;
+    }
+
+    /// One dab and its symmetry copies, each worked out from the same surface and the moves added, so the copies where
+    /// they overlap at a mirror plane come out as exact mirror images whatever order they run in.
+    fn mirrored_dabs(&mut self, object: &mut Object, c: Vec3, pressure: f32) {
+        let reach = self.dab_radius(pressure) * (1.0 + self.settings.offset.abs()) * 1.001;
+        let mut region = Vec::new();
+        for k in 0..self.transforms.len() {
+            let mut found = Vec::new();
+            object.bvh.vertices_in_sphere(&object.mesh, self.settings.symmetry.place(self.transforms[k], c), reach, &mut found);
+            region.extend(found);
+        }
+        region.sort_unstable();
+        region.dedup();
+        let mut ring = Vec::new();
+        object.topology.ring_vertices(&region, &mut ring);
+        let base: Vec<([f32; 3], [f32; 3])> = ring.iter().map(|&v| (object.mesh.positions[v as usize], object.mesh.normals[v as usize])).collect();
+        let mut sum = vec![Vec3::ZERO; ring.len()];
+        for k in 0..self.transforms.len() {
+            let m = self.transforms[k];
+            self.dab(object, k, self.settings.symmetry.place(m, c), pressure);
+            for (i, &v) in ring.iter().enumerate() {
+                let (p0, n0) = base[i];
+                sum[i] += object.mesh.position(v) - Vec3::from_array(p0);
+                object.mesh.positions[v as usize] = p0;
+                object.mesh.normals[v as usize] = n0;
+            }
+        }
+        for (i, &v) in ring.iter().enumerate() {
+            object.mesh.positions[v as usize] = (Vec3::from_array(base[i].0) + sum[i]).to_array();
+        }
+        object.topology.update_normals(&mut object.mesh, &ring);
     }
 
     fn dab(&mut self, object: &mut Object, copy: usize, center: Vec3, pressure: f32) {
@@ -1115,19 +1151,29 @@ impl Stroke {
 
     fn apply_grab(&mut self, object: &mut Object, delta: Vec3, pressure: f32) {
         let Some(grab) = self.grab.take() else { return };
-        let mut touched = Vec::new();
         let amount = self.settings.strength.max(0.05) * pressure.max(0.05) * 2.0;
+        let mut blend: VertexMap<(Vec3, f32, Vec3)> = VertexMap::default();
         for (m, list) in &grab.copies {
             let d = *m * delta;
             let centre = self.settings.symmetry.place(*m, grab.anchor);
             for &(v, w, p0) in list {
-                let moved = if grab.kelvin { kelvinlet(p0 - centre, d * (w * amount).min(1.0), self.settings.radius) } else { d * (w * amount).min(1.0) };
-                object.mesh.positions[v as usize] = (p0 + moved).to_array();
-                touched.push(v);
+                let (moved, share) = if grab.kelvin {
+                    (kelvinlet(p0 - centre, d * (w * amount).min(1.0), self.settings.radius), self.settings.falloff.weight(p0.distance(centre) / self.settings.radius).max(1e-4))
+                } else {
+                    let a = (w * amount).min(1.0);
+                    (d * a, a.max(1e-6))
+                };
+                let entry = blend.entry(v).or_insert((Vec3::ZERO, 0.0, p0));
+                entry.0 += moved * share;
+                entry.1 += share;
             }
         }
+        let mut touched: Vec<u32> = blend.keys().copied().collect();
         touched.sort_unstable();
-        touched.dedup();
+        for &v in &touched {
+            let (sum, share, p0) = blend[&v];
+            object.mesh.positions[v as usize] = (p0 + sum / share).to_array();
+        }
         self.grab = Some(grab);
         self.finish_dab(object, &touched);
         object.refit_vertices(&touched);
