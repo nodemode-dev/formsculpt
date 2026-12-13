@@ -2,6 +2,18 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.39.0 · 2026-12-13
+
+See where symmetry mirrors and what the brush will touch: a symmetry line, a cursor that lies on the surface, and a preview of the brush's reach (issue 26).
+
+### Added
+
+- Symmetry line: where Mirror X's plane crosses the model, a thin red line is drawn on its surface, and with Radial (up to 8) a gold line along each sector's edge. It follows Local symmetry, hides behind the model like the surface does and keeps the same width at any zoom. On by default.
+- Surface cursor: a dot where the brush will land and a ring at the brush's size lying on the surface, with a matching dot and ring for every symmetry copy, so you can see each place a stroke will reach before you press. Over empty space the flat ring is shown as before. On by default.
+- Brush reach: the part of the surface the brush will move is tinted, strongest where the brush pulls hardest, following the falloff you chose (the drawn curve too) and fading where the model is masked. Off by default.
+- All three are switches beside Mirror X, commands in the palette and the Sculpt menu (Show Symmetry Line, Show Surface Cursor, Show Brush Reach) that can take a shortcut, and are remembered in this browser.
+- The six new words are translated in all 23 full languages (machine-written, not yet reviewed by native speakers).
+
 ## 1.38.1 · 2026-12-13
 
 Symmetry sculpts both sides alike: Grab with Mirror X no longer tears the side you grab.
