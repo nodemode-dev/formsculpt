@@ -1,4 +1,7 @@
 {
+ "Mirror Y": "Spejl Y",
+ "Mirror Z": "Spejl Z",
+ "Brush Reach": "Penslens rækkevidde",
  "Hold to Smooth": "Hold for Smooth",
  "Press the new keys, or a modifier key alone (Esc cancels)": "Tryk på de nye taster eller en ændringstast alene (Esc annullerer)",
  "While the key is held, a sculpting brush becomes Smooth; letting go gives the brush back.": "Mens tasten holdes nede, bliver en skulpturpensel til Smooth; når du slipper, får du penslen tilbage.",

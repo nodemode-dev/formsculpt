@@ -1,4 +1,7 @@
 {
+ "Mirror Y": "ミラー Y",
+ "Mirror Z": "ミラー Z",
+ "Brush Reach": "ブラシの影響範囲",
  "Hold to Smooth": "押している間スムーズ",
  "Press the new keys, or a modifier key alone (Esc cancels)": "新しいキー、または修飾キー単体を押してください(Escでキャンセル)",
  "While the key is held, a sculpting brush becomes Smooth; letting go gives the brush back.": "キーを押している間、スカルプトブラシがスムーズになり、離すと元のブラシに戻ります。",

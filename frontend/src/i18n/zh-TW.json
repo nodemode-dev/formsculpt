@@ -1,4 +1,7 @@
 {
+ "Mirror Y": "Y 鏡像",
+ "Mirror Z": "Z 鏡像",
+ "Brush Reach": "筆刷範圍",
  "Hold to Smooth": "按住平滑",
  "Press the new keys, or a modifier key alone (Esc cancels)": "請按下新的按鍵,或單獨按一個修飾鍵(Esc 取消)",
  "While the key is held, a sculpting brush becomes Smooth; letting go gives the brush back.": "按住該鍵時,雕刻筆刷變為平滑;放開後恢復原本的筆刷。",

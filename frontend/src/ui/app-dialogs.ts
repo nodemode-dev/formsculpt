@@ -110,6 +110,7 @@ export class ShortcutsDialog extends Dialog {
         this.render();
       });
       this.say(`${formatKeys(combo)} ${t('is used by')} ${t(this.commands.label(other))}. `, [re, no]);
+      this.render();
       return;
     }
     this.commands.setKeys(id, [combo]);

@@ -1,4 +1,7 @@
 {
+ "Mirror Y": "Miroir Y",
+ "Mirror Z": "Miroir Z",
+ "Brush Reach": "Portée du pinceau",
  "Hold to Smooth": "Maintenir pour lisser",
  "Press the new keys, or a modifier key alone (Esc cancels)": "Appuyez sur les nouvelles touches, ou sur une touche de modification seule (Échap pour annuler)",
  "While the key is held, a sculpting brush becomes Smooth; letting go gives the brush back.": "Tant que la touche est maintenue, le pinceau de sculpture devient Lisser ; en la relâchant, le pinceau revient.",

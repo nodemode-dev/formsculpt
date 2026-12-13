@@ -43,6 +43,14 @@ export interface StrokeResult {
 
 type Vec3 = [number, number, number];
 
+/** The engine's brush settings for the window's brush state (parse_brush in fsc-commands): what a stroke begins with,
+ * and what the Brush reach preview asks about, so the two always agree. */
+export function brushArgs(brush: BrushState, worldPerPixel: number, invert: boolean): Record<string, unknown> {
+  const radius = Math.max(1e-4, brush.worldRadius ?? brush.radiusPx * worldPerPixel);
+  const size = brush.dyntopoScreenPx !== null ? Math.max(1e-5, brush.dyntopoScreenPx * worldPerPixel) : brush.dyntopoSize;
+  return { brush: brush.brush, radius, strength: brush.strength, invert: brush.invert !== invert, falloff: brush.falloff, lazy: brush.lazy, symmetry: brush.symmetry, dyntopo: brush.dyntopo, dyntopo_size: size, ...(brush.paint ?? {}), ...(brush.alpha ?? {}), stroke: brush.stroke, ...(brush.falloffCurve ? { falloff_curve: brush.falloffCurve } : {}), pressure_gamma: brush.pressure.gamma, pressure_strength: brush.pressure.strength, pressure_size: brush.pressure.size, ...(brush.brush === 'layer' ? { height: radius * brush.layerHeight } : {}), ...brush.options };
+}
+
 /** Browser engine samples allowed in flight; newer pointer moves replace the held one, so a slow dab never queues. */
 const MAX_IN_FLIGHT = 2;
 
@@ -197,13 +205,7 @@ export class StrokeClient {
     this.miss = false;
     this.live = true;
     this.objectId = objectId;
-    const radius = Math.max(1e-4, brush.worldRadius ?? brush.radiusPx * worldPerPixel);
-    const size = brush.dyntopoScreenPx !== null ? Math.max(1e-5, brush.dyntopoScreenPx * worldPerPixel) : brush.dyntopoSize;
-    this.send({
-      type: 'begin',
-      id: objectId,
-      brush: { brush: brush.brush, radius, strength: brush.strength, invert: brush.invert !== invert, falloff: brush.falloff, lazy: brush.lazy, symmetry: brush.symmetry, dyntopo: brush.dyntopo, dyntopo_size: size, ...(brush.paint ?? {}), ...(brush.alpha ?? {}), stroke: brush.stroke, ...(brush.falloffCurve ? { falloff_curve: brush.falloffCurve } : {}), pressure_gamma: brush.pressure.gamma, pressure_strength: brush.pressure.strength, pressure_size: brush.pressure.size, ...(brush.brush === 'layer' ? { height: radius * brush.layerHeight } : {}), ...brush.options },
-    });
+    this.send({ type: 'begin', id: objectId, brush: brushArgs(brush, worldPerPixel, invert) });
     this.firstSeq = ++this.seq;
     this.send({ type: 'sample', seq: this.firstSeq, origin, dir, pressure, tilt });
   }

@@ -1,4 +1,7 @@
 {
+ "Mirror Y": "Peilaa Y",
+ "Mirror Z": "Peilaa Z",
+ "Brush Reach": "Siveltimen ulottuvuus",
  "Hold to Smooth": "Pidä pohjassa: Smooth",
  "Press the new keys, or a modifier key alone (Esc cancels)": "Paina uusia näppäimiä tai pelkkää muokkausnäppäintä (Esc peruuttaa)",
  "While the key is held, a sculpting brush becomes Smooth; letting go gives the brush back.": "Kun näppäintä pidetään pohjassa, muotoilusivellin vaihtuu Smoothiksi; irrottaminen palauttaa siveltimen.",

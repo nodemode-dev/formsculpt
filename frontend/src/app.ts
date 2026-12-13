@@ -31,7 +31,7 @@ import { BindingsDialog, InputBindings } from './ui/bindings';
 import { applyTheme, loadTheme, parseTheme, saveTheme, THEME_CHOICES, THEME_EVENT } from './ui/theme';
 import { readScale, scaleChord, setScale, UI_SCALE_EVENT, UI_SCALE_PRESETS, zoomIn, zoomOut, zoomReset } from './ui/ui-scale';
 import { familyOf } from './ui/tool-family';
-import { StrokeClient, type BrushState } from './engine/stroke-client';
+import { brushArgs, StrokeClient, type BrushState } from './engine/stroke-client';
 import { AgentLink } from './ui/agent-link';
 import { legacyTarget, type CatalogueCommand } from './ui/hotkeys';
 import { attachHome, homeCommands, homeReady, homeScene, homeSceneEnded, homeSceneReplaced, homeUndid, isHomeOpen, mountHome, saveSculpt, showHome, type HomeHost } from './ui/home';
@@ -100,6 +100,8 @@ interface Shell {
   focalShift: HTMLInputElement;
   invert: HTMLInputElement;
   symX: HTMLInputElement;
+  symY: HTMLInputElement;
+  symZ: HTMLInputElement;
   /** Mirror about the object's own centre, not the world origin (Nomad's Local symmetry). */
   symLocal: HTMLInputElement;
   radial: HTMLInputElement;
@@ -889,6 +891,8 @@ function buildShell(root: HTMLElement): Shell {
   const focalShift = input('range', { min: '-100', max: '100', value: '0', 'aria-label': 'Focal shift' });
   const invert = input('checkbox', { 'aria-label': 'Invert' });
   const symX = input('checkbox', { 'aria-label': 'Mirror X' });
+  const symY = input('checkbox', { 'aria-label': 'Mirror Y' });
+  const symZ = input('checkbox', { 'aria-label': 'Mirror Z' });
   const symLocal = input('checkbox', { 'aria-label': 'Local symmetry' });
   const radial =input('number', { min: '1', max: '150', value: '1', 'aria-label': 'Radial' });
   const symLine = input('checkbox', { 'aria-label': 'Symmetry line' });
@@ -959,7 +963,7 @@ function buildShell(root: HTMLElement): Shell {
   pressureStrength.checked = true;
   const pressureSize = input('checkbox', { 'aria-label': 'Pressure sets size' });
   const fields = el('div', 'fields');
-  fields.append(field('Radius', radius), field('Strength', strength), field('Paint strength', paintStrength), field('Lazy mouse', lazy), field('Invert (Ctrl)', invert), field('Mirror X', symX), field('Local symmetry', symLocal), field('Radial', radial), field('Symmetry line', symLine), field('Surface cursor', surfaceCursor), field('Brush reach', brushReach), field('Dyntopo', dyntopo), field('Detail size', detail), field('Detail mode', detailMode), field('Dyntopo mode', dyntopoMode), field('Dyntopo method', dyntopoMethod), field('Protect masked', dyntopoProtect), field('Alpha', alpha), field('Alpha angle', alphaAngle), field('Alpha stretch', alphaStretch), field('Alpha rotation', alphaRotation), field('Alpha tiles', alphaTile), field('Alpha mid %', alphaMid), field('Invert alpha', alphaInvert), field('Stroke', strokeMode), field('Pressure curve', pressureGamma), field('Pressure strength', pressureStrength), field('Pressure size', pressureSize), field('Falloff', falloff), field('Focal shift', focalShift), field('Layer height %', layerHeight), field('Spacing %', spacing), field('Even deposit', evenDeposit), field('Brush offset %', brushOffset), field('Stroke jitter %', strokeJitter), field('Snap radius', snapRadius), field('Constant 3D radius', constantRadius), field('Shared radius', sharedRadius), field('Front faces only', frontFacing), field('Connected only', connectedOnly), field('Same group only', sameGroup), field('Keep sharp edges', keepSharp), field('Accumulate', accumulate), field('Area sample %', areaSample), field('Depth mask', depthMask));
+  fields.append(field('Radius', radius), field('Strength', strength), field('Paint strength', paintStrength), field('Lazy mouse', lazy), field('Invert (Ctrl)', invert), field('Mirror X', symX), field('Mirror Y', symY), field('Mirror Z', symZ), field('Local symmetry', symLocal), field('Radial', radial), field('Symmetry line', symLine), field('Surface cursor', surfaceCursor), field('Brush reach', brushReach), field('Dyntopo', dyntopo), field('Detail size', detail), field('Detail mode', detailMode), field('Dyntopo mode', dyntopoMode), field('Dyntopo method', dyntopoMethod), field('Protect masked', dyntopoProtect), field('Alpha', alpha), field('Alpha angle', alphaAngle), field('Alpha stretch', alphaStretch), field('Alpha rotation', alphaRotation), field('Alpha tiles', alphaTile), field('Alpha mid %', alphaMid), field('Invert alpha', alphaInvert), field('Stroke', strokeMode), field('Pressure curve', pressureGamma), field('Pressure strength', pressureStrength), field('Pressure size', pressureSize), field('Falloff', falloff), field('Focal shift', focalShift), field('Layer height %', layerHeight), field('Spacing %', spacing), field('Even deposit', evenDeposit), field('Brush offset %', brushOffset), field('Stroke jitter %', strokeJitter), field('Snap radius', snapRadius), field('Constant 3D radius', constantRadius), field('Shared radius', sharedRadius), field('Front faces only', frontFacing), field('Connected only', connectedOnly), field('Same group only', sameGroup), field('Keep sharp edges', keepSharp), field('Accumulate', accumulate), field('Area sample %', areaSample), field('Depth mask', depthMask));
   panel.append(fields);
   const presetFields = el('div', 'fields');
   const toolPreset = choices('Tool preset', [['', 'None']]);
@@ -1817,7 +1821,7 @@ function buildShell(root: HTMLElement): Shell {
   primApply.dataset.cmd = 'add.apply_primitive';
   clearRail.dataset.cmd = 'view.clear_rail';
   layout.attachRail(rail, (text) => setText(message, text));
-  return { engineDot, engineText, engineVersion, canvas, addButtons, objectList, statVerts, statTris, statLevel, statRenderer, statFrame, message, brushButtons, radius, strength, paintStrength, sculptStrength, focalShift, invert, symX, symLocal, radial, symLine, surfaceCursor, brushReach, actionButtons, dyntopo, dyntopoMode, dyntopoMethod, dyntopoProtect, detail, detailMode, topoButtons, resolution, quadTarget, decimatePaint, decimateGroups, decimateUvs, fieldHardAngle, fieldDensity, remeshGuide, fingerSmooths, oneTapMask, oneTapHide, threeVertical, threeHorizontal, wireframe, xray, wireScope, dimOthers, statsOverlay, statsReadout, flyBadge, tablet, thicken, voxelSharp, toolSwap, toolbars, gizmoPivot, gizmoMode, gizmoPin, pivotView, moveFields, turnFields, scaleFields, applyTransform, resetTransform, pickPivot, angleSnap, moveSnap, zmodelAction, zmodelAt, zmodelCrease, zmodelAmount, zmodelHover, zmodelCreases, retopoWire, patchKind, patchSize, patchColumns, patchRows, paintColor, paintRough, paintMetal, paintOpacityCh, paintEmissive, paintMaterial, paintTexture, materialPreset, shading, paintButtons, bakeSize, fileButtons, fileInput, exportFormat, fileScale, fileUp, exportTriangles, importMerge, gofTarget, realSize, realAxis, renderSize, nodemode, objectButtons, deformAxis, deformAngle, layerSelect, layerStrength, layerShape, layerPaint, layerMask, layerOffset, layerMaskedOnly, layerExtractMode, layerButtons, skeleton, lathe, tubeRadius, buildButtons, tubeLine, lazy, fov, viewButtons, historyList, historyMemory, historyReplay, replayRate, cameraPerStep, maxSteps, maxMemory, showGroups, uvChecker, trackball, insertKind, insertSize, arrayCount, layerHeight, spacing, evenDeposit, brushOffset, strokeJitter, snapRadius, constantRadius, sharedRadius, frontFacing, connectedOnly, sameGroup, keepSharp, accumulate, areaSample, depthMask, alphaStretch, alphaRotation, alphaTile, alphaMid, alphaInvert, toolPreset, presetButtons, brushRing, selectShape, selectAction, selectFlip, pathWidth, extractMode, arrayScaleEnd, arrayJitter, arraySeed, repeatStep, repeatResult, scatterCount, repeatList, reference, referenceInput, referenceOpacity, folderName, alpha, alphaAngle, strokeMode, alphaInput, alphaLoad, matcapInput, shadeActive, smoothPick, uvSeams, uvView, uvImage, uvEmpty, uvButtons, uvTile, uvPathLine, uvPinMarks, uvTileGrid, uvAllTiles, layout, panelLeft, uiSize, themePick, translucent, menubar, falloff, falloffCurve, falloffLine, falloffDots, pressureGamma, pressureStrength, pressureSize, curveButtons, curveInterp, curveClosed, curveRound, radiusMode, radiusEnd, pointRadius, pointTwist, curveOffset, curveGrid, curveChain, setPick, curveIntensity, curveLive, snakeTaper, tubeProfile, profileEditor, profileLine, profileDots, profileButtons, tubeCap, tubeHole, tubeSpiral, pathButtons, backdropMode, backdropTop, backdropBottom, backdropMid, backdropVignette, floorGrid, curveLine, curveHandles, paintLayer, paintBlend, paintOpacity, paintVisible, paintLayerButtons, envSelect, envRotate, exposure, fixedLights, tone, toneContrast, toneSaturation, toneTemperature, envBackground, envBlur, envInput, envLoad, postSsao, postSsr, postGi, postGiStrength, postBloom, postDof, postVignette, postGrain, gizmoAxes, gizmoUniform, latticeLines, latticePoints, primSize, primDetail, primHeight, primApply, noisePattern, noiseSize, noiseHeight, noiseOctaves, noiseGain, noiseStretch, keyAzimuth, keyElevation, keyIntensity, keyColor, keyFollows, lightKelvin, lightKind, lightDistance, lightCone, lightSoftness, shadows, groundShadow, lightPick, lightAdd, lightRemove, projectOpacity, projectInput, spotlightMode, spotlightApply, spotlightDepth, spotlightOpacity, spotlightFlip, spotlightInput, referencePlace, pluginPick, pluginParams, subsurface, transmission, pluginButtons, arrayLinked, vdmPick, textInput, fuseBlend, liveBoolean, materialType, objectSmooth, smoothShading, materialOpacity, zbrush };
+  return { engineDot, engineText, engineVersion, canvas, addButtons, objectList, statVerts, statTris, statLevel, statRenderer, statFrame, message, brushButtons, radius, strength, paintStrength, sculptStrength, focalShift, invert, symX, symY, symZ, symLocal, radial, symLine, surfaceCursor, brushReach, actionButtons, dyntopo, dyntopoMode, dyntopoMethod, dyntopoProtect, detail, detailMode, topoButtons, resolution, quadTarget, decimatePaint, decimateGroups, decimateUvs, fieldHardAngle, fieldDensity, remeshGuide, fingerSmooths, oneTapMask, oneTapHide, threeVertical, threeHorizontal, wireframe, xray, wireScope, dimOthers, statsOverlay, statsReadout, flyBadge, tablet, thicken, voxelSharp, toolSwap, toolbars, gizmoPivot, gizmoMode, gizmoPin, pivotView, moveFields, turnFields, scaleFields, applyTransform, resetTransform, pickPivot, angleSnap, moveSnap, zmodelAction, zmodelAt, zmodelCrease, zmodelAmount, zmodelHover, zmodelCreases, retopoWire, patchKind, patchSize, patchColumns, patchRows, paintColor, paintRough, paintMetal, paintOpacityCh, paintEmissive, paintMaterial, paintTexture, materialPreset, shading, paintButtons, bakeSize, fileButtons, fileInput, exportFormat, fileScale, fileUp, exportTriangles, importMerge, gofTarget, realSize, realAxis, renderSize, nodemode, objectButtons, deformAxis, deformAngle, layerSelect, layerStrength, layerShape, layerPaint, layerMask, layerOffset, layerMaskedOnly, layerExtractMode, layerButtons, skeleton, lathe, tubeRadius, buildButtons, tubeLine, lazy, fov, viewButtons, historyList, historyMemory, historyReplay, replayRate, cameraPerStep, maxSteps, maxMemory, showGroups, uvChecker, trackball, insertKind, insertSize, arrayCount, layerHeight, spacing, evenDeposit, brushOffset, strokeJitter, snapRadius, constantRadius, sharedRadius, frontFacing, connectedOnly, sameGroup, keepSharp, accumulate, areaSample, depthMask, alphaStretch, alphaRotation, alphaTile, alphaMid, alphaInvert, toolPreset, presetButtons, brushRing, selectShape, selectAction, selectFlip, pathWidth, extractMode, arrayScaleEnd, arrayJitter, arraySeed, repeatStep, repeatResult, scatterCount, repeatList, reference, referenceInput, referenceOpacity, folderName, alpha, alphaAngle, strokeMode, alphaInput, alphaLoad, matcapInput, shadeActive, smoothPick, uvSeams, uvView, uvImage, uvEmpty, uvButtons, uvTile, uvPathLine, uvPinMarks, uvTileGrid, uvAllTiles, layout, panelLeft, uiSize, themePick, translucent, menubar, falloff, falloffCurve, falloffLine, falloffDots, pressureGamma, pressureStrength, pressureSize, curveButtons, curveInterp, curveClosed, curveRound, radiusMode, radiusEnd, pointRadius, pointTwist, curveOffset, curveGrid, curveChain, setPick, curveIntensity, curveLive, snakeTaper, tubeProfile, profileEditor, profileLine, profileDots, profileButtons, tubeCap, tubeHole, tubeSpiral, pathButtons, backdropMode, backdropTop, backdropBottom, backdropMid, backdropVignette, floorGrid, curveLine, curveHandles, paintLayer, paintBlend, paintOpacity, paintVisible, paintLayerButtons, envSelect, envRotate, exposure, fixedLights, tone, toneContrast, toneSaturation, toneTemperature, envBackground, envBlur, envInput, envLoad, postSsao, postSsr, postGi, postGiStrength, postBloom, postDof, postVignette, postGrain, gizmoAxes, gizmoUniform, latticeLines, latticePoints, primSize, primDetail, primHeight, primApply, noisePattern, noiseSize, noiseHeight, noiseOctaves, noiseGain, noiseStretch, keyAzimuth, keyElevation, keyIntensity, keyColor, keyFollows, lightKelvin, lightKind, lightDistance, lightCone, lightSoftness, shadows, groundShadow, lightPick, lightAdd, lightRemove, projectOpacity, projectInput, spotlightMode, spotlightApply, spotlightDepth, spotlightOpacity, spotlightFlip, spotlightInput, referencePlace, pluginPick, pluginParams, subsurface, transmission, pluginButtons, arrayLinked, vdmPick, textInput, fuseBlend, liveBoolean, materialType, objectSmooth, smoothShading, materialOpacity, zbrush };
 }
 
 class SceneView {
@@ -2084,9 +2088,9 @@ class SceneView {
     };
     shell.constantRadius.addEventListener('change', holdRadius);
     shell.radius.addEventListener('input', holdRadius);
-    for (const control of [shell.symX, shell.symLocal, shell.radial, shell.symLine, shell.surfaceCursor, shell.brushReach, shell.radius, shell.falloff]) {
-      control.addEventListener('input', () => this.drawGuides());
-      control.addEventListener('change', () => this.drawGuides());
+    for (const control of [shell.symX, shell.symY, shell.symZ, shell.symLocal, shell.radial, shell.symLine, shell.surfaceCursor, shell.brushReach, shell.radius, shell.falloff, shell.frontFacing, shell.connectedOnly, shell.sameGroup, shell.keepSharp, shell.depthMask, shell.focalShift]) {
+      control.addEventListener('input', () => this.refreshGuides());
+      control.addEventListener('change', () => this.refreshGuides());
     }
     this.strokes.onEnd = (r) => {
       this.strokeSeed += 1;
@@ -3681,21 +3685,32 @@ class SceneView {
   private guideOn = false;
   private guidePending: [number, number] | null = null;
   private guideBusy = false;
+  private guideAt: [number, number] | null = null;
+
+  /** After a brush or symmetry setting changes: the guides again, and with the pointer still over the canvas, the
+   * engine's reach for the new settings. */
+  private refreshGuides(): void {
+    if (this.guideOn && this.guideAt) this.guideHover({ clientX: this.guideAt[0], clientY: this.guideAt[1] });
+    else this.drawGuides();
+  }
 
   /** Follows the pointer for the surface cursor: a pick per move with one in flight (the newest place waits), or during
    * a stroke, when the engine is busy with it, the pointer's ray at the last picked point's distance. */
-  private guideHover(e: PointerEvent | null): void {
+  private guideHover(e: { clientX: number; clientY: number } | null): void {
     const s = this.shell;
+    this.guideAt = e ? [e.clientX, e.clientY] : null;
     this.guideOn = e !== null && this.scene.active !== null && (s.surfaceCursor.checked || s.brushReach.checked);
     if (!this.guideOn || !e) {
       this.guidePoint = null;
       this.guidePending = null;
+      if (this.scene.active !== null) this.viewport.renderer.setReach(this.scene.active, null, null);
       this.drawGuides();
       return;
     }
     if (this.strokes.active()) {
       const ray = this.viewport.rayAtClient(e.clientX, e.clientY);
       if (ray && this.guidePoint) this.guidePoint = add(ray.origin, scale(ray.dir, dot(sub(this.guidePoint, ray.origin), ray.dir)));
+      if (this.scene.active !== null) this.viewport.renderer.setReach(this.scene.active, null, null);
       this.drawGuides();
       return;
     }
@@ -3707,10 +3722,17 @@ class SceneView {
         const [x, y] = this.guidePending;
         this.guidePending = null;
         const ray = this.viewport.rayAtClient(x, y);
-        if (!ray) continue;
-        const r = await dispatch<{ hit: boolean; id?: number; point?: Vec3 }>('pick', { origin: ray.origin, direction: ray.dir });
-        if (!this.guideOn) continue;
-        this.guidePoint = r.ok && r.result.hit && r.result.id === this.scene.active && r.result.point ? r.result.point : null;
+        const id = this.scene.active;
+        if (!ray || id === null) continue;
+        const front = await dispatch<{ hit: boolean; id?: number }>('pick', { origin: ray.origin, direction: ray.dir });
+        const onActive = front.ok && front.result.hit && front.result.id === id;
+        const r = onActive
+          ? await dispatch<{ hit: boolean; point?: Vec3; vertices?: number[]; weights?: number[] }>('brush_reach', { ...brushArgs(this.brushState(), this.viewport.camera.worldPerPixel(this.shell.canvas.clientHeight), false), id, origin: ray.origin, direction: ray.dir })
+          : null;
+        if (!this.guideOn || this.strokes.active()) continue;
+        const hit = r?.ok && r.result.hit && r.result.point ? r.result : null;
+        this.guidePoint = hit?.point ?? null;
+        this.viewport.renderer.setReach(id, hit && this.shell.brushReach.checked ? (hit.vertices ?? []) : null, hit?.weights ?? null);
         this.drawGuides();
       }
       this.guideBusy = false;
@@ -3718,42 +3740,22 @@ class SceneView {
   }
 
   /** Hands the viewport the guides for the active object: the symmetry planes (Symmetry line), and with the pointer on
-   * the object the brush's dab centres, its copies under symmetry the engine makes (fsc-sculpt Symmetry::transforms),
-   * its world radius and its falloff (Surface cursor, Brush reach). The flat screen ring shows only off the object. */
+   * the object the dab's point, from which the shader finds every copy as fsc-sculpt Symmetry::transforms makes it,
+   * with the world radius and the falloff (Surface cursor, Brush reach; the engine's own weights come by setReach). The
+   * flat screen ring shows only off the object. */
   private drawGuides(): void {
     const s = this.shell;
     const o = this.activeObject();
     const radial = Math.max(1, Math.min(150, Number(s.radial.value) || 1));
     const c: Vec3 = o && s.symLocal.checked ? [(o.bounds.min[0] + o.bounds.max[0]) / 2, (o.bounds.min[1] + o.bounds.max[1]) / 2, (o.bounds.min[2] + o.bounds.max[2]) / 2] : [0, 0, 0];
-    const planes: { normal: Vec3; side: Vec3 | null; color: Vec3 }[] = [];
-    if (o && s.symLine.checked) {
-      if (s.symX.checked) planes.push({ normal: [1, 0, 0], side: null, color: [0.96, 0.36, 0.36] });
-      if (radial > 1 && radial <= 8) {
-        for (let k = 0; k < radial; k++) {
-          const a = ((k + 0.5) * Math.PI * 2) / radial;
-          planes.push({ normal: [Math.cos(a), 0, -Math.sin(a)], side: [Math.sin(a), 0, Math.cos(a)], color: [0.97, 0.82, 0.54] });
-        }
-      }
-    }
-    const at: number[] = [];
-    if (o && this.guidePoint) {
-      const p = sub(this.guidePoint, c);
-      const mirrors: Vec3[] = [[1, 1, 1]];
-      if (s.symX.checked) mirrors.push([-1, 1, 1]);
-      for (let k = 0; k < radial && at.length < 48; k++) {
-        const a = (Math.PI * 2 * k) / radial;
-        for (const m of mirrors) {
-          const q: Vec3 = [p[0] * m[0], p[1] * m[1], p[2] * m[2]];
-          at.push(c[0] + q[0] * Math.cos(a) + q[2] * Math.sin(a), c[1] + q[1], c[2] - q[0] * Math.sin(a) + q[2] * Math.cos(a));
-        }
-      }
-    }
-    const shown = planes.length > 0 || at.length > 0;
+    const mirror: [boolean, boolean, boolean] = [s.symX.checked, s.symY.checked, s.symZ.checked];
+    const lines = !!o && s.symLine.checked && (mirror.some(Boolean) || radial > 1);
+    const point = o ? this.guidePoint : null;
     const radius = Math.max(1e-4, s.constantRadius.checked ? this.worldRadius : Number(s.radius.value) * this.viewport.camera.worldPerPixel(s.canvas.clientHeight));
     const curve = s.falloff.value === 'custom' ? (t: number) => this.falloffAt(t) : (FALLOFFS[s.falloff.value] ?? FALLOFFS.smooth);
     this.viewport.renderer.setGuides(
-      shown
-        ? { at: at.slice(0, 48), radius, ring: s.surfaceCursor.checked, reach: s.brushReach.checked, fall: Array.from({ length: 17 }, (_, k) => curve(k / 16)), color: [0.55, 0.8, 1], planes, center: c }
+      lines || point
+        ? { point, radius, ring: s.surfaceCursor.checked, reach: s.brushReach.checked, fall: Array.from({ length: 17 }, (_, k) => curve(k / 16)), color: [0.55, 0.8, 1], mirror, radial, lines, center: c }
         : null,
     );
     if (this.guideOn) setAttr(s.brushRing, 'visibility', this.guidePoint ? 'hidden' : 'visible');
@@ -4324,7 +4326,7 @@ class SceneView {
   }
 
   /** The brush fields a tool preset keeps, by their shell names. */
-  private static readonly PRESET_FIELDS = ['radius', 'strength', 'lazy', 'invert', 'symX', 'symLocal', 'radial', 'alpha', 'alphaAngle', 'alphaStretch', 'alphaRotation', 'alphaTile', 'alphaMid', 'alphaInvert', 'strokeMode', 'pressureGamma', 'pressureStrength', 'pressureSize', 'falloff', 'layerHeight', 'spacing', 'evenDeposit', 'brushOffset', 'strokeJitter', 'snapRadius', 'frontFacing', 'connectedOnly', 'sameGroup', 'keepSharp', 'accumulate', 'areaSample', 'depthMask'] as const;
+  private static readonly PRESET_FIELDS = ['radius', 'strength', 'lazy', 'invert', 'symX', 'symY', 'symZ', 'symLocal', 'radial', 'alpha', 'alphaAngle', 'alphaStretch', 'alphaRotation', 'alphaTile', 'alphaMid', 'alphaInvert', 'strokeMode', 'pressureGamma', 'pressureStrength', 'pressureSize', 'falloff', 'layerHeight', 'spacing', 'evenDeposit', 'brushOffset', 'strokeJitter', 'snapRadius', 'frontFacing', 'connectedOnly', 'sameGroup', 'keepSharp', 'accumulate', 'areaSample', 'depthMask'] as const;
 
   private savedPresets(): Record<string, { brush: string; values: Record<string, string | boolean> }> {
     try {
@@ -5009,6 +5011,8 @@ class SceneView {
       { id: 'toolbar.delete', label: 'Delete Toolbar', run: () => s.toolbars.target && s.toolbars.remove(s.toolbars.target.toolbar), enabled: () => s.toolbars.target !== null },
       { id: 'view.backdrop_gradient', label: 'Gradient Background', run: () => { s.backdropMode.value = s.backdropMode.value === 'gradient' ? 'color' : 'gradient'; s.backdropMode.dispatchEvent(new Event('change', { bubbles: true })); }, checked: () => s.backdropMode.value === 'gradient' },
       { id: 'sculpt.mirror_x', label: 'Mirror X', run: () => toggle(s.symX), checked: () => s.symX.checked },
+      { id: 'sculpt.mirror_y', label: 'Mirror Y', run: () => toggle(s.symY), checked: () => s.symY.checked },
+      { id: 'sculpt.mirror_z', label: 'Mirror Z', run: () => toggle(s.symZ), checked: () => s.symZ.checked },
       { id: 'sculpt.symmetry_local', label: 'Local symmetry', run: () => toggle(s.symLocal), checked: () => s.symLocal.checked },
       { id: 'view.symmetry_line', label: 'Show Symmetry Line', run: () => toggle(s.symLine), checked: () => s.symLine.checked },
       { id: 'view.surface_cursor', label: 'Show Surface Cursor', run: () => toggle(s.surfaceCursor), checked: () => s.surfaceCursor.checked },
@@ -5744,7 +5748,7 @@ class SceneView {
       options: this.strokeOptions(),
       worldRadius: s.constantRadius.checked ? this.worldRadius : null,
       lazy: Number(s.lazy.value) / 100,
-      symmetry: { x: s.symX.checked, y: false, z: false, radial: Math.max(1, Math.min(150, Number(s.radial.value) || 1)), ...(s.symLocal.checked ? { local: true } : {}) },
+      symmetry: { x: s.symX.checked, y: s.symY.checked, z: s.symZ.checked, radial: Math.max(1, Math.min(150, Number(s.radial.value) || 1)), ...(s.symLocal.checked ? { local: true } : {}) },
       dyntopo: s.dyntopo.checked ? Number(s.detail.value) / 100 : null,
       dyntopoSize: s.dyntopo.checked && s.detailMode.value === 'constant' ? this.constantSize(Number(s.detail.value) / 100) : null,
       dyntopoScreenPx: s.dyntopo.checked && s.detailMode.value === 'screen' ? Number(s.detail.value) * 0.2 : null,

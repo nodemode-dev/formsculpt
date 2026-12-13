@@ -1,4 +1,7 @@
 {
+ "Mirror Y": "Spegla Y",
+ "Mirror Z": "Spegla Z",
+ "Brush Reach": "Penselns räckvidd",
  "Hold to Smooth": "Håll för Mjuk",
  "Press the new keys, or a modifier key alone (Esc cancels)": "Tryck de nya tangenterna, eller enbart en specialtangent (Esc avbryter)",
  "While the key is held, a sculpting brush becomes Smooth; letting go gives the brush back.": "Medan tangenten hålls ned blir en skulpturpensel Mjuk; när du släpper får du tillbaka penseln.",

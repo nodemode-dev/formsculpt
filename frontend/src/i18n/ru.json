@@ -1,4 +1,7 @@
 {
+ "Mirror Y": "Зеркало Y",
+ "Mirror Z": "Зеркало Z",
+ "Brush Reach": "Охват кисти",
  "Hold to Smooth": "Удерживать для сглаживания",
  "Press the new keys, or a modifier key alone (Esc cancels)": "Нажмите новые клавиши или одну клавишу-модификатор (Esc отменяет)",
  "While the key is held, a sculpting brush becomes Smooth; letting go gives the brush back.": "Пока клавиша удерживается, скульптурная кисть становится Сглаживанием; когда отпустите, кисть вернётся.",
