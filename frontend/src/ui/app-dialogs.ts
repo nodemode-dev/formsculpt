@@ -1,5 +1,5 @@
 import { VERSION } from '../version';
-import { comboOf, formatKeys, type Commands } from './commands';
+import { comboOf, formatKeys, soloModifier, type Commands } from './commands';
 import { Dialog } from './dialog';
 import { fromHtml, patchList, q, setDisabled, setText } from './dom';
 import { t } from './i18n';
@@ -11,6 +11,8 @@ export class ShortcutsDialog extends Dialog {
   private readonly list = fromHtml('<div class="fs-list fs-keys-list" aria-label="Keyboard shortcuts"></div>');
   private readonly note = fromHtml('<div class="fs-shortcuts-note" role="status"></div>');
   private capturing: string | null = null;
+  /** The modifier pressed alone while capturing, which becomes the binding if it comes up with nothing in between. */
+  private solo: string | null = null;
   private pending: { id: string; combo: string } | null = null;
   private focusId: string | null = null;
 
@@ -26,6 +28,7 @@ export class ShortcutsDialog extends Dialog {
     });
     this.button('Close', 'primary', () => this.close());
     window.addEventListener('keydown', (e) => this.capture(e), true);
+    window.addEventListener('keyup', (e) => this.captureUp(e), true);
   }
 
   show(): void {
@@ -58,10 +61,30 @@ export class ShortcutsDialog extends Dialog {
     e.preventDefault();
     e.stopPropagation();
     const combo = comboOf(e);
-    if (!combo) return;
+    if (!combo) {
+      this.solo = e.repeat ? this.solo : soloModifier(e) || null;
+      return;
+    }
+    this.solo = null;
+    this.take(combo, e.key === 'Escape');
+  }
+
+  /** A modifier pressed and let go alone (Shift, Ctrl, Alt or Cmd) is the binding itself. */
+  private captureUp(e: KeyboardEvent): void {
+    if (!this.capturing || !this.isOpen) return;
+    const name = soloModifier(e);
+    if (!name || this.solo !== name) return;
+    e.preventDefault();
+    e.stopPropagation();
+    this.solo = null;
+    this.take(name, false);
+  }
+
+  private take(combo: string, escape: boolean): void {
     const id = this.capturing;
+    if (!id) return;
     this.capturing = null;
-    if (e.key === 'Escape') {
+    if (escape) {
       this.say('');
       this.render();
       return;
@@ -132,7 +155,7 @@ export class ShortcutsDialog extends Dialog {
 
   private fillRow(n: HTMLElement, r: { id: string; label: string; keys: string }): void {
     setText(q(n, '.fs-list-name'), r.label);
-    setText(q(n, '.fs-list-meta'), this.capturing === r.id ? t('Press the new keys (Esc cancels)') : r.keys || t('none'));
+    setText(q(n, '.fs-list-meta'), this.capturing === r.id ? t('Press the new keys, or a modifier key alone (Esc cancels)') : r.keys || t('none'));
     const [change, remove] = [...n.querySelectorAll('button')] as HTMLButtonElement[];
     if (change.getAttribute('aria-label') !== `${t('Change')} ${r.label}`) {
       change.setAttribute('aria-label', `${t('Change')} ${r.label}`);
