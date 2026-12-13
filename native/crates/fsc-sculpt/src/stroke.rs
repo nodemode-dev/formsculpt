@@ -191,6 +191,9 @@ pub struct Stroke {
     group_at: Vec<Option<u32>>,
     /// Accumulate off: per vertex the largest move one dab gave it.
     dab_max: VertexMap<f32>,
+    /// Set while `mirrored_dabs` runs the copies: `cap_move` only records each copy's move, and the cap is applied
+    /// once to the sum, so it does not depend on copy order.
+    uncapped: bool,
     /// Texture painting: each texel's paint before the stroke first touched it.
     tex_before: VertexMap<Paint>,
 }
@@ -238,6 +241,7 @@ impl Stroke {
             sharp: None,
             group_at: vec![None; transforms.len()],
             dab_max: VertexMap::default(),
+            uncapped: false,
             tex_before: VertexMap::default(),
             planes,
             snake_prev: None,
@@ -673,6 +677,9 @@ impl Stroke {
         let start = Vec3::from_array(start);
         let top = self.dab_max.entry(v).or_insert(0.0);
         *top = top.max(moved.distance(p));
+        if self.uncapped {
+            return moved;
+        }
         let offset = moved - start;
         let len = offset.length();
         if len > *top {
@@ -748,6 +755,35 @@ impl Stroke {
         self.found = found;
     }
 
+    /// What one dab at `point` would reach, before anything moves: each symmetry copy's centre, and per vertex the
+    /// largest weight any copy gives it (falloff times the mask and hidden faces left free, times the stroke's filters:
+    /// front faces, connected, groups, sharp edges, depth). The window's Brush reach preview draws exactly this.
+    pub fn preview(&mut self, object: &Object, point: Vec3) -> (Vec<Vec3>, Vec<(u32, f32)>) {
+        self.capture(object);
+        let r = self.dab_radius(1.0);
+        let hid = object.mesh.has_hidden();
+        let mut best: VertexMap<f32> = VertexMap::default();
+        let mut centres = Vec::with_capacity(self.transforms.len());
+        for copy in 0..self.transforms.len() {
+            let c = self.settings.symmetry.place(self.transforms[copy], point);
+            centres.push(c);
+            let mut found = Vec::new();
+            object.bvh.vertices_in_sphere(&object.mesh, c, r, &mut found);
+            let (weights, ..) = weigh(object, &found, c, r, &self.settings);
+            let mult = self.filter(object, copy, &found, c, r);
+            for (k, &v) in found.iter().enumerate() {
+                let w = weights[k] * free(object, v, hid) * mult.as_ref().map_or(1.0, |m| m[k]);
+                if w > 0.0 {
+                    let e = best.entry(v).or_insert(0.0);
+                    *e = e.max(w.min(1.0));
+                }
+            }
+        }
+        let mut reach: Vec<(u32, f32)> = best.into_iter().collect();
+        reach.sort_unstable_by_key(|e| e.0);
+        (centres, reach)
+    }
+
     /// One dab and its symmetry copies, each worked out from the same surface and the moves added, so the copies where
     /// they overlap at a mirror plane come out as exact mirror images whatever order they run in.
     fn mirrored_dabs(&mut self, object: &mut Object, c: Vec3, pressure: f32) {
@@ -764,6 +800,7 @@ impl Stroke {
         object.topology.ring_vertices(&region, &mut ring);
         let base: Vec<([f32; 3], [f32; 3])> = ring.iter().map(|&v| (object.mesh.positions[v as usize], object.mesh.normals[v as usize])).collect();
         let mut sum = vec![Vec3::ZERO; ring.len()];
+        self.uncapped = true;
         for k in 0..self.transforms.len() {
             let m = self.transforms[k];
             self.dab(object, k, self.settings.symmetry.place(m, c), pressure);
@@ -774,8 +811,19 @@ impl Stroke {
                 object.mesh.normals[v as usize] = n0;
             }
         }
+        self.uncapped = false;
+        let capped = !self.settings.accumulate && self.settings.kind != BrushKind::Layer;
         for (i, &v) in ring.iter().enumerate() {
-            object.mesh.positions[v as usize] = (Vec3::from_array(base[i].0) + sum[i]).to_array();
+            let mut p = Vec3::from_array(base[i].0) + sum[i];
+            if let (true, Some(&(start, ..)), Some(&top)) = (capped, self.before.get(&v), self.dab_max.get(&v)) {
+                let start = Vec3::from_array(start);
+                let offset = p - start;
+                let len = offset.length();
+                if len > top {
+                    p = start + offset * (top / len);
+                }
+            }
+            object.mesh.positions[v as usize] = p.to_array();
         }
         object.topology.update_normals(&mut object.mesh, &ring);
     }

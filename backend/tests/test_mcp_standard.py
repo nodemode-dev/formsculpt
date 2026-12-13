@@ -797,7 +797,7 @@ def test_a_folder_outside_is_asked_again_with_every_file_before_anything_is_writ
 
 NOT_FILE_PATHS = {
     ("get_view", "pass"), ("get_view", "render"), ("get_view", "tone"), ("set_visibility", "folder"), ("set_folder", "folder"),
-    ("edit_build", "interp"), ("cut_shape", "shape"), ("curve_tube", "interp"), ("sculpt_stroke", "brush"), ("sculpt_stroke", "stroke"),
+    ("edit_build", "interp"), ("cut_shape", "shape"), ("curve_tube", "interp"), ("sculpt_stroke", "brush"), ("sculpt_stroke", "stroke"), ("brush_reach", "brush"), ("brush_reach", "stroke"),
     ("alpha_load", "png_base64"), ("spotlight_add", "png_base64"), ("paint_project", "png_base64"), ("uv_straighten", "mode"),
     ("mask_shape", "shape"), ("group_from_outline", "shape"), ("hide_shape", "shape"), ("split_shape", "shape"), ("array_object", "interp"),
     ("import_mesh", "name"), ("import_mesh", "up_axis"), ("export_mesh", "up_axis"), ("gof_send", "target"),
