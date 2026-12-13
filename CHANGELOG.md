@@ -2,6 +2,27 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.41.0 · 2026-12-13
+
+The sculpting guides with no limits left: the brush reach shows exactly what a stroke will move, Radial guides work at any count, Mirror Y and Z have switches, and Accumulate off mirrors exactly.
+
+### Added
+
+- Mirror Y and Mirror Z switches beside Mirror X, also in the Sculpt menu and the palette. Their planes show as a green (Y) and a blue (Z) symmetry line.
+- Mirrored cursors: turn off the dots and rings on the symmetry copies while keeping your own cursor on the surface. On by default, beside Surface cursor, and Show Mirrored Cursors in the Sculpt menu and the palette. Symmetry line, Surface cursor, Mirrored cursors and Brush reach can each be turned off on its own.
+- `brush_reach` (MCP and the command registry): where one dab would land, every symmetry copy's centre, and each vertex it would move with its weight, without changing anything.
+
+### Changed
+
+- Brush reach now shows the engine's own weights, so it follows Front faces only, Connected only, Same group only, Keep sharp edges, Depth mask, Focal shift, hidden faces and the mask exactly as a stroke does, and updates as soon as you change any of them.
+- Radial guides work at any count up to 150: every copy gets its dot and ring, and the sector lines thin out instead of covering the model when they get very close together.
+
+### Fixed
+
+- With Accumulate off and symmetry on, strokes on the mirror line are now exact mirror images too.
+- No stray marks between neighbouring symmetry copies' rings.
+- In Keyboard Shortcuts, the row you were changing no longer keeps saying "Press the new keys" while a conflict is offered.
+
 ## 1.40.0 · 2026-12-13
 
 Hold Shift to smooth, and bind Shift, Ctrl, Alt or Cmd on its own to any command (issue 27).

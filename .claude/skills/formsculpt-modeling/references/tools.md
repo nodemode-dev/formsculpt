@@ -1,6 +1,6 @@
 # formsculpt tools
 
-Generated from the engine's command registry (formsculpt 1.40.0) by `./formsculpt agents sync`; do not edit by hand.
+Generated from the engine's command registry (formsculpt 1.41.0) by `./formsculpt agents sync`; do not edit by hand.
 
 ## Contents
 
@@ -11,7 +11,7 @@ Generated from the engine's command registry (formsculpt 1.40.0) by `./formsculp
 - History: `get_history`, `history_go_to`, `set_history_limits`, `set_history_camera`, `undo`, `redo`
 - Painting: `set_material`, `paint_fill`, `texture_create`, `texture_clear`, `get_texture`, `pick_paint`, `spotlight_add`, `spotlight_set`, `spotlight_list`, `spotlight_image`, `spotlight_remove`, `spotlight_apply`, `paint_project`, `paint_layer_add`, `paint_layer_set`, `paint_layer_select`, `paint_layer_delete`, `paint_layer_merge`, `paint_layer_flatten`, `paint_clear`, `uv_unwrap`, `uv_move_point`, `get_uv_layout`, `uv_pick`, `get_uvs`, `uv_path`, `uv_transform`, `uv_relax`, `uv_straighten`, `uv_pack`, `uv_density`, `uv_equalize`, `uv_sew`, `uv_cut`, `uv_tiles`, `uv_to_tile`, `uv_pack_udim`, `bake_maps`
 - Topology: `bevel_edges`, `cut_shape`, `retopo_face`, `retopo_patch`, `get_wire`, `insert_edge_loop`, `delete_edge_loop`, `delete_faces`, `bridge`, `poly_pick`, `get_creases`, `zmodel_edge`, `zmodel_face`, `zmodel_point`, `clip_plane`, `bevel_edge`, `split_shape`, `subdivide`, `remesh_voxel`, `decimate`, `fill_holes`, `mesh_check`, `quad_remesh`, `field_remesh`, `project_detail`, `multires_divide`, `multires_set_level`, `multires_delete_higher`, `multires_delete_lower`, `multires_reconstruct`, `repair_mesh`
-- Sculpting: `sculpt_stroke`, `alpha_load`, `vdm_stamp`, `vdm_capture`
+- Sculpting: `sculpt_stroke`, `brush_reach`, `alpha_load`, `vdm_stamp`, `vdm_capture`
 - Files: `send_to_substance`, `substance_sync`, `save_project`, `open_project`, `import_mesh`, `export_mesh`, `bridge_send`, `bridge_sync`, `gof_send`, `link_pull`, `link_push`, `print_check`, `set_real_size`
 - Masking: `mask_invert`, `mask_clear`, `mask_blur`, `mask_sharpen`, `mask_cavity`, `mask_by_color`, `mask_grow`, `mask_topology`, `mask_shape`, `mask_by_group`, `extract_mask`, `extrude_mask`, `inset_mask`
 - Face groups: `group_from_mask`, `group_from_outline`, `group_paint`, `group_auto`, `group_clear`, `hide_faces`, `hide_shape`
@@ -534,6 +534,65 @@ Run one brush stroke along a path of points on the surface of an object, as one 
 - `symmetry`: object; fields local, radial, x, y, z
 - `target`: string (vertex | texture); default "vertex"; Paint brush only: vertex paints the mesh's vertex paint; texture paints the object's texture per texel in UV space (texture_create first), so a stroke can be finer than the mesh. Refused with bad_arguments for any other brush. Invert erases toward the default paint in the chosen channels.
 - `view_dir`: array of number; The direction the viewer looks along, [x, y, z], for front_facing; mirrored with each symmetry copy. Absent in sculpt_stroke, the first point's normal approximates it.
+
+## brush_reach
+
+Preview one dab without changing anything: cast a ray (origin and direction in world space) at an object and report where the dab would land, the centre of every symmetry copy, and each vertex the dab would move with its weight from 0 to 1 (the falloff times what the mask, hidden faces and the stroke filters front_facing, connected_only, protect_group, keep_sharp and depth let through; the alpha and the strength are left out). Takes the same brush settings as sculpt_stroke. The window draws its Brush reach preview from it.
+
+- `accumulate`: boolean; default true; When false, a vertex's displacement over one stroke is capped at the largest move any single dab gave it, so a long back-and-forth stroke does not pile up. Not used by grab, elastic, snake_hook, nudge, smooth, relax, layer or layer_reset.
+- `alpha`: string; A grayscale alpha shaping each dab (white pushes, black does not): none, square, noise, cracks, rings, star, stripes, dots, or a name loaded with alpha_load. A one-point stroke with an alpha is a stamp.
+- `alpha_angle`: number; default 0; range -360 to 360; Turns the alpha, in degrees.
+- `alpha_invert`: boolean; default false; Inverts the alpha (1 minus its value) before alpha_mid.
+- `alpha_mid`: number; default 0; range 0 to 1; Mid value of the alpha: values above it raise and values below it carve (rescaled to -1..1), so a grey-is-zero alpha does both. Carving applies to draw, inflate, noise and stamp; the other brushes treat below-mid as 0. 0 is off.
+- `alpha_rotation`: number; default 0; range -360 to 360; Degrees added on top of alpha_angle and, with the roll stroke, on top of the along-stroke direction.
+- `alpha_stretch`: number; default 1; range 0.1 to 10; Y stretch: the alpha's v is divided by this, so above 1 the stamp grows longer along its up direction (below 1 shorter).
+- `alpha_tile`: integer; default 1; range 1 to 16; The alpha repeats this many times across the dab in each direction.
+- `alpha_up`: array of number; The world direction the alpha's top faces (project it onto the surface); +y when omitted. The window sends the view's up.
+- `area_sample`: number; default 1; range 0.1 to 2; The radius, as a share of the brush radius, over which each dab takes its area normal and plane (draw, clay, flatten, planar, trim, polish and the other brushes that read them). A small share follows fine detail, a large one a broad average.
+- `brush`: string (draw | clay | inflate | pinch | crease | flatten | smooth | grab | mask | paint | relax | planar | trim | snake_hook | noise | smudge | elastic | polish | layer | nudge | stamp | layer_reset | clay_strips); default "draw"; paint colours the surface instead of moving it, using color, roughness and metalness. relax evens the triangles without shrinking the form (smooth also wears it down); planar flattens to the plane under the first dab of the stroke; trim cuts down only what stands above each dab's plane (invert fills hollows instead); snake_hook pulls the area under the first point along the path, so give points that leave the surface (add dyntopo to keep detail along the pull); noise roughens along the normal with value noise of noise_scale; elastic drags like grab but with a smooth Kelvinlet falloff that reaches about 3 radii (ignores falloff); polish cuts what sticks out of the plane under each dab and smooths without rounding creases sharper than 40 degrees (invert fills hollows only); layer builds a raised layer capped at height per vertex over the stroke (invert recesses it); nudge slides the surface along the stroke without changing its height; stamp places one draw dab at the first point and ignores the rest; layer_reset scales down the active sculpt layer under the brush (strength 1 erases it) and reports no_active_layer when there is none; clay_strips builds like clay but over a square footprint turned along the stroke, so it lays flat-edged strips (Blender's Clay Strips).
+- `color`: ['string', 'array']; Paint brush: #rrggbb or [r, g, b] from 0 to 1.
+- `connected_only`: boolean; default false; Only vertices joined by mesh edges to the vertex nearest the dab centre, without leaving the brush sphere, are affected, so a brush on one finger does not touch the next.
+- `depth`: number; default 0; range 0 to 10000; World units; 0 is off. Vertices more than this far below the dab's area plane (along minus the area normal) are untouched, easing over the last 20%, so a brush does not reach through a thin part. The plane is taken from the vertices under the dab whose normals agree with the nearest one's (so the far side of a thin part does not tilt it).
+- `direction`: array of number; required; The ray, in world space, that finds the dab's centre on the object.
+- `dyntopo`: ['number', 'boolean']; Dynamic topology: split edges longer than this fraction of the radius (0.05 to 1; true means 0.25) under the brush as it moves, adding detail where you sculpt, and collapse edges under 0.4 of that length. Off when omitted. Not used by grab or mask, nor on objects with subdivision levels.
+- `dyntopo_method`: string (subdivide | collapse | both); default "both"; With dyntopo: subdivide only splits long edges (detail is only ever added), collapse only merges short ones (the brush thins out over-dense areas), both does each.
+- `dyntopo_mode`: string (speed | balanced | quality); default "balanced"; With dyntopo: speed refines once per dab and does not even out the new triangles (fastest, rougher); balanced refines twice and evens twice; quality four times each (smoothest, slowest).
+- `dyntopo_protect_mask`: boolean; default false; With dyntopo: never split an edge with a masked end, so masked areas keep their triangles as well as their shape.
+- `dyntopo_size`: number; range -inf to 10000; Constant detail: the target edge length in world units, whatever the radius. Turns dynamic topology on and overrides the dyntopo fraction.
+- `emissive`: number; range 0 to 1; Paint brush: paint this glow in the paint colour.
+- `falloff`: string (smooth | sphere | linear | sharp); default "smooth"
+- `falloff_curve`: array of number; A drawn falloff instead of a named one: weights evenly spaced from the centre (first) to the rim (last), read linearly between. [1, 1, 1, 0] is a flat-topped brush with a hard edge; [0, 1, 0] a ring.
+- `focal_shift`: number; default 0; range -100 to 100; Focal Shift over the falloff (or falloff_curve): below 0 full strength reaches further out (-100 a crisp tip with no falloff), above 0 the falloff starts sooner (100 narrows the tip toward a point).
+- `front_facing`: boolean; default false; Only vertices whose normal faces the viewer are affected (dot of normal and minus view_dir above 0, easing in over 0 to 0.2), so a brush does not reach through to the back of a thin part. Uses view_dir; when that is absent in sculpt_stroke, the reverse of the surface normal at the stroke's first point (the nearest vertex's normal) stands in for the view (live strokes use each sample's ray direction).
+- `height`: number; default 0; range 0 to 10000; Layer brush: the most each vertex may rise (or sink, inverted) over one stroke, in world units; a tenth of the radius when 0.
+- `id`: integer; range 1 to inf; Object id; the active object when omitted.
+- `invert`: boolean; default false; Carve instead of build, deflate, unpinch, erase mask.
+- `jitter`: object; Random variation per dab, deterministic for a seed and usable with any stroke mode including spray. Position is not used by snake_hook and nudge; strength is not used by snake_hook.; fields position, radius, seed, strength
+- `keep_sharp`: number; default 0; range 0 to 180; Degrees; 0 is off. Vertices on an edge whose dihedral angle exceeds this are held (weight 0), and their neighbours take half weight. The edges are found from the mesh as it was when the stroke began.
+- `lazy`: number; default 0; range 0 to 0.95; Lazy rope: the brush trails the path on a rope of lazy times three radii and moves only when it pulls taut, which steadies a line but stops short of the path's end by the rope length.
+- `metalness`: number; range 0 to 1; Paint brush: paint this metalness.
+- `noise_scale`: number; default 0; range 0 to 10000; Noise brush: feature size in world units; a fifth of the radius when 0.
+- `offset`: number; default 0; range -1 to 1; Lifts each dab's centre along its area normal by offset times the radius before vertices are gathered: positive touches only what stands out (peaks first), negative reaches into hollows. Not used by the drag brushes.
+- `opacity`: number; range 0 to 1; Paint brush: paint this opacity (1 solid, 0 clear).
+- `origin`: array of number; required; The ray, in world space, that finds the dab's centre on the object.
+- `pressure_gamma`: number; default 1; range 0.2 to 5; Pen pressure curve: pressure is raised to this power (above 1 needs a firmer press, below 1 a lighter one). Per-point pressure is the fourth number of a point.
+- `pressure_size`: boolean; default false; Pressure scales the radius (down to a tenth).
+- `pressure_strength`: boolean; default true; Pressure scales strength.
+- `protect_group`: boolean; default false; Only faces in the face group under the stroke's first hit are affected (each symmetry copy uses the group under its own first dab): a vertex is affected when any of its faces is in the group, and vertices on its border get half weight. Does nothing on a mesh without face groups.
+- `protect_groups`: array of integer; Face group ids that are protected: vertices whose faces all lie in these groups are untouched.
+- `radius`: number; default 0.2; range -inf to 10000; World units; compare with the object's bounds from get_scene.
+- `roughness`: number; range 0 to 1; Paint brush: paint this roughness (only the channels given are painted).
+- `snap_radius`: number; default 0; range 0 to 10000; When above 0, each dab's radius (after pressure and jitter) is rounded to the nearest multiple of this in world units, at least one step.
+- `spacing`: number; default 0.15; range 0.02 to 2; Distance between dabs as a fraction of the radius.
+- `spacing_compensation`: boolean; default false; Multiplies each dab's strength by spacing over 0.15 (at most 4), so the total effect along a path stays about the same whatever the spacing. Not used by grab, elastic, snake_hook or nudge.
+- `spray`: number; default 0.6; range 0.05 to 2; Spray stroke: how far dabs scatter from the path, in radii.
+- `strength`: number; default 0.5; range 0 to 1
+- `stroke`: string (dots | roll | spray); default "dots"; dots keeps the alpha's orientation; roll turns it along the stroke's direction (chains, stitches, scales along a line); spray scatters each dab up to spray radii off the path, turned at random and at a random share of the strength (pores, gravel, speckle). Spray is seeded, so the same stroke repeats exactly.
+- `symmetry`: object; fields local, radial, x, y, z
+- `target`: string (vertex | texture); default "vertex"; Paint brush only: vertex paints the mesh's vertex paint; texture paints the object's texture per texel in UV space (texture_create first), so a stroke can be finer than the mesh. Refused with bad_arguments for any other brush. Invert erases toward the default paint in the chosen channels.
+- `view_dir`: array of number; The direction the viewer looks along, [x, y, z], for front_facing; mirrored with each symmetry copy. Absent in sculpt_stroke, the first point's normal approximates it.
+
+Note: read-only.
 
 ## alpha_load
 
