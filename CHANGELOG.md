@@ -2,6 +2,25 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.40.0 · 2026-12-13
+
+Hold Shift to smooth, and bind Shift, Ctrl, Alt or Cmd on its own to any command (issue 27).
+
+### Added
+
+- Hold to Smooth: hold Shift while using a sculpting brush (Draw, Clay Strips, Inflate and the others) and it becomes Smooth; let go and your brush comes back, as in Blender. Shift chords such as Shift+W work as before and never flash the Smooth tool. Mask, Paint, Smudge and the shape and click tools keep Shift's own meanings. Change or remove the key in Keyboard Shortcuts; from the palette or the menu, Hold to Smooth switches on until you choose it again.
+- Keyboard Shortcuts accepts a modifier key on its own: press and let go Shift, Ctrl, Alt or Cmd (Mac) to bind it, and a conflict is reported as for any other key.
+
+### Changed
+
+- Shift with a press on the model now smooths instead of moving the view. A Shift drag that starts off the model still moves the view, and the middle and right buttons move it as always. Remove the Shift binding from Hold to Smooth to have the old behaviour back.
+
+### Fixed
+
+- Holding Shift and pressing in the viewport no longer selects the text of the surrounding panels.
+- With the ZBrush layout's own Shift smoothing and a held key at once, letting go no longer leaves you on the wrong brush.
+- The three new phrases are translated in all 23 full languages (machine-written).
+
 ## 1.39.0 · 2026-12-13
 
 See where symmetry mirrors and what the brush will touch: a symmetry line, a cursor that lies on the surface, and a preview of the brush's reach (issue 26).
