@@ -1,4 +1,7 @@
 {
+ "Hold to Smooth": "Maintenir pour lisser",
+ "Press the new keys, or a modifier key alone (Esc cancels)": "Appuyez sur les nouvelles touches, ou sur une touche de modification seule (Échap pour annuler)",
+ "While the key is held, a sculpting brush becomes Smooth; letting go gives the brush back.": "Tant que la touche est maintenue, le pinceau de sculpture devient Lisser ; en la relâchant, le pinceau revient.",
  "Symmetry line": "Ligne de symétrie",
  "Surface cursor": "Curseur sur la surface",
  "Brush reach": "Portée du pinceau",

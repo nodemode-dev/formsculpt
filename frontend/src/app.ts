@@ -36,6 +36,7 @@ import { AgentLink } from './ui/agent-link';
 import { legacyTarget, type CatalogueCommand } from './ui/hotkeys';
 import { attachHome, homeCommands, homeReady, homeScene, homeSceneEnded, homeSceneReplaced, homeUndid, isHomeOpen, mountHome, saveSculpt, showHome, type HomeHost } from './ui/home';
 import { commands, comboOf, normalizeCombo, type Command, type CommandParam } from './ui/commands';
+import { HeldKeys } from './ui/held-keys';
 import { NEEDS_OBJECT, PANEL_CMDS } from './ui/command-map';
 import { applyShortcuts, persistShortcuts, takeLegacyKeys } from './ui/prefs';
 import { overlayOpen } from './ui/dialog';
@@ -2789,16 +2790,19 @@ class SceneView {
     };
     // ZBrush's held tools (Shift smooths, Ctrl masks for one stroke), Alt+click picking and the background's mask
     // clicks, and Nomad's finger taps, run through the same commands as everything else.
-    let heldFrom: string | null = null;
+    // Held tools nest (a held key's Smooth and a ZBrush Shift stroke at once): each hold remembers the tool it took
+    // over, and the last to end gives back the first one's.
+    const heldFrom: string[] = [];
     this.viewport.holdTool = (kind) => {
       if (kind) {
-        heldFrom = this.brush;
+        heldFrom.push(this.brush);
         commands.run(`tool.brush.${kind}`);
-      } else if (heldFrom !== null) {
-        commands.run(`tool.brush.${heldFrom}`);
-        heldFrom = null;
+      } else {
+        const back = heldFrom.pop();
+        if (back !== undefined) commands.run(`tool.brush.${back}`);
       }
     };
+    this.viewport.takesModifier = (name) => heldKeys.takes(name) && (this.smoothHeld || this.shapesSurface());
     // Nomad's gesture options: Finger always smooths, and what three-finger drags change. As Nomad's manual has it, a
     // shortcut chosen for both directions is turned off for the other.
     s.fingerSmooths.addEventListener('change', () => {
@@ -3654,6 +3658,21 @@ class SceneView {
     path.classList.toggle('border', !face && !point && h.border);
     path.classList.toggle('creased', !face && !point && h.creased);
     setAttr(path, 'visibility', 'visible');
+  }
+
+  /** Whether Hold to Smooth has the brush (Shift by default); it takes over only a brush that shapes the surface. */
+  private smoothHeld = false;
+
+  private holdSmooth(down: boolean): void {
+    if (down === this.smoothHeld) return;
+    if (down && (!this.shapesSurface() || this.brush === 'smooth')) return;
+    this.smoothHeld = down;
+    this.viewport.holdTool?.(down ? 'smooth' : null);
+  }
+
+  /** A brush whose stroke moves the surface (not a shape, click, view, mask or paint tool). */
+  private shapesSurface(): boolean {
+    return !SHAPE_TOOLS.has(this.brush) && !CLICK_TOOLS.has(this.brush) && !['orbit', 'tube', 'mask', 'paint', 'smudge'].includes(this.brush);
   }
 
   /** The surface point under the pointer while a sculpting tool is over the active object (null off it), whether a
@@ -4995,6 +5014,15 @@ class SceneView {
       { id: 'view.surface_cursor', label: 'Show Surface Cursor', run: () => toggle(s.surfaceCursor), checked: () => s.surfaceCursor.checked },
       { id: 'view.brush_reach', label: 'Show Brush Reach', run: () => toggle(s.brushReach), checked: () => s.brushReach.checked },
       { id: 'sculpt.invert', label: 'Invert Brush', run: () => toggle(s.invert), checked: () => s.invert.checked },
+      {
+        id: 'brush.hold_smooth',
+        label: 'Hold to Smooth',
+        keys: ['Shift'],
+        description: 'While the key is held, a sculpting brush becomes Smooth; letting go gives the brush back.',
+        hold: (down) => this.holdSmooth(down),
+        run: () => this.holdSmooth(!this.smoothHeld),
+        checked: () => this.smoothHeld,
+      },
       { id: 'sculpt.dyntopo', label: 'Dynamic Topology', run: () => toggle(s.dyntopo), checked: () => s.dyntopo.checked, enabled: () => !s.dyntopo.disabled },
       { id: 'view.panel_left', label: 'Panel on the Left', run: () => toggle(s.panelLeft), checked: () => s.layout.panelLeft },
       {
@@ -7372,6 +7400,9 @@ function typingIn(target: HTMLElement | null): boolean {
   return target instanceof HTMLInputElement && !NO_TYPING.has(target.type);
 }
 
+/** Held keys and modifier keys bound alone (ui/held-keys.ts), shared by the window's key handlers and the viewport. */
+const heldKeys = new HeldKeys(commands);
+
 function wireChrome(root: HTMLElement, shell: Shell): void {
   const shortcuts = new ShortcutsDialog(commands);
   const about = new AboutDialog();
@@ -7434,12 +7465,20 @@ function wireChrome(root: HTMLElement, shell: Shell): void {
     }
     if (overlayOpen() || bar.isOpen) return;
     if (isHomeOpen() && !(e.metaKey || e.ctrlKey)) return;
+    if (heldKeys.down(e, typingIn(target))) {
+      e.preventDefault();
+      return;
+    }
     const cmd = commands.forEvent(e);
     if (!cmd) return;
     if (cmd.id === 'object.delete' && target && target !== document.body && !(target instanceof HTMLCanvasElement) && !target.closest('ul.objects, .tb-dock-objects')) return;
     const combo = comboOf(e);
     if (typingIn(target) && (!combo.includes('Mod+') || /Mod\+[ZYXCVA]$/.test(combo))) return;
     if (commands.run(cmd.id)) e.preventDefault();
+  });
+  window.addEventListener('keyup', (e) => {
+    const target = e.target instanceof HTMLElement ? e.target : null;
+    heldKeys.up(e, typingIn(target) || !!target?.closest('.xterm, .dock') || overlayOpen() || bar.isOpen);
   });
   scheduleChrome();
 }

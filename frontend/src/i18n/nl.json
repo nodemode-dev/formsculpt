@@ -1,4 +1,7 @@
 {
+ "Hold to Smooth": "Vasthouden voor Smooth",
+ "Press the new keys, or a modifier key alone (Esc cancels)": "Druk de nieuwe toetsen in, of alleen een wijzigingstoets (Esc annuleert)",
+ "While the key is held, a sculpting brush becomes Smooth; letting go gives the brush back.": "Zolang de toets ingedrukt is, wordt een beeldhouwpenseel Smooth; loslaten geeft het penseel terug.",
  "Symmetry line": "Symmetrielijn",
  "Surface cursor": "Oppervlaktecursor",
  "Brush reach": "Penseelbereik",

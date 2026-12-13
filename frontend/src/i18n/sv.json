@@ -1,4 +1,7 @@
 {
+ "Hold to Smooth": "Håll för Mjuk",
+ "Press the new keys, or a modifier key alone (Esc cancels)": "Tryck de nya tangenterna, eller enbart en specialtangent (Esc avbryter)",
+ "While the key is held, a sculpting brush becomes Smooth; letting go gives the brush back.": "Medan tangenten hålls ned blir en skulpturpensel Mjuk; när du släpper får du tillbaka penseln.",
  "Symmetry line": "Symmetrilinje",
  "Surface cursor": "Ytmarkör",
  "Brush reach": "Penselns räckvidd",

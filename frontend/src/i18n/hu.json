@@ -1,4 +1,7 @@
 {
+ "Hold to Smooth": "Nyomva tartva simítás",
+ "Press the new keys, or a modifier key alone (Esc cancels)": "Nyomd le az új billentyűket vagy egy módosítóbillentyűt önmagában (Esc megszakítja)",
+ "While the key is held, a sculpting brush becomes Smooth; letting go gives the brush back.": "Amíg a billentyű le van nyomva, a szobrászecset Simítás lesz; felengedéskor visszakapod az ecsetet.",
  "Symmetry line": "Szimmetriavonal",
  "Surface cursor": "Felületi kurzor",
  "Brush reach": "Ecset hatóköre",

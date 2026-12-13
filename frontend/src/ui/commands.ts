@@ -15,6 +15,8 @@ export interface Command {
   keys?: string[];
   icon?: string;
   run: (params?: Record<string, unknown>) => unknown;
+  /** A held command: called with true when its key goes down and false when it comes up (ui/held-keys.ts). */
+  hold?: (down: boolean) => void;
   enabled?: () => boolean;
   checked?: () => boolean;
   group?: string;
@@ -46,7 +48,15 @@ export function normalizeCombo(combo: string): string {
     if (ORDER.includes(m)) mods.add(m);
     else key = KEY_ALIASES[p] ?? (p.length === 1 ? p.toUpperCase() : p);
   }
-  return [...ORDER.filter((m) => mods.has(m)), key].join('+');
+  return [...ORDER.filter((m) => mods.has(m)), key].filter(Boolean).join('+');
+}
+
+/** The modifier a key event is, alone, as a combo names it ('Shift', 'Alt' or 'Mod', which is Cmd on a Mac and Ctrl
+ * elsewhere); empty for any other key. */
+export function soloModifier(e: KeyboardEvent): string {
+  if (e.key === 'Shift' || e.key === 'Alt') return e.key;
+  if (e.key === (isMac ? 'Meta' : 'Control')) return 'Mod';
+  return '';
 }
 
 /** The combo text a key event stands for, e.g. 'Alt+Shift+Mod+S'; empty for a lone modifier. */

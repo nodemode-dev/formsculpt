@@ -1,4 +1,7 @@
 {
+ "Hold to Smooth": "Giữ để Smooth",
+ "Press the new keys, or a modifier key alone (Esc cancels)": "Nhấn các phím mới, hoặc chỉ một phím bổ trợ (Esc để hủy)",
+ "While the key is held, a sculpting brush becomes Smooth; letting go gives the brush back.": "Khi giữ phím, cọ điêu khắc chuyển thành Smooth; thả ra thì cọ cũ trở lại.",
  "Symmetry line": "Đường đối xứng",
  "Surface cursor": "Con trỏ trên bề mặt",
  "Brush reach": "Phạm vi cọ",

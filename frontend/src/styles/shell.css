@@ -40,7 +40,7 @@ button { font: inherit; color: inherit; }
 .kv dt { color: var(--text-secondary); }
 .kv dd { margin: 0; text-align: right; font-family: var(--font-mono); font-size: 12px; min-width: 9ch; }
 
-.stage { grid-area: stage; position: relative; z-index: var(--z-base); background: linear-gradient(to bottom, var(--viewport-top), var(--viewport-bottom)); display: grid; place-items: center; }
+.stage { grid-area: stage; position: relative; z-index: var(--z-base); background: linear-gradient(to bottom, var(--viewport-top), var(--viewport-bottom)); display: grid; place-items: center; user-select: none; -webkit-user-select: none; }
 .viewport { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
 .stage-reference { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; z-index: var(--z-raised); }
 /* Floating toolbars the person builds: a grip to move it and a strip of command buttons, across or down. */

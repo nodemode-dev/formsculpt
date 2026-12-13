@@ -1,4 +1,7 @@
 {
+ "Hold to Smooth": "Tahan untuk Smooth",
+ "Press the new keys, or a modifier key alone (Esc cancels)": "Tekan tombol baru, atau satu tombol pengubah saja (Esc untuk batal)",
+ "While the key is held, a sculpting brush becomes Smooth; letting go gives the brush back.": "Selama tombol ditahan, kuas pahat menjadi Smooth; saat dilepas, kuas semula kembali.",
  "Symmetry line": "Garis simetri",
  "Surface cursor": "Kursor permukaan",
  "Brush reach": "Jangkauan kuas",
