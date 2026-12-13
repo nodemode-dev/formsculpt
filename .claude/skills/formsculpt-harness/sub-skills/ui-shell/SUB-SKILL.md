@@ -22,6 +22,7 @@ State at 0.10.0: `frontend/src/app.ts` builds the right panel in this order: Fil
 5. Icons: inline currentColor SVG in `frontend/src/ui/icons.ts`. No icon library, no emoji, and never the three-star sparkle for anything AI: Claude Code is the robot head (`agent`), Chat the speech bubble (`agentChat`). The tablet layout's own set falls back to these through `glyphBody`, so the panel, tablet and ZBrush layouts draw the same shapes.
 6. Update the DOM surgically; no wholesale re-render, no flash or flicker.
 7. Menus, palette entries and shortcuts derive from the catalogue (`sub-skills/command-registry/SUB-SKILL.md`).
+8. Since 1.40.0 a binding may be a modifier alone (`Shift`, `Alt`, `Mod`), captured in the shortcuts editor when the key comes up with nothing pressed in between, and a window command may declare `hold(down)` to act while its key is held (`brush.hold_smooth`, Shift by default). `frontend/src/ui/held-keys.ts` dispatches both: a lone modifier's hold waits 250 ms or for a pointer press so chords such as Shift+W never switch the tool, and a modifier taken this way is not read as a view modifier on the model (`Viewport.takesModifier`). Nested held tools give back the first tool in any release order (`holdTool`'s stack).
 8. No em dash in markdown or UI copy; near-zero comments; rationale into `frontend/HASHOUT_LOG.md`.
 
 ## Languages
