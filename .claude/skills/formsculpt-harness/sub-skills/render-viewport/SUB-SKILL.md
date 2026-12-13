@@ -21,6 +21,7 @@ State at 0.7.0: `frontend/src/viewport/gl-renderer.ts` draws WebGL2 meshes with 
 4. The page needs COOP and COEP headers for WASM threads; the Vite server sets them (port 5260, strictPort, host false).
 5. Colours come from `frontend/src/styles/tokens.css`; any overlay layer uses a `var(--z-*)` token.
 6. No per-frame DOM work. Zero flash or flicker is a law.
+7. Sculpting guides (1.39.0) live in the mesh fragment shader, not in the SVG overlay: `GlRenderer.setGuides` takes the dab centres (pointer first, then its symmetry copies, at most 16), the world radius, 17 falloff samples and up to 8 symmetry planes, and only the active object's draw turns `uGuide` on. The window (`app.ts` `drawGuides`) must make the copies exactly as `fsc-sculpt` `Symmetry::transforms` does, so a change to symmetry in the engine is mirrored there in the same change.
 
 ## Gate
 
