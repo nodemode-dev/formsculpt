@@ -198,6 +198,7 @@ uniform float uGuideOn;
 uniform vec3 uGuidePoint;
 uniform float uGuideRadius;
 uniform float uGuideRing;
+uniform float uGuideCopies;
 uniform float uGuideReach;
 uniform float uReachAttr;
 uniform float uGuideFall[17];
@@ -251,7 +252,7 @@ vec3 guides(vec3 col) {
         float ring = 1.0 - smoothstep(0.7, 1.7, abs(d - uGuideRadius) / pxw);
         float pin = 1.0 - smoothstep(2.5, 3.5, d / pxw);
         bool own = m == 0 && mod(k, n) < 0.5;
-        mark = max(mark, max(ring, pin) * (own ? 1.0 : 0.6));
+        mark = max(mark, max(ring, pin) * (own ? 1.0 : 0.6 * uGuideCopies));
       }
     }
   }
@@ -1328,6 +1329,7 @@ export class GlRenderer {
       gl.uniform3f(u('uGuidePoint'), ...(g.point ?? g.center));
       gl.uniform1f(u('uGuideRadius'), Math.max(1e-6, g.radius));
       gl.uniform1f(u('uGuideRing'), g.ring ? 1 : 0);
+      gl.uniform1f(u('uGuideCopies'), g.copies ? 1 : 0);
       gl.uniform1f(u('uGuideReach'), g.reach ? 1 : 0);
       gl.uniform1fv(u('uGuideFall'), new Float32Array(Array.from({ length: 17 }, (_, i) => g.fall[i] ?? 0)));
       gl.uniform3f(u('uGuideColor'), ...g.color);
@@ -2071,6 +2073,8 @@ export interface Guides {
   point: [number, number, number] | null;
   radius: number;
   ring: boolean;
+  /** Whether the symmetry copies get their dots and rings too, or only the pointer's own. */
+  copies: boolean;
   reach: boolean;
   fall: number[];
   color: [number, number, number];

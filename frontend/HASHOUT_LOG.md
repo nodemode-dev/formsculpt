@@ -1792,3 +1792,9 @@ Each pointer move with a sculpting tool asks `pick` whether the active object is
 
 Removed from app.ts guideHover: the single `dispatch('pick', ...)` that set the point; from drawGuides: the `planes` and `at` lists (the copy loop over mirrors and Radial turns, capped at 16, and the sector planes capped at Radial 8).
 
+### src/app.ts, src/viewport/gl-renderer.ts, src/ui/menus.ts, src/i18n/*.json · Mirrored cursors
+- refers-to: src/app.ts :: Shell.mirrorCursors, buildShell (the field after Surface cursor, `mirrors` in `formsculpt.guides`), drawGuides (`copies`), command view.mirror_cursors, the guide listeners; src/viewport/gl-renderer.ts :: Guides.copies, uGuideCopies, guides (the copies' share of `mark`); src/ui/menus.ts :: SCULPT
+- kind: feat
+- logged: v1.41.0 · 2026-12-13
+Surface cursor turned the pointer's own dot and ring and every symmetry copy's off together, so there was no way to keep the cursor and lose the copies. Mirrored cursors (on by default, kept with the other guides) scales the copies' share of the marks by `uGuideCopies`; the pointer's own stays at full strength, and the reach tint and the symmetry lines keep their own switches. Also Show Mirrored Cursors in the palette and the Sculpt menu. Two new strings in all 23 tables. Checked in headless Chrome: Mirror X with the switch on shows both rings, off shows only the pointer's, and off with Symmetry line off shows the pointer's ring alone.
+
