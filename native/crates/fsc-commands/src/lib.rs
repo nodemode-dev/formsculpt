@@ -592,6 +592,17 @@ pub static COMMANDS: &[Command] = &[
         run: sculpt_cmds::sculpt_stroke,
     },
     Command {
+        id: "sculpt.reach",
+        mcp: "brush_reach",
+        group: Group::Sculpt,
+        label: "Brush Reach",
+        description: "Preview one dab without changing anything: cast a ray (origin and direction in world space) at an object and report where the dab would land, the centre of every symmetry copy, and each vertex the dab would move with its weight from 0 to 1 (the falloff times what the mask, hidden faces and the stroke filters front_facing, connected_only, protect_group, keep_sharp and depth let through; the alpha and the strength are left out). Takes the same brush settings as sculpt_stroke. The window draws its Brush reach preview from it.",
+        keys: &[],
+        hints: READ,
+        schema: sculpt_cmds::reach_schema,
+        run: sculpt_cmds::sculpt_reach,
+    },
+    Command {
         id: "sculpt.alpha_load",
         mcp: "alpha_load",
         group: Group::Sculpt,

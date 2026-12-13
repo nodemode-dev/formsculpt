@@ -1,4 +1,9 @@
 {
+ "Mirrored cursors": "Yansıtılmış imleçler",
+ "Show Mirrored Cursors": "Yansıtılmış imleçleri göster",
+ "Mirror Y": "Y Aynası",
+ "Mirror Z": "Z Aynası",
+ "Brush Reach": "Fırça erimi",
  "Hold to Smooth": "Smooth için basılı tut",
  "Press the new keys, or a modifier key alone (Esc cancels)": "Yeni tuşlara ya da tek başına bir değiştirici tuşa basın (Esc iptal eder)",
  "While the key is held, a sculpting brush becomes Smooth; letting go gives the brush back.": "Tuş basılı tutulduğu sürece heykel fırçası Smooth olur; bırakınca fırça geri gelir.",

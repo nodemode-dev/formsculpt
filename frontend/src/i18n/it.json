@@ -1,4 +1,9 @@
 {
+ "Mirrored cursors": "Cursori specchiati",
+ "Show Mirrored Cursors": "Mostra cursori specchiati",
+ "Mirror Y": "Specchia Y",
+ "Mirror Z": "Specchia Z",
+ "Brush Reach": "Portata del pennello",
  "Hold to Smooth": "Tieni premuto per Smooth",
  "Press the new keys, or a modifier key alone (Esc cancels)": "Premi i nuovi tasti, o un solo tasto modificatore (Esc annulla)",
  "While the key is held, a sculpting brush becomes Smooth; letting go gives the brush back.": "Finché il tasto è premuto, il pennello da scultura diventa Smooth; rilasciandolo torna il pennello.",

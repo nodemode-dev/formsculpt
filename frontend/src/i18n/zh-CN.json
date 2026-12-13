@@ -1,4 +1,9 @@
 {
+ "Mirrored cursors": "镜像光标",
+ "Show Mirrored Cursors": "显示镜像光标",
+ "Mirror Y": "Y 镜像",
+ "Mirror Z": "Z 镜像",
+ "Brush Reach": "笔刷范围",
  "Hold to Smooth": "按住平滑",
  "Press the new keys, or a modifier key alone (Esc cancels)": "请按下新的按键,或单独按一个修饰键(Esc 取消)",
  "While the key is held, a sculpting brush becomes Smooth; letting go gives the brush back.": "按住该键时,雕刻笔刷变为平滑;松开后恢复原来的笔刷。",

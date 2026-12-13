@@ -1,4 +1,9 @@
 {
+ "Mirrored cursors": "Дзеркальні курсори",
+ "Show Mirrored Cursors": "Показати дзеркальні курсори",
+ "Mirror Y": "Дзеркало Y",
+ "Mirror Z": "Дзеркало Z",
+ "Brush Reach": "Охоплення пензля",
  "Hold to Smooth": "Утримувати для згладжування",
  "Press the new keys, or a modifier key alone (Esc cancels)": "Натисніть нові клавіші або одну клавішу-модифікатор (Esc скасовує)",
  "While the key is held, a sculpting brush becomes Smooth; letting go gives the brush back.": "Поки клавішу утримано, скульптурний пензель стає Згладжуванням; коли відпустите, пензель повернеться.",

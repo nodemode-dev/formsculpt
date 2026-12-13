@@ -1,4 +1,9 @@
 {
+ "Mirrored cursors": "Gespiegelte Cursor",
+ "Show Mirrored Cursors": "Gespiegelte Cursor anzeigen",
+ "Mirror Y": "Y spiegeln",
+ "Mirror Z": "Z spiegeln",
+ "Brush Reach": "Pinselreichweite",
  "Hold to Smooth": "Halten zum Glätten",
  "Press the new keys, or a modifier key alone (Esc cancels)": "Neue Tasten drücken oder eine Sondertaste allein (Esc bricht ab)",
  "While the key is held, a sculpting brush becomes Smooth; letting go gives the brush back.": "Solange die Taste gehalten wird, wird ein Modellierpinsel zu Glätten; beim Loslassen kommt der Pinsel zurück.",

@@ -622,6 +622,46 @@ pub(crate) fn stroke_schema() -> Value {
     json!({"type": "object", "properties": props, "required": ["points"], "additionalProperties": false})
 }
 
+pub(crate) fn reach_schema() -> Value {
+    let mut props = brush_props();
+    let p = props.as_object_mut().expect("object");
+    p.insert("id".into(), json!({"type": "integer", "minimum": 1, "description": "Object id; the active object when omitted."}));
+    for key in ["origin", "direction"] {
+        p.insert(key.into(), json!({"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3, "description": "The ray, in world space, that finds the dab's centre on the object."}));
+    }
+    json!({"type": "object", "properties": props, "required": ["origin", "direction"], "additionalProperties": false})
+}
+
+/// Where one dab of the given brush would land under a ray and how hard it would move each vertex, without moving
+/// anything: the hit, every symmetry copy's centre, and the vertices with their weights (falloff, mask, hidden faces and
+/// the stroke filters; the alpha and the strength are left out).
+pub(crate) fn sculpt_reach(s: &mut Session, args: &Value) -> Result<Value, CommandError> {
+    let id = target(s, args)?;
+    let mut settings = parse_brush(args)?;
+    let ray = |key: &str| -> Result<Vec3, CommandError> {
+        let a = args.get(key).and_then(Value::as_array).filter(|a| a.len() == 3).ok_or_else(|| bad(format!("{key} is [x, y, z]")))?;
+        let v = Vec3::new(a[0].as_f64().unwrap_or(f64::NAN) as f32, a[1].as_f64().unwrap_or(f64::NAN) as f32, a[2].as_f64().unwrap_or(f64::NAN) as f32);
+        if v.is_finite() { Ok(v) } else { Err(bad(format!("{key} values must be numbers"))) }
+    };
+    let (origin, dir) = (ray("origin")?, ray("direction")?.normalize_or(Vec3::NEG_Z));
+    let object = s.scene.get(id).expect("checked");
+    local_symmetry(&mut settings, object);
+    let Some(hit) = object.bvh.raycast(&object.mesh, origin, dir) else { return Ok(json!({"hit": false})) };
+    settings.view_dir = Some(dir.to_array());
+    let (centres, reach) = Stroke::new(settings).preview(object, hit.point);
+    let round = |x: f32| (x * 1000.0).round() / 1000.0;
+    Ok(json!({
+        "hit": true,
+        "id": id,
+        "point": hit.point.to_array(),
+        "radius": settings.radius,
+        "centres": centres.iter().map(|c| c.to_array()).collect::<Vec<_>>(),
+        "center": settings.symmetry.center,
+        "vertices": reach.iter().map(|e| e.0).collect::<Vec<_>>(),
+        "weights": reach.iter().map(|e| round(e.1)).collect::<Vec<_>>(),
+    }))
+}
+
 pub(crate) fn target(s: &Session, args: &Value) -> Result<ObjectId, CommandError> {
     let id = match args.get("id") {
         None | Some(Value::Null) => s.scene.active.ok_or_else(|| CommandError::new("no_object", "the scene is empty; add_primitive first"))?,

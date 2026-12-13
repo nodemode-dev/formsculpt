@@ -11,9 +11,11 @@ layout(location=2) in float aMask;
 layout(location=3) in vec3 aCol;
 layout(location=4) in vec2 aMat;
 layout(location=5) in vec2 aFx;
+layout(location=6) in float aReach;
 uniform mat4 uViewProj;
 uniform mat4 uView;
 uniform mat4 uModel;
+out float vReach;
 out vec3 vNrm;
 out vec3 vViewPos;
 out vec3 vWorld;
@@ -22,6 +24,7 @@ out vec3 vCol;
 out vec2 vMat;
 out vec2 vFx;
 void main() {
+  vReach = aReach;
   vMask = aMask;
   vCol = aCol;
   vMat = aMat;
@@ -191,44 +194,79 @@ ${TONE_GLSL}
 uniform float uImage;
 uniform sampler2D uMatcap;
 uniform float uGuide;
-uniform int uGuideCount;
-uniform vec3 uGuideAt[16];
+uniform float uGuideOn;
+uniform vec3 uGuidePoint;
 uniform float uGuideRadius;
 uniform float uGuideRing;
+uniform float uGuideCopies;
 uniform float uGuideReach;
+uniform float uReachAttr;
 uniform float uGuideFall[17];
 uniform vec3 uGuideColor;
-uniform int uSymCount;
-uniform vec4 uSymPlane[8];
-uniform vec3 uSymSide[8];
-uniform vec3 uSymColor[8];
+uniform vec3 uMirror;
+uniform float uMirrorLines;
+uniform int uRadial;
 uniform vec3 uSymCenter;
+in float vReach;
 out vec4 outColor;
 const float PI = 3.14159265;
+float axisLine(float d) {
+  return 1.0 - smoothstep(0.6, 1.6, abs(d) / max(fwidth(d), 1e-7));
+}
 vec3 guides(vec3 col) {
   vec3 rel = vWorld - uSymCenter;
-  for (int i = 0; i < 8; i++) if (i < uSymCount) {
-    if (uSymPlane[i].w > 0.5 && dot(rel, uSymSide[i]) < 0.0) continue;
-    float d = dot(rel, uSymPlane[i].xyz);
-    float line = 1.0 - smoothstep(0.6, 1.6, abs(d) / max(fwidth(d), 1e-7));
-    col = mix(col, uSymColor[i], line * 0.9);
-  }
-  float weight = 0.0;
-  float mark = 0.0;
-  for (int i = 0; i < 16; i++) if (i < uGuideCount) {
-    float d = distance(vWorld, uGuideAt[i]);
-    float px = max(fwidth(d), 1e-7);
-    float t = d / uGuideRadius;
-    if (t < 1.0) {
-      float x = t * 16.0;
-      int k = int(floor(x));
-      weight = max(weight, mix(uGuideFall[k], uGuideFall[min(k + 1, 16)], fract(x)));
+  float sector = 2.0 * PI / float(max(uRadial, 1));
+  // One pixel's size on the surface, smooth across the places where the nearest copy or sector edge changes (a
+  // distance's own fwidth jumps there and drew stray marks).
+  float pxw = max(length(fwidth(vWorld)) * 0.7071, 1e-7);
+  if (uMirrorLines > 0.5) {
+    if (uMirror.x > 0.5) col = mix(col, vec3(0.96, 0.36, 0.36), axisLine(rel.x) * 0.9);
+    if (uMirror.y > 0.5) col = mix(col, vec3(0.45, 0.82, 0.4), axisLine(rel.y) * 0.9);
+    if (uMirror.z > 0.5) col = mix(col, vec3(0.38, 0.58, 0.98), axisLine(rel.z) * 0.9);
+    if (uRadial > 1) {
+      float rho = length(rel.xz);
+      float t = atan(rel.x, rel.z) / sector - 0.5;
+      float d = rho * sin((t - floor(t + 0.5)) * sector);
+      float apart = rho * sector / pxw;
+      col = mix(col, vec3(0.97, 0.82, 0.54), (1.0 - smoothstep(0.6, 1.6, abs(d) / pxw)) * 0.9 * smoothstep(4.0, 10.0, apart));
     }
-    float ring = 1.0 - smoothstep(0.7, 1.7, abs(d - uGuideRadius) / px);
-    float pin = 1.0 - smoothstep(2.5, 3.5, d / px);
-    mark = max(mark, max(ring, pin) * (i == 0 ? 1.0 : 0.6));
   }
-  if (uGuideReach > 0.5) col = mix(col, uGuideColor, clamp(weight, 0.0, 1.0) * 0.5 * (1.0 - clamp(vMask, 0.0, 1.0)));
+  float near = 1e9;
+  float mark = 0.0;
+  if (uGuideOn > 0.5) {
+    vec3 p0 = uGuidePoint - uSymCenter;
+    float fpsi = atan(rel.x, rel.z);
+    float n = float(max(uRadial, 1));
+    for (int m = 0; m < 8; m++) {
+      if (((m & 1) != 0 && uMirror.x < 0.5) || ((m & 2) != 0 && uMirror.y < 0.5) || ((m & 4) != 0 && uMirror.z < 0.5)) continue;
+      vec3 q = p0 * vec3((m & 1) != 0 ? -1.0 : 1.0, (m & 2) != 0 ? -1.0 : 1.0, (m & 4) != 0 ? -1.0 : 1.0);
+      float qpsi = atan(q.x, q.z);
+      float rho = length(q.xz);
+      float k0 = uRadial > 1 ? floor((fpsi - qpsi) / sector + 0.5) : 0.0;
+      for (int j = -1; j <= 1; j++) {
+        if (uRadial <= 1 && j != 0) continue;
+        float k = k0 + float(j);
+        float a = qpsi + k * sector;
+        float d = distance(rel, vec3(rho * sin(a), q.y, rho * cos(a)));
+        near = min(near, d);
+        float ring = 1.0 - smoothstep(0.7, 1.7, abs(d - uGuideRadius) / pxw);
+        float pin = 1.0 - smoothstep(2.5, 3.5, d / pxw);
+        bool own = m == 0 && mod(k, n) < 0.5;
+        mark = max(mark, max(ring, pin) * (own ? 1.0 : 0.6 * uGuideCopies));
+      }
+    }
+  }
+  if (uGuideReach > 0.5 && uGuideOn > 0.5) {
+    float w = 0.0;
+    if (uReachAttr > 0.5) {
+      w = vReach;
+    } else if (near < uGuideRadius) {
+      float x = near / uGuideRadius * 16.0;
+      int k = int(floor(x));
+      w = mix(uGuideFall[k], uGuideFall[min(k + 1, 16)], fract(x)) * (1.0 - clamp(vMask, 0.0, 1.0));
+    }
+    col = mix(col, uGuideColor, clamp(w, 0.0, 1.0) * 0.5);
+  }
   if (uGuideRing > 0.5) col = mix(col, uGuideColor, mark);
   return col;
 }
@@ -1074,6 +1112,7 @@ export class GlRenderer {
     if (!m) return;
     this.dropChecker(m);
     this.dropExpanded(m);
+    if (this.reach?.mesh === m) this.dropReach();
     if (m.paintTexture) this.gl.deleteTexture(m.paintTexture);
     if (m.paintMr) this.gl.deleteTexture(m.paintMr);
     if (m.lines) {
@@ -1286,27 +1325,27 @@ export class GlRenderer {
     const g = this.guides;
     if (g) {
       const u = (name: string): WebGLUniformLocation | null => gl.getUniformLocation(this.meshProgram, name);
-      const count = Math.min(16, Math.floor(g.at.length / 3));
-      gl.uniform1i(u('uGuideCount'), count);
-      if (count) gl.uniform3fv(u('uGuideAt'), new Float32Array(g.at.slice(0, count * 3)));
+      gl.uniform1f(u('uGuideOn'), g.point ? 1 : 0);
+      gl.uniform3f(u('uGuidePoint'), ...(g.point ?? g.center));
       gl.uniform1f(u('uGuideRadius'), Math.max(1e-6, g.radius));
       gl.uniform1f(u('uGuideRing'), g.ring ? 1 : 0);
+      gl.uniform1f(u('uGuideCopies'), g.copies ? 1 : 0);
       gl.uniform1f(u('uGuideReach'), g.reach ? 1 : 0);
       gl.uniform1fv(u('uGuideFall'), new Float32Array(Array.from({ length: 17 }, (_, i) => g.fall[i] ?? 0)));
       gl.uniform3f(u('uGuideColor'), ...g.color);
-      const planes = g.planes.slice(0, 8);
-      gl.uniform1i(u('uSymCount'), planes.length);
-      if (planes.length) {
-        gl.uniform4fv(u('uSymPlane'), new Float32Array(planes.flatMap((p) => [...p.normal, p.side ? 1 : 0])));
-        gl.uniform3fv(u('uSymSide'), new Float32Array(planes.flatMap((p) => p.side ?? [0, 0, 0])));
-        gl.uniform3fv(u('uSymColor'), new Float32Array(planes.flatMap((p) => p.color)));
-      }
+      gl.uniform3f(u('uMirror'), g.mirror[0] ? 1 : 0, g.mirror[1] ? 1 : 0, g.mirror[2] ? 1 : 0);
+      gl.uniform1f(u('uMirrorLines'), g.lines ? 1 : 0);
+      gl.uniform1i(u('uRadial'), Math.max(1, Math.min(150, Math.round(g.radial))));
       gl.uniform3f(u('uSymCenter'), ...g.center);
     }
+    const reachAttr = gl.getUniformLocation(this.meshProgram, 'uReachAttr');
+    // A mesh that grew since (dynamic topology) would read past the weights, and WebGL refuses such a draw.
+    if (this.reach && this.reach.cpu.length < this.reach.mesh.vroom) this.dropReach();
     let adding = false;
     for (const [id, m] of order) {
       gl.uniformMatrix4fv(model, false, this.previews.get(id) ?? IDENTITY);
       gl.uniform1f(guideAt, g && id === this.active ? 1 : 0);
+      gl.uniform1f(reachAttr, this.reach?.mesh === m && this.reach.on ? 1 : 0);
       const mat = this.materials.get(id);
       if (!adding && !this.xray && mat?.blend === 'additive') {
         adding = true;
@@ -1442,6 +1481,66 @@ export class GlRenderer {
   /** Draws the brush and symmetry guides on the active object, or none. */
   setGuides(g: Guides | null): void {
     this.guides = g;
+  }
+
+  /** The engine's per-vertex reach weights for one mesh (location 6), kept on the CPU too so a new preview rewrites
+   * only the span of vertices that changed. */
+  private reach: { mesh: GpuMesh; buf: WebGLBuffer; cpu: Float32Array; set: Uint32Array; on: boolean } | null = null;
+
+  /** Shows the weights the engine says one dab would give (vertex ids and weights), or with null none. A mesh drawn
+   * through its corner copies (face groups, the UV checker) falls back to the shader's falloff reach. */
+  setReach(id: number, vertices: ArrayLike<number> | null, weights: ArrayLike<number> | null): void {
+    const gl = this.gl;
+    const m = this.meshes.get(id);
+    if (this.reach && (this.reach.mesh !== m || this.reach.cpu.length < this.reach.mesh.vroom)) this.dropReach();
+    let r = this.reach;
+    if (r && !vertices) r.on = false;
+    if (!m || !vertices || !weights) return;
+    if (!r) {
+      const buf = gl.createBuffer();
+      const cpu = new Float32Array(m.vroom);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, cpu, gl.DYNAMIC_DRAW);
+      gl.bindVertexArray(m.vao);
+      gl.enableVertexAttribArray(6);
+      gl.vertexAttribPointer(6, 1, gl.FLOAT, false, 0, 0);
+      gl.bindVertexArray(null);
+      r = this.reach = { mesh: m, buf, cpu, set: new Uint32Array(0), on: false };
+    }
+    let lo = Infinity;
+    let hi = -1;
+    for (const v of r.set) {
+      r.cpu[v] = 0;
+      if (v < lo) lo = v;
+      if (v > hi) hi = v;
+    }
+    const set = new Uint32Array(vertices.length);
+    for (let i = 0; i < vertices.length; i++) {
+      const v = vertices[i];
+      if (v >= r.cpu.length) continue;
+      r.cpu[v] = weights[i] ?? 0;
+      set[i] = v;
+      if (v < lo) lo = v;
+      if (v > hi) hi = v;
+    }
+    r.set = set;
+    r.on = true;
+    if (hi >= lo) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, r.buf);
+      gl.bufferSubData(gl.ARRAY_BUFFER, lo * 4, r.cpu, lo, hi - lo + 1);
+    }
+  }
+
+  /** Detaches the reach weights from their mesh's vertex array (it then reads the constant 0) and frees them. */
+  private dropReach(): void {
+    const r = this.reach;
+    if (!r) return;
+    const gl = this.gl;
+    gl.bindVertexArray(r.mesh.vao);
+    gl.disableVertexAttribArray(6);
+    gl.bindVertexArray(null);
+    gl.deleteBuffer(r.buf);
+    this.reach = null;
   }
 
   /** Draws every object see-through. */
@@ -1967,16 +2066,21 @@ void main() {
   outColor = vec4(color, alpha);
 }`;
 
-/** What the active object shows while sculpting: the brush's dab centres (the pointer's first, then its symmetry copies)
- * with its reach and the falloff weights it gives (17, centre to rim), and the symmetry planes it mirrors across. */
+/** What the active object shows while sculpting: the dab's point under the pointer (the shader finds every symmetry
+ * copy from it, the mirrors and the Radial count), the brush radius and falloff (17 weights, centre to rim) for a reach
+ * drawn without the engine's weights, and the symmetry planes it mirrors across. */
 export interface Guides {
-  at: number[];
+  point: [number, number, number] | null;
   radius: number;
   ring: boolean;
+  /** Whether the symmetry copies get their dots and rings too, or only the pointer's own. */
+  copies: boolean;
   reach: boolean;
   fall: number[];
   color: [number, number, number];
-  planes: { normal: [number, number, number]; side: [number, number, number] | null; color: [number, number, number] }[];
+  mirror: [boolean, boolean, boolean];
+  radial: number;
+  lines: boolean;
   center: [number, number, number];
 }
 
