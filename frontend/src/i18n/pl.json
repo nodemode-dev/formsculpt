@@ -1,4 +1,7 @@
 {
+ "Hold to Smooth": "Przytrzymaj, aby wygładzić",
+ "Press the new keys, or a modifier key alone (Esc cancels)": "Naciśnij nowe klawisze albo sam klawisz modyfikujący (Esc anuluje)",
+ "While the key is held, a sculpting brush becomes Smooth; letting go gives the brush back.": "Dopóki klawisz jest wciśnięty, pędzel rzeźbiarski staje się Wygładź; po puszczeniu wraca poprzedni pędzel.",
  "Symmetry line": "Linia symetrii",
  "Surface cursor": "Kursor na powierzchni",
  "Brush reach": "Zasięg pędzla",

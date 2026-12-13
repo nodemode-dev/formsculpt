@@ -1,4 +1,7 @@
 {
+ "Hold to Smooth": "กดค้างเพื่อสมูท",
+ "Press the new keys, or a modifier key alone (Esc cancels)": "กดคีย์ใหม่ หรือกดคีย์ปรับแต่งเพียงคีย์เดียว (Esc เพื่อยกเลิก)",
+ "While the key is held, a sculpting brush becomes Smooth; letting go gives the brush back.": "ระหว่างที่กดคีย์ค้าง แปรงปั้นจะเปลี่ยนเป็นสมูท เมื่อปล่อยจะกลับเป็นแปรงเดิม",
  "Symmetry line": "เส้นสมมาตร",
  "Surface cursor": "เคอร์เซอร์บนพื้นผิว",
  "Brush reach": "ระยะของแปรง",

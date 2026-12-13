@@ -1,4 +1,7 @@
 {
+ "Hold to Smooth": "按住平滑",
+ "Press the new keys, or a modifier key alone (Esc cancels)": "請按下新的按鍵,或單獨按一個修飾鍵(Esc 取消)",
+ "While the key is held, a sculpting brush becomes Smooth; letting go gives the brush back.": "按住該鍵時,雕刻筆刷變為平滑;放開後恢復原本的筆刷。",
  "Symmetry line": "對稱線",
  "Surface cursor": "表面游標",
  "Brush reach": "筆刷範圍",

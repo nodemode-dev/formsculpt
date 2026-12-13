@@ -1,4 +1,7 @@
 {
+ "Hold to Smooth": "누르는 동안 스무스",
+ "Press the new keys, or a modifier key alone (Esc cancels)": "새 키를 누르거나 보조 키 하나만 누르세요(Esc로 취소)",
+ "While the key is held, a sculpting brush becomes Smooth; letting go gives the brush back.": "키를 누르고 있는 동안 스컬프팅 브러시가 스무스가 되고, 놓으면 원래 브러시로 돌아갑니다.",
  "Symmetry line": "대칭선",
  "Surface cursor": "표면 커서",
  "Brush reach": "브러시 범위",

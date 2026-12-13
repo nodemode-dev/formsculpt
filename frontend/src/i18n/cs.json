@@ -1,4 +1,7 @@
 {
+ "Hold to Smooth": "Podržením vyhladit",
+ "Press the new keys, or a modifier key alone (Esc cancels)": "Stiskněte nové klávesy nebo samotnou modifikační klávesu (Esc zruší)",
+ "While the key is held, a sculpting brush becomes Smooth; letting go gives the brush back.": "Dokud je klávesa držena, sochařský štětec se změní na Vyhladit; po puštění se štětec vrátí.",
  "Symmetry line": "Čára symetrie",
  "Surface cursor": "Kurzor na povrchu",
  "Brush reach": "Dosah štětce",

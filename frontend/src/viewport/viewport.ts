@@ -55,6 +55,9 @@ export class Viewport {
   scheme: 'panel' | 'nomad' | 'zbrush' = 'panel';
   /** Set by the app: hold a tool for one stroke (smooth or mask); null gives the previous tool back. */
   holdTool: ((kind: string | null) => void) | null = null;
+  /** Whether a modifier ('Shift' or 'Alt') is bound alone to a command for the tool in hand, so a press on the model
+   * with it held sculpts instead of moving the view. */
+  takesModifier: ((name: string) => boolean) | null = null;
   /** Set by the app: pick the object under a ray (the ZBrush scheme's Alt+click). */
   pickAt: ((ray: Ray) => void) | null = null;
   /** Set by the app: a ZBrush Ctrl+click (blur the mask on the model, sharpen it with Alt, invert it off the model). */
@@ -284,7 +287,7 @@ export class Viewport {
     const zb = this.scheme === 'zbrush' && e.pointerType !== 'touch' && e.button === 0 && !this.flying;
     const ctrl = e.ctrlKey || e.metaKey;
     // Alt and Shift turn and pan the view, except on a tool handle that takes them as modifiers (the gizmo's).
-    const modified = !zb && (e.altKey || e.shiftKey);
+    const modified = !zb && ((e.altKey && !(this.takesModifier?.('Alt') ?? false)) || (e.shiftKey && !(this.takesModifier?.('Shift') ?? false)));
     // In fly navigation every drag looks around; nothing is sculpted.
     const sculpt = !this.flying && (e.button === 0 || held) && (!modified || (this.grabsModified?.(e.offsetX, e.offsetY) ?? false)) && this.strokes?.enabled();
     // ZBrush: Ctrl masks and Shift smooths for this stroke; Alt inverts it, and an Alt press waits to see whether it is a
