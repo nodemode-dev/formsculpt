@@ -35,7 +35,7 @@ def _environment(home: str, here: Path, port: int) -> Path:
     dist = here / "formsculpt_dist"
     if (dist / "index.html").is_file():
         os.environ["FSC_DIST"] = str(dist)
-    notices = here / "THIRD-PARTY-NOTICES.txt"
+    notices = here / "formsculpt_notices" / "THIRD-PARTY-NOTICES.txt"
     if notices.is_file():
         os.environ["FSC_NOTICES"] = str(notices)
     return data

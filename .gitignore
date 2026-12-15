@@ -16,6 +16,7 @@ src-tauri/gen/
 src-tauri/binaries/*
 !src-tauri/binaries/.gitkeep
 bench-results/
+release-dist/
 .DS_Store
 *.log
 *.p12
