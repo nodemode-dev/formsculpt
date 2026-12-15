@@ -13,7 +13,7 @@ with `python3 setup/notices.py --check`. Licence texts that are identical across
 components are printed once, at the end, and referred to by number.
 
 ==============================================================================
-runtime: python 3.12.3
+runtime: python 3.12.13
 Licence: PSF-2.0
 Source: https://www.python.org/
 [[ file LICENSE.txt: shared text T1 ]]
