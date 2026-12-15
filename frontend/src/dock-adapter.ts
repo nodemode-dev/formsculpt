@@ -10,7 +10,7 @@ import { t } from './ui/i18n';
 import { icon } from './ui/icons';
 import { THEME_EVENT } from './ui/theme';
 
-type Program = 'antigravity' | 'grok';
+type Program = 'antigravity' | 'grok' | 'opencode' | 'ollama';
 type Kind = DockKind | Program;
 
 export interface DockHost {
@@ -70,6 +70,7 @@ function adapter(host: DockHost, dock: () => Dock<Program>): DockAdapter<Program
   let pane: ChatPane | null = null;
   return {
     words: { app: 'formsculpt', noun: 'model', lead: LEAD, example: 'block out a dragon head', start: './formsculpt' },
+    strings: { grok: 'Grok Build' },
     placement: {
       mode: 'own',
       storage: { key: 'formsculpt.dock', legacy },
@@ -77,7 +78,7 @@ function adapter(host: DockHost, dock: () => Dock<Program>): DockAdapter<Program
     },
     isDockChord,
     chordLabel: () => `${isMac ? 'Cmd' : 'Ctrl'}+J`,
-    tabs: () => ({ builtin: host.available() ? ['chat', 'shell', 'claude', 'codex', 'cursor', 'antigravity', 'grok'] : [] }),
+    tabs: () => ({ builtin: host.available() ? ['chat', 'shell', 'claude', 'codex', 'opencode', 'grok', 'cursor', 'antigravity', 'ollama'] : [] }),
     classes: { iconButton: 'cv-tt-btn', button: 'cv-btn', primaryButton: 'cv-btn', input: 'cv-input', select: 'cv-input', note: 'cv-note' },
     t: (_key, english) => t(english),
     onTheme: (handler) => { window.addEventListener(THEME_EVENT, handler); },
@@ -186,7 +187,9 @@ export function registerDock(host: DockHost): Dock<Program> {
     { id: 'agent.install.codex', label: 'Install Codex', group: 'Window', enabled: why, description: 'Runs the maker\'s own installer for this program in a new terminal tab of the dock, with its command shown.', run: () => void dock.install('codex') },
     { id: 'agent.install.cursor', label: 'Install Cursor', group: 'Window', enabled: why, description: 'Runs the maker\'s own installer for this program in a new terminal tab of the dock, with its command shown.', run: () => void dock.install('cursor') },
     { id: 'agent.install.antigravity', label: 'Install Antigravity', group: 'Window', enabled: why, description: 'Runs the maker\'s own installer for this program in a new terminal tab of the dock, with its command shown.', run: () => void dock.install('antigravity') },
-    { id: 'agent.install.grok', label: 'Install Grok', group: 'Window', enabled: why, description: 'Runs the maker\'s own installer for this program in a new terminal tab of the dock, with its command shown.', run: () => void dock.install('grok') },
+    { id: 'agent.install.grok', label: 'Install Grok Build', group: 'Window', enabled: why, description: 'Runs the maker\'s own installer for this program in a new terminal tab of the dock, with its command shown.', run: () => void dock.install('grok') },
+    { id: 'agent.install.opencode', label: 'Install OpenCode', group: 'Window', enabled: why, description: 'Runs the maker\'s own installer for this program in a new terminal tab of the dock, with its command shown.', run: () => void dock.install('opencode') },
+    { id: 'agent.install.ollama', label: 'Install Ollama', group: 'Window', enabled: why, description: 'Runs the maker\'s own installer for this program in a new terminal tab of the dock, with its command shown.', run: () => void dock.install('ollama') },
   );
 
   if (host.available()) {

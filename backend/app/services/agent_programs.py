@@ -2,23 +2,37 @@ from __future__ import annotations
 
 import json
 import os
+import secrets
+import subprocess
 import threading
 import time
 from pathlib import Path
 
 from app.core import config
-from app.services import agent_lookup, agents, claude_code, terminal
+from app.services import agent_lookup, agents, claude_code, providers, terminal
 from app.services.commands import CommandError
+
+agent_lookup.register("opencode", "OpenCode", ("opencode",), setting="opencodeBin", install="curl -fsSL https://opencode.ai/install | bash",
+                      install_windows="npm install -g opencode-ai", home=(".opencode/bin",), windows=("home:.opencode/bin",))
+agent_lookup.register("ollama", "Ollama", ("ollama",), setting="ollamaBin", install="curl -fsSL https://ollama.com/install.sh | sh",
+                      install_windows="irm https://ollama.com/install.ps1 | iex", windows=("local:Programs/Ollama",),
+                      mac_files=("Ollama.app/Contents/Resources/ollama",))
+agent_lookup.PROGRAMS["grok"]["title"] = "Grok Build"
 
 PROGRAMS = {
     "codex": {"title": "Codex"},
+    "opencode": {"title": "OpenCode"},
+    "grok": {"title": "Grok Build"},
     "cursor": {"title": "Cursor"},
     "antigravity": {"title": "Antigravity"},
-    "grok": {"title": "Grok"},
+    "ollama": {"title": "Ollama"},
 }
 TABS = tuple(PROGRAMS)
 OWN_FOLDER = ("antigravity", "grok")
 TITLES = {"claude": "Claude Code", **{kind: p["title"] for kind, p in PROGRAMS.items()}}
+OPENCODE_VAR = "OPENCODE_CONFIG"
+OLLAMA_WAIT = 15.0
+OLLAMA_ADDRESS = "http://127.0.0.1:11434/v1"
 MCP_URL_VAR = "FSC_MCP_URL"
 SERVER = claude_code.TAB_SERVER
 CONTRACT = "2.3.1"
@@ -88,8 +102,48 @@ def _one(kind: str, fresh: bool) -> dict:
 
 def report(fresh: bool = False) -> dict:
     if fresh or _cache["value"] is None or time.time() - _cache["at"] >= 60:
-        _cache.update(at=time.time(), value={kind: _one(kind, fresh) for kind in TABS})
+        _cache.update(at=time.time(), value=_ollama_note({kind: _one(kind, fresh) for kind in TABS}))
     return {"claude": claude_code.info(fresh=fresh) | {"label": "Claude Code"}, **_cache["value"], "contract": CONTRACT}
+
+
+def ollama_address() -> str:
+    return (providers.find(providers.load(), "ollama") or {}).get("base_url") or OLLAMA_ADDRESS
+
+
+def _ollama_note(out: dict) -> dict:
+    row = out.get("ollama")
+    if row and not row.get("installed") and providers.answers(ollama_address()):
+        row["note"] = f"An Ollama server answers at {ollama_address()}. Choose Ollama in Preferences, Providers to use its models in the Assistant."
+    return out
+
+
+def opencode_config(token_var: str) -> Path:
+    made = tab_folder("opencode") / f"opencode-{secrets.token_hex(6)}.json"
+    entry = {"type": "remote", "url": mcp_url(), "enabled": True, "headers": {agents.INAPP_HEADER: "{env:" + token_var + "}"}}
+    _replace(made, {"$schema": "https://opencode.ai/config.json", "mcp": {SERVER: entry}})
+    return made
+
+
+def ollama_model(path: str) -> str | None:
+    chosen = (providers.find(providers.load(), "ollama") or {}).get("model")
+    if chosen:
+        return chosen
+    try:
+        out = agent_lookup.run([path, "list"], claude_code.child_env(path), OLLAMA_WAIT)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    rows = [line.split()[0] for line in (out.stdout or "").splitlines()[1:] if line.strip()]
+    return rows[0] if rows else None
+
+
+def open_ollama(path: str, cols: int, rows: int) -> dict:
+    model = ollama_model(path)
+    try:
+        argv = agent_lookup.start_argv([path, "run", model] if model else [path, "list"])
+        session = terminal.open_session(str(claude_code.workdir()), cols, rows, PROGRAMS["ollama"]["title"], argv, claude_code.child_env(path), "ollama")
+    except (OSError, agent_lookup.CommandLineRefused) as exc:
+        raise CommandError(f"Ollama could not start: {exc}", 500) from None
+    return session.describe()
 
 
 def codex_args() -> list[str]:
@@ -116,10 +170,14 @@ def cursor_config(folder: str) -> None:
 def open_terminal(kind: str, cols: int, rows: int) -> dict:
     if kind not in TABS:
         raise CommandError(f"No agent program called {kind}; the kinds are {', '.join(TABS)}", 400)
+    if config.is_android():
+        raise CommandError(config.not_on_android(f"{PROGRAMS[kind]['title']} in the dock"), 424)
     found = claude_code.usable(kind)
     if found.state != "runs" or not found.path:
         raise CommandError(claude_code.said(found), 424)
     _cache["value"] = None
+    if kind == "ollama":
+        return open_ollama(found.path, cols, rows)
     try:
         argv = agent_lookup.start_argv([found.path] + (codex_args() if kind == "codex" else []))
     except agent_lookup.CommandLineRefused as exc:
@@ -130,18 +188,26 @@ def open_terminal(kind: str, cols: int, rows: int) -> dict:
         cursor_config(folder)
     token = agents.issue()
     env = claude_code.terminal_env(token, found.path, {MCP_URL_VAR: mcp_url()})
+    made: Path | None = None
     try:
         if own:
             write_tab_entry(own, token, kind)
+        if kind == "opencode":
+            made = opencode_config(agents.INAPP_VAR)
+            env[OPENCODE_VAR] = str(made)
         session = terminal.open_session(folder, cols, rows, PROGRAMS[kind]["title"], argv, env, kind)
     except OSError as exc:
         agents.revoke(token)
         if own:
             remove_tab_entry(own, token, kind)
+        if made is not None:
+            made.unlink(missing_ok=True)
         raise CommandError(f"{PROGRAMS[kind]['title']} could not start: {exc}", 500) from None
     session.on_close.append(lambda: agents.revoke(token))
     if own:
         session.on_close.append(lambda: remove_tab_entry(own, token, kind))
+    if made is not None:
+        session.on_close.append(lambda: made.unlink(missing_ok=True))
     return session.describe()
 
 
