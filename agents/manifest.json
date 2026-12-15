@@ -389,6 +389,7 @@
       "name": "formsculpt-harness",
       "sub_skills": [
         "agent-substrate",
+        "android-providers-menus",
         "command-registry",
         "desktop-shell",
         "engine-core",

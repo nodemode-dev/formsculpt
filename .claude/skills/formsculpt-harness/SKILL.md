@@ -22,7 +22,7 @@ formsculpt-harness/
   sub-skills/[skill-name]/SUB-SKILL.md
     engine-core  sculpt-brushes  topology  render-viewport  io-formats
     command-registry  agent-substrate  ui-shell  engine-service
-    desktop-shell  verification
+    desktop-shell  verification  android-providers-menus
 ```
 
 Sub-skill paths resolve as `sub-skills/[skill-name]/SUB-SKILL.md` from this folder.
@@ -96,6 +96,7 @@ These come from the dev-rules operating mode and apply to every sub-skill.
 | FastAPI routers, PyO3 use, jobs, assets, sidecar entry | `sub-skills/engine-service/SUB-SKILL.md` |
 | Tauri, sidecar spawn, splash, updater, file association, packaging | `sub-skills/desktop-shell/SUB-SKILL.md` |
 | Proving a change: DOM check, bench, selfcheck, release gate, version bump | `sub-skills/verification/SUB-SKILL.md` |
+| Android shell, model providers and keys, the Assistant, OpenCode, Ollama and Grok Build in the dock, the titlebar and menus per platform | `sub-skills/android-providers-menus/SUB-SKILL.md` |
 
 A cross-cutting task loads every row it touches. Adding a brush, for example, loads sculpt-brushes then command-registry then verification.
 
