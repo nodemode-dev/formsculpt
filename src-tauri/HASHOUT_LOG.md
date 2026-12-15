@@ -58,3 +58,9 @@ The Windows installer replaced `formsculpt-engine.exe` while an engine from the 
 - kind: feat
 - logged: v1.37.0 · 2026-12-11
 `ui_scale.rs` is the family's file, copied whole. The scale (0.5 to 2) is kept in `ui-scale.json` in the app's config folder and set as the web view's own zoom, so text stays sharp and each monitor's system scaling still applies on top. The main window's `on_page_load` handler (the one that places the macOS traffic lights) now calls `ui_scale::apply` first on every load event, so the page starts at the kept zoom and a reload keeps it; the splash is not zoomed. `ui_scale_get` and `ui_scale_set` are declared in `build.rs` and allowed to the engine page with `core:webview:allow-set-webview-zoom`; `ui_scale_set` writes the file and zooms every web view window.
+
+### src/titlebar.rs, src/main.rs, build.rs, capabilities/engine-page.json · formsculpt's own titlebar
+- refers-to: src/titlebar.rs (new) :: desktop_titlebar, decorated, mode, titlebar_get, titlebar_set; src/main.rs :: open_main (decorations, initialization_script)
+- kind: feat
+- logged: v1.42.0 · 2026-12-15
+On Linux and Windows the main window is built with `decorations(false)` and the page draws the titlebar; macOS keeps its overlay title bar. The Linux choice "Use the desktop's titlebar" is kept in `titlebar.json` in the app's config folder and read when the window is built, so the first frame already has the right frame; `titlebar_set` writes it and switches decorations on the open window. The initialization script tells the page the mode (`__FORMSCULPT_TITLEBAR__`) on the engine's origin only, beside the window key. The engine page may minimise, close and start a resize drag, besides the two new commands.

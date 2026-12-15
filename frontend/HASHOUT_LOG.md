@@ -1798,3 +1798,23 @@ Removed from app.ts guideHover: the single `dispatch('pick', ...)` that set the 
 - logged: v1.41.0 · 2026-12-13
 Surface cursor turned the pointer's own dot and ring and every symmetry copy's off together, so there was no way to keep the cursor and lose the copies. Mirrored cursors (on by default, kept with the other guides) scales the copies' share of the marks by `uGuideCopies`; the pointer's own stays at full strength, and the reach tint and the symmetry lines keep their own switches. Also Show Mirrored Cursors in the palette and the Sculpt menu. Two new strings in all 23 tables. Checked in headless Chrome: Mirror X with the switch on shows both rings, off shows only the pointer's, and off with Symmetry line off shows the pointer's ring alone.
 
+## formsculpt 1.42.0 · Android, providers, the Assistant, the dock's programs, the titlebar
+
+### index.html, src/ui/titlebar.ts, src/ui/desktop-shell.ts, src/ui/native-menu.ts, src/styles/{shell,tablet,zbrush}.css · the window's frame per platform
+- refers-to: index.html (first boot script); src/ui/titlebar.ts (new) :: titlebarMode, canChooseTitlebar, CaptionButtons; src/ui/desktop-shell.ts :: DesktopShell (view.desktop_titlebar); src/ui/native-menu.ts :: wantsNativeMenus, NativeMenus.build
+- kind: feat
+- logged: v1.42.0 · 2026-12-15
+The frame is decided before the first paint from what the shell set when it built the window (`__FORMSCULPT_TITLEBAR__`): macOS gets `has-overlay-titlebar` and `has-native-menus` together, so no menu row is ever drawn in a Mac window, and a failed native menu build no longer brings the in-window menus back; Menus in Window is gone. Linux and Windows get `has-caption-buttons` (own titlebar) or `has-desktop-titlebar`. The app bar is the titlebar in every layout: the Tablet Layout and the ZUI Layout gain the bar row in caption mode, as they do for the Mac's traffic lights. The window buttons are one fixed box at the top right on `--z-titlebar` (a new token above Home, so they stay reachable while Home covers the window), and the app bar reserves its width; resize edges are eight fixed grips that call `startResizeDragging`, hidden while maximised. Dragging and double-click maximise use `data-tauri-drag-region` on the bar's empty parts.
+
+### src/ui/providers.ts, src/ui/assistant.ts, src/dock-adapter.ts · Providers and the Assistant tab
+- refers-to: src/ui/providers.ts (new) :: ProvidersDialog, loadProviders, saveProviders, setProviderKey, providerModels, askAssistant; src/ui/assistant.ts (new) :: mountAssistant; src/dock-adapter.ts :: adapter (tabs own), registerDock (agent.assistant)
+- kind: feat
+- logged: v1.42.0 · 2026-12-15
+Providers is its own dialog (Edit, Providers..., and a button in Preferences) because Preferences is one short column; it patches the provider list and model list in place. The Assistant is a dock app tab (the shared dock's `own` tabs, so the hash-locked module is untouched) that shows the off state with a way to Providers until it is turned on. OpenCode and Ollama join the builtin programs and Grok is relabelled through the adapter's `strings`.
+
+### src/ui/android.ts, src/ui/termux.ts, src/ui/ollama.ts, src/styles/android.css, src/app.ts · the window on Android
+- refers-to: src/ui/android.ts (new) :: onAndroid, formFactor, saveToDevice, startAndroid, gpuNote; src/app.ts :: defaultLayout, SceneView.download, boot
+- kind: feat
+- logged: v1.42.0 · 2026-12-15
+`data-platform` and `data-form` are set in the boot script from `__FORM_PLATFORM__`, before any style applies. A tablet or phone with no layout chosen yet starts in the Tablet Layout; a DeX or Chromebook window with a mouse keeps the panel layout. Every top-level menu stays in the app bar, which scrolls sideways when narrow, and the single Menu button is hidden there. A WebView has no downloads, so `download()` stages the file through `/api/android/stage` into `Formsculpt/Exports` and hands its path to the bridge's save sheet. formsculpt has one renderer, WebGL2; `gpuNote` reports whether the WebView offers WebGPU and says the heavy steps run on the device. Claude Code, Chat, the terminal and the install commands are disabled on Android; the dock toggle opens on the Assistant.
+

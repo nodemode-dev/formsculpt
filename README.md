@@ -105,8 +105,8 @@ FormSculpt opens on **Home**: your recent sculpts with previews, ten starting me
 184 commands live in one registry in `native/crates/fsc-commands`; the window, the keyboard and the MCP server all call them.
 
 ```sh
-./formsculpt mcp                       # MCP server on stdio for Claude Code, Codex, Cursor, Antigravity and Grok
-./formsculpt agents install            # register FormSculpt with Claude Code, Codex, Cursor, Antigravity and Grok
+./formsculpt mcp                       # MCP server on stdio for Claude Code, Codex, OpenCode, Cursor, Antigravity and Grok Build
+./formsculpt agents install            # register FormSculpt with Claude Code, Codex, Cursor, Antigravity and Grok Build
 ./formsculpt agents install --dry-run  # say what install would change, and change nothing
 ./formsculpt agents sync               # refresh the skill's tool reference, its .agents/skills mirror and agents/manifest.json
 ./formsculpt agents check              # validate the kit: mirror, skills, MCP configs, manifest, dock module
@@ -114,14 +114,27 @@ FormSculpt opens on **Home**: your recent sculpts with previews, ten starting me
 
 `install` keeps every other entry in each program's settings, changes nothing on a second run and leaves alone a server named `formsculpt` it did not write. `.mcp.json` (read by Claude Code and Grok), `.codex/config.toml` and `.cursor/mcp.json` are already wired in this repo. See [`AGENTS.md`](AGENTS.md).
 
-The terminal dock under the viewport (Cmd or Ctrl+J; its side button moves it to a column at the viewport's right in every layout, and back) runs a shell, Chat, and the real Claude Code, Codex, Cursor, Antigravity and Grok programs in tabs, each already connected to FormSculpt's MCP server with a token made for that tab that ends when the tab closes. A program that is not installed gets an Install button in the dock's More agents menu, which runs its maker's own installer in a new tab with the command shown, then opens the program; the install line is shown there too.
+The terminal dock under the viewport (Cmd or Ctrl+J; its side button moves it to a column at the viewport's right in every layout, and back) runs a shell, Chat, the Assistant, and the real Claude Code, Codex, OpenCode, Grok Build, Cursor and Antigravity programs in tabs, each already connected to FormSculpt's MCP server with a token made for that tab that ends when the tab closes, and Ollama with the model chosen for the Ollama provider. A program that is not installed gets an Install button in the dock's More agents menu, which runs its maker's own installer in a new tab with the command shown, then opens the program; the install line is shown there too.
+
+## Providers and the Assistant
+
+Edit, Providers... (also from Preferences) chooses a language model provider: OpenCode (`https://opencode.ai/inference/openai/v1`, each model on the endpoint its model list names), OpenCode Go, Anthropic, OpenAI, xAI, Google, OpenRouter, Ollama and LM Studio (any address), or any OpenAI-compatible provider of your own with its address, key and model. Keys stay in the system keychain, or encrypted in a file readable only by you where there is none (its key kept apart in your config folder; on Android, sealed with a key from the Android Keystore), and go only to the provider they belong to. The Assistant (Window, Assistant) is off until you turn it on there; it changes the scene only through FormSculpt's own commands, each one undoable.
+
+## Menus and the titlebar
+
+On Linux and Windows FormSculpt draws its own titlebar in every layout: the app icon, the menus, the open sculpt's name, and minimise, maximise or restore and close, with resize edges. On Linux, View, Use the Desktop's Titlebar (also in Preferences) gives the window the desktop's own titlebar from then on, with the menus in a row under it. On macOS the menus are only in the menu bar at the top of the screen.
+
+## Android
+
+FormSculpt for Android (Android 14 and newer, arm64) runs the same engine on the device under Chaquopy and shows the same window in a WebView: the desktop layout on a wide window with a mouse (DeX, Chromebooks), the Tablet Layout touch-sized on tablets and phones, with every menu in the window's own row. The viewport draws with WebGL2 (formsculpt has no WebGPU renderer; the window says which the WebView offers), and remeshing, booleans, baking and path renders take longer than on a computer. Projects and meshes open from other apps and save through Android's save sheet. The dock has the Assistant, Ollama by its address, and Claude Code, Codex, OpenCode and Grok Build when Termux has them; the terminal and the desktop agent programs are not on Android. Build it with `setup/build_android` (see [`android/README.md`](android/README.md)); releases come from FormCompiler.
 
 ## Under the hood
 
 - **Engine:** Rust crates for core, sculpt, topology, paint, I/O and the command registry (`native/`).
 - **Window:** vanilla TypeScript and Vite with a WebGL2 viewport (`frontend/`), no UI framework.
 - **Service:** a FastAPI engine service on 127.0.0.1:8260 (`backend/`), optional when the WebAssembly engine is built.
-- **Desktop:** a Tauri 2 shell (`src-tauri/`) with the Form family splash and menu bar; on macOS the same menus sit in the native menu bar, and a double-clicked `.fsc` opens in the one running window.
+- **Desktop:** a Tauri 2 shell (`src-tauri/`) with the Form family splash and its own titlebar with the menus on Linux and Windows; on macOS the same menus sit in the native menu bar, and a double-clicked `.fsc` opens in the one running window.
+- **Android:** a Kotlin and Chaquopy shell (`android/`) around the same service and window.
 - **Tested:** engine suites, a service suite and a browser smoke test, run by `./formsculpt test`.
 
 ## Download

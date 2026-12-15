@@ -15,6 +15,8 @@
 - `frontend/src/engine/` never touches the DOM; UI lives in `frontend/src/ui/`.
 - `backend/formsculpt_engine.py` is the PyInstaller entry for the desktop sidecar, not a dev server. Use `./formsculpt backend` or `./formsculpt boot`.
 - `src-tauri/binaries/` receives the frozen engine from `setup/freeze_backend`; git ignores it.
+- `android/` is FormSculpt for Android: a Kotlin and Chaquopy shell around the same engine service (`backend/formsculpt_android.py`) with `fsc_engine` built for `aarch64-linux-android` by `setup/android_wheels.py`, built by `setup/build_android`. `Termux.kt`, `EngineProvider.kt` and `SecretKey.kt` and `backend/app/core/form_secrets.py` are the suite's shared files: change only the Kotlin package line, never their bodies. Read `android/README.md` and `android/HASHOUT_LOG.md` first, and route through the harness's `android-providers-menus` sub-skill.
+- Provider keys go only through `backend/app/services/keys.py` and the shared store; never into `preferences.json`, a log, `os.environ` or a child process.
 - Planning documents (DEV_PLAN, BUILD_NOTES, TEST_PLAN, the root HASHOUT_LOG) ship in the planning sidecar zip, not in this tree. The living logs `frontend/HASHOUT_LOG.md`, `backend/HASHOUT_LOG.md` and `native/HASHOUT_LOG.md` are in the tree: read them before editing.
 - Tests live in `tests/` folders and run in CI; write only tests this plan or its successor names (`FAMILY_TEST_PLAN.md` in the formai_dev sidecar): `backend/tests` and `native/crates/*/tests`.
 
