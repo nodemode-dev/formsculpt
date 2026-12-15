@@ -241,7 +241,7 @@ export class DesktopShell {
       const captions = new CaptionButtons();
       commands.add({
         id: 'view.desktop_titlebar',
-        label: "Use the Desktop's Titlebar",
+        label: 'Use the Desktop\'s Titlebar',
         group: 'View',
         enabled: canChooseTitlebar,
         checked: () => captions.desktop,

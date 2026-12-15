@@ -7559,7 +7559,7 @@ async function boot(shell: Shell): Promise<void> {
     }
   } catch (err) {
     setText(shell.statRenderer, 'unavailable');
-    setText(shell.message, onAndroid() ? t("The viewport needs WebGL2, which this device's WebView does not offer, so sculpting is not available on it.") : `The viewport could not start: ${String(err)}`);
+    setText(shell.message, onAndroid() ? t('The viewport needs WebGL2, which this device\'s WebView does not offer, so sculpting is not available on it.') : `The viewport could not start: ${String(err)}`);
   }
   void poll(shell);
   if (!browserEngine()) window.setInterval(() => void poll(shell), 5000);
