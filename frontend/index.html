@@ -19,6 +19,10 @@
       else if (window.__FORMSCULPT_TITLEBAR__ === 'desktop') document.documentElement.classList.add('has-desktop-titlebar');
       else document.documentElement.classList.add('has-caption-buttons');
     }
+    if (window.__FORM_PLATFORM__ && window.__FORM_PLATFORM__.os === 'android') {
+      document.documentElement.setAttribute('data-platform', 'android');
+      document.documentElement.setAttribute('data-form', window.__FORM_PLATFORM__.form === 'desktop' || window.__FORM_PLATFORM__.form === 'tablet' ? window.__FORM_PLATFORM__.form : 'phone');
+    }
     try { var z = Number(localStorage.getItem('formai.uiScale')); if (!('__TAURI_INTERNALS__' in window) && z && z !== 1) document.documentElement.style.setProperty('zoom', String(Math.round(Math.min(2, Math.max(0.5, z)) * 100) / 100)); } catch (e) {}
 (function () {
   var r = document.documentElement, open = 0, h = 280, w = 440, side = 'bottom';

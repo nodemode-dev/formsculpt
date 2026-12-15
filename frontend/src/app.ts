@@ -45,6 +45,7 @@ import { CommandPalette, fuzzyScore } from './ui/command-palette';
 import { itemsOf, MenuBar, PopupMenu } from './ui/menu';
 import { PreferencesDialog } from './ui/preferences';
 import { ProvidersDialog } from './ui/providers';
+import { formFactor, gpuNote, onAndroid, saveToDevice, startAndroid } from './ui/android';
 import { showEngineNotice } from './ui/engine-notice';
 import { menuDefs, OBJECT_ROW_MENU, PIN_MENU, TOOLBAR_MENU, tidy, VIEWPORT_MENU } from './ui/menus';
 import { announceEntry } from './ui/desktop-entry';
@@ -566,7 +567,8 @@ const DEFAULT_LAYOUT_KEY = 'formsculpt.layout.default';
 
 function defaultLayout(): string {
   try {
-    return localStorage.getItem(DEFAULT_LAYOUT_KEY) ?? '';
+    const kept = localStorage.getItem(DEFAULT_LAYOUT_KEY) ?? '';
+    return kept || (onAndroid() && formFactor() !== 'desktop' && localStorage.getItem('formsculpt.tablet') === null ? 'tablet' : '');
   } catch {
     return '';
   }
@@ -6431,6 +6433,11 @@ class SceneView {
       }
       return false;
     }
+    if (onAndroid()) {
+      const kept = await saveToDevice(result, name).catch(() => '');
+      this.note(kept ? `Saved ${kept}` : '');
+      return Boolean(kept);
+    }
     saveBlob(result, name);
     this.note(`Saved ${name}`);
     return true;
@@ -7514,6 +7521,8 @@ async function boot(shell: Shell): Promise<void> {
     setText(shell.statRenderer, viewport.renderer.kind);
     const view = new SceneView(shell, viewport);
     view.registerCommands();
+    startAndroid((paths) => void view.openPaths(paths));
+    void gpuNote().then((note) => { if (note) setText(shell.message, note); });
     attachHome(view.homeHost());
     view.wireContextMenus();
     void desktopShell()?.listen({ open: (paths) => view.openPaths(paths), save: () => commands.call('file.save') });
@@ -7550,7 +7559,7 @@ async function boot(shell: Shell): Promise<void> {
     }
   } catch (err) {
     setText(shell.statRenderer, 'unavailable');
-    setText(shell.message, `The viewport could not start: ${String(err)}`);
+    setText(shell.message, onAndroid() ? t("The viewport needs WebGL2, which this device's WebView does not offer, so sculpting is not available on it.") : `The viewport could not start: ${String(err)}`);
   }
   void poll(shell);
   if (!browserEngine()) window.setInterval(() => void poll(shell), 5000);

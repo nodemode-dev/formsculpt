@@ -7,6 +7,7 @@ import './styles/menu.css';
 import './styles/dock-tokens.css';
 import './dock/dock.css';
 import './styles/chat.css';
+import './styles/android.css';
 import { start } from './app';
 import { startLanguage, startPageTranslator } from './ui/i18n';
 import { startWindowKey } from './io/window-key';
