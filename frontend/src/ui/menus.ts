@@ -94,7 +94,7 @@ const VIEW: MenuItem[] = [
   'view.groups', 'view.uv_checker', 'view.trackball', 'view.floor_grid', 'view.wireframe', 'view.wire_active', 'view.xray', 'view.dim_others', 'view.stats', 'view.backdrop_gradient', { label: 'Saved Views', items: ['view.save_current', 'view.next_saved', 'view.prev_saved'] }, 'view.fly', { label: 'Smooth Preview', items: ['view.smooth_0', 'view.smooth_1', 'view.smooth_2', 'view.smooth_3'] }, '-',
   'view.reference', 'view.clear_reference', 'view.matcap', 'light.load_hdri', 'light.add', 'light.remove', '-',
   'view.turntable', 'view.history_movie', 'view.path_render', 'view.anim_key', 'view.anim_record', 'view.anim_clear', 'view.spacemouse', '-',
-  'view.menus_in_window',
+  'view.desktop_titlebar',
 ];
 
 const WINDOW: MenuItem[] = [

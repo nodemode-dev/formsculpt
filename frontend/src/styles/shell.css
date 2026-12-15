@@ -10,6 +10,26 @@ button { font: inherit; color: inherit; }
 :root.has-overlay-titlebar { --bar-h: 38px; --traffic-w: 78px; }
 .has-overlay-titlebar .appbar { padding-left: var(--traffic-w); }
 .has-overlay-titlebar :is(.brand, .zb-title-name) > * { pointer-events: none; }
+/* Linux and Windows: formsculpt's own titlebar is the app bar in every layout, its window buttons fixed at the top right. */
+:root { --caption-w: 138px; }
+.fs-caption, .fs-edges { display: none; }
+.has-caption-buttons .fs-caption { position: fixed; top: 0; right: 0; z-index: var(--z-titlebar); display: flex; height: var(--bar-h); }
+.fs-caption-btn { width: 46px; display: inline-flex; align-items: center; justify-content: center; border: 0; background: transparent; color: var(--text-secondary); cursor: default; }
+.fs-caption-btn:hover { background: var(--bg-tertiary); color: var(--text-primary); }
+.fs-caption-btn.is-close:hover { background: #c42b1c; color: #ffffff; }
+.fs-caption-btn [hidden] { display: none; }
+.has-caption-buttons .appbar { padding-right: calc(var(--caption-w) + var(--space-2)); }
+.has-caption-buttons:not(.is-maximized) .fs-edges { display: block; }
+.fs-edge { position: fixed; z-index: var(--z-titlebar); }
+.fs-edge[data-edge="North"] { top: 0; left: 8px; right: 8px; height: 4px; cursor: ns-resize; }
+.fs-edge[data-edge="South"] { bottom: 0; left: 8px; right: 8px; height: 4px; cursor: ns-resize; }
+.fs-edge[data-edge="East"] { right: 0; top: 8px; bottom: 8px; width: 4px; cursor: ew-resize; }
+.fs-edge[data-edge="West"] { left: 0; top: 8px; bottom: 8px; width: 4px; cursor: ew-resize; }
+.fs-edge[data-edge="NorthEast"] { top: 0; right: 0; width: 8px; height: 8px; cursor: nesw-resize; }
+.fs-edge[data-edge="NorthWest"] { top: 0; left: 0; width: 8px; height: 8px; cursor: nwse-resize; }
+.fs-edge[data-edge="SouthEast"] { bottom: 0; right: 0; width: 8px; height: 8px; cursor: nwse-resize; }
+.fs-edge[data-edge="SouthWest"] { bottom: 0; left: 0; width: 8px; height: 8px; cursor: nesw-resize; }
+.has-caption-buttons .fs-home-main { padding-top: calc(var(--bar-h) + 8px); }
 .brand { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: 600; letter-spacing: -0.01em; }
 .brand img { display: block; flex: none; }
 .brand .ver { font: 11px/1 var(--font-mono); color: var(--text-muted); }

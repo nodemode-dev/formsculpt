@@ -210,7 +210,7 @@ ${demos}
     this.menuList.addEventListener('scroll', () => showMenuMore(this.menu, this.menuList), { passive: true });
     overlayRoot().appendChild(this.menu);
     this.preview = new TemplateDialog(this.hooks);
-    if (document.documentElement.classList.contains('has-overlay-titlebar')) this.root.querySelector('.fs-home-brand')?.setAttribute('data-tauri-drag-region', '');
+    if (document.documentElement.matches('.has-overlay-titlebar, .has-caption-buttons')) this.root.querySelector('.fs-home-brand')?.setAttribute('data-tauri-drag-region', '');
     document.getElementById('app')?.appendChild(this.root);
     this.wire();
     this.sidePanel();

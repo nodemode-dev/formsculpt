@@ -36,6 +36,8 @@ body.theme-contrast #app.tablet { --tb-panel: rgb(0 0 0 / 0.92); --tb-raised: #1
 #app.tablet .panel { display: none; }
 .has-overlay-titlebar #app.tablet { --tb-row: var(--bar-h); grid-template-rows: var(--bar-h) minmax(0, 1fr) var(--dock-h, 0px) 0; }
 .has-overlay-titlebar #app.tablet .mac-drag { display: block; grid-area: bar; background: #000; }
+.has-caption-buttons #app.tablet { --tb-row: var(--bar-h); grid-template-rows: var(--bar-h) minmax(0, 1fr) var(--dock-h, 0px) 0; }
+.has-caption-buttons #app.tablet .appbar { display: flex; }
 #app.tablet .stage { background: #000; }
 #app:not(.tablet) :is(.tb-bar, .tb-stats, .tb-views, .tb-cube, .tb-tools, .tb-left, .tb-pill, .tb-card, .tb-float, .tb-sheet-head) { display: none; }
 

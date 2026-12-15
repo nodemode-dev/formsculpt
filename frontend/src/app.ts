@@ -1718,6 +1718,8 @@ function buildShell(root: HTMLElement): Shell {
     const drag = el('div', 'mac-drag');
     root.append(drag);
     for (const n of [drag, bar, menubar, ...bar.querySelectorAll('.spacer, .appbar-tools')]) n.setAttribute('data-tauri-drag-region', '');
+  } else if (document.documentElement.classList.contains('has-caption-buttons')) {
+    for (const n of [bar, menubar, docName, ...bar.querySelectorAll('.spacer, .appbar-tools')]) n.setAttribute('data-tauri-drag-region', '');
   }
   // Folds and panel side are layout only, so the window keeps them here rather than in the engine; the interface size is
   // the family scale (ui/ui-scale.ts), the window's page zoom.
@@ -7417,8 +7419,7 @@ function wireChrome(root: HTMLElement, shell: Shell): void {
   const palette = new CommandPalette(commands, menuDefs);
   const prefs = new PreferencesDialog(commands);
   commands.add(
-    { id: 'app.preferences', label: 'Preferences', keys: ['Mod+,'], icon: 'settings', run: () => prefs.show() },
-    { id: 'app.shortcuts', label: 'Keyboard Shortcuts', keys: ['Mod+/'], icon: 'keyboard', run: () => shortcuts.show() },
+    { id: 'app.preferences', label: 'Preferences', keys: ['Mod+,'], icon: 'settings', run: () => prefs.show() },    { id: 'app.shortcuts', label: 'Keyboard Shortcuts', keys: ['Mod+/'], icon: 'keyboard', run: () => shortcuts.show() },
     { id: 'app.palette', label: 'Command Palette', keys: ['Mod+K'], icon: 'search', run: () => palette.show() },
     { id: 'app.about', label: 'About formsculpt', icon: 'info', run: () => about.show() },
     { id: 'view.ui_zoom_in', label: 'Zoom In', keys: ['Mod+='], run: () => void zoomIn() },
