@@ -2,6 +2,24 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.42.0 · 2026-12-15
+
+FormSculpt for Android, your own language model provider with an Assistant that sculpts through FormSculpt's commands, OpenCode and Ollama in the dock, and FormSculpt's own titlebar on Linux and Windows.
+
+### Added
+
+- FormSculpt for Android (Android 14 and newer, arm64): the same engine and window on the device, the desktop layout on DeX and Chromebooks, the Tablet Layout on tablets and phones, every menu in the window's own row. `.fsc` projects and GLB, glTF, OBJ, STL, 3MF, PLY and USDA meshes open from other apps, and saves and exports go through Android's save sheet. The viewport draws with WebGL2; heavy steps such as remeshing, booleans, baking and path renders take longer on a phone or tablet.
+- Providers (Edit, Providers..., also from Preferences): OpenCode, OpenCode Go, Anthropic, OpenAI, xAI, Google, OpenRouter, Ollama and LM Studio, or any OpenAI-compatible provider of your own, with its address, model list and key. Keys stay in the system keychain, or encrypted where there is none.
+- The Assistant (Window, Assistant): the model you chose changes the scene through FormSculpt's own commands, each change one undo step. Off until you turn it on in Providers.
+- OpenCode and Ollama in the dock, with Install buttons; an OpenCode tab is connected to FormSculpt's tools, and an Ollama tab runs the model chosen for the Ollama provider.
+- On Android the dock has the Assistant, Ollama by its address, and Claude Code, Codex, OpenCode and Grok Build when Termux has them.
+- Linux and Windows: FormSculpt's own titlebar in every layout, with the menus, minimise, maximise or restore, close and resize edges. On Linux, Use the Desktop's Titlebar (View, and Preferences) switches to the desktop's own titlebar.
+
+### Changed
+
+- Grok is now named Grok Build everywhere.
+- macOS: the menus are only in the menu bar at the top of the screen; Menus in Window is gone.
+
 ## 1.41.0 · 2026-12-13
 
 The sculpting guides with no limits left: the brush reach shows exactly what a stroke will move, Radial guides work at any count, Mirror Y and Z have switches, and Accumulate off mirrors exactly.
