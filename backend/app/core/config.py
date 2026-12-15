@@ -1,4 +1,5 @@
 import os
+import sys
 from pathlib import Path
 
 from app import __version__
@@ -59,6 +60,14 @@ def data_dir() -> Path:
 
 def is_desktop() -> bool:
     return os.environ.get("FSC_DESKTOP") == "1"
+
+
+def is_android() -> bool:
+    return os.environ.get("FSC_PLATFORM") == "android" or hasattr(sys, "getandroidapilevel")
+
+
+def not_on_android(what: str) -> str:
+    return f"{what} is not available in FormSculpt for Android. Use FormSculpt on a computer for it."
 
 
 def cors_origins() -> list[str]:
