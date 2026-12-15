@@ -44,6 +44,7 @@ import { AboutDialog, PromptDialog, ShortcutsDialog } from './ui/app-dialogs';
 import { CommandPalette, fuzzyScore } from './ui/command-palette';
 import { itemsOf, MenuBar, PopupMenu } from './ui/menu';
 import { PreferencesDialog } from './ui/preferences';
+import { ProvidersDialog } from './ui/providers';
 import { showEngineNotice } from './ui/engine-notice';
 import { menuDefs, OBJECT_ROW_MENU, PIN_MENU, TOOLBAR_MENU, tidy, VIEWPORT_MENU } from './ui/menus';
 import { announceEntry } from './ui/desktop-entry';
@@ -7418,8 +7419,10 @@ function wireChrome(root: HTMLElement, shell: Shell): void {
   const about = new AboutDialog();
   const palette = new CommandPalette(commands, menuDefs);
   const prefs = new PreferencesDialog(commands);
+  const providersDialog = new ProvidersDialog();
   commands.add(
-    { id: 'app.preferences', label: 'Preferences', keys: ['Mod+,'], icon: 'settings', run: () => prefs.show() },    { id: 'app.shortcuts', label: 'Keyboard Shortcuts', keys: ['Mod+/'], icon: 'keyboard', run: () => shortcuts.show() },
+    { id: 'app.preferences', label: 'Preferences', keys: ['Mod+,'], icon: 'settings', run: () => prefs.show() },
+    { id: 'app.providers', label: 'Providers...', enabled: () => !browserEngine(), run: () => providersDialog.show() },    { id: 'app.shortcuts', label: 'Keyboard Shortcuts', keys: ['Mod+/'], icon: 'keyboard', run: () => shortcuts.show() },
     { id: 'app.palette', label: 'Command Palette', keys: ['Mod+K'], icon: 'search', run: () => palette.show() },
     { id: 'app.about', label: 'About formsculpt', icon: 'info', run: () => about.show() },
     { id: 'view.ui_zoom_in', label: 'Zoom In', keys: ['Mod+='], run: () => void zoomIn() },

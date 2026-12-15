@@ -80,6 +80,10 @@ export class PreferencesDialog extends Dialog {
       commands.run('app.shortcuts');
     });
     keys.classList.add('fs-btn-apart');
+    this.button('Providers...', 'ghost', () => {
+      this.close();
+      commands.run('app.providers');
+    });
     this.button('Close', 'primary', () => this.close());
     onLanguage(() => {
       if (this.isOpen) this.sync();

@@ -3,6 +3,7 @@ import { Dock } from './dock/dock';
 import { api, ApiError } from './io/api';
 import { events } from './io/events';
 import { keyMessage } from './io/window-key';
+import { ASSISTANT_LABEL, mountAssistant } from './ui/assistant';
 import { ChatPane } from './ui/chat-pane';
 import { commands } from './ui/commands';
 import { fromHtml, isMac } from './ui/dom';
@@ -68,6 +69,7 @@ const oldEngine = (err: unknown): boolean => err instanceof ApiError && err.stat
 
 function adapter(host: DockHost, dock: () => Dock<Program>): DockAdapter<Program> {
   let pane: ChatPane | null = null;
+  const assistantTab = { id: 'assistant', label: t(ASSISTANT_LABEL), icon: icon('agentChat', 14), mount: (box: HTMLElement) => mountAssistant(box, () => commands.run('app.providers')) };
   return {
     words: { app: 'formsculpt', noun: 'model', lead: LEAD, example: 'block out a dragon head', start: './formsculpt' },
     strings: { grok: 'Grok Build' },
@@ -78,7 +80,7 @@ function adapter(host: DockHost, dock: () => Dock<Program>): DockAdapter<Program
     },
     isDockChord,
     chordLabel: () => `${isMac ? 'Cmd' : 'Ctrl'}+J`,
-    tabs: () => ({ builtin: host.available() ? ['chat', 'shell', 'claude', 'codex', 'opencode', 'grok', 'cursor', 'antigravity', 'ollama'] : [] }),
+    tabs: () => ({ builtin: host.available() ? ['chat', 'shell', 'claude', 'codex', 'opencode', 'grok', 'cursor', 'antigravity', 'ollama'] : [], own: host.available() ? [assistantTab] : [] }),
     classes: { iconButton: 'cv-tt-btn', button: 'cv-btn', primaryButton: 'cv-btn', input: 'cv-input', select: 'cv-input', note: 'cv-note' },
     t: (_key, english) => t(english),
     onTheme: (handler) => { window.addEventListener(THEME_EVENT, handler); },
@@ -182,6 +184,15 @@ export function registerDock(host: DockHost): Dock<Program> {
       id: 'agent.chat', label: 'Chat with Claude', keys: ['Alt+Mod+J'], group: 'Window', enabled: why,
       description: 'Opens the Chat tab, where Claude answers in plain language and works through formsculpt\'s tools.',
       run: () => void dock.show('chat'),
+    },
+    {
+      id: 'agent.assistant', label: 'Assistant', group: 'Window', enabled: why,
+      description: 'Opens the Assistant tab, where the model chosen in Preferences, Providers changes the scene through formsculpt\'s own commands.',
+      run: () => {
+        if (!dock.isOpen()) dock.toggle(true, 'none');
+        const name = t(ASSISTANT_LABEL);
+        [...document.querySelectorAll<HTMLElement>('.ft-dock-tab.is-app')].find((tab) => tab.textContent?.trim() === name)?.click();
+      },
     },
     { id: 'agent.install.claude', label: 'Install Claude Code', group: 'Window', enabled: why, description: 'Runs the maker\'s own installer for this program in a new terminal tab of the dock, with its command shown.', run: () => void dock.install('claude') },
     { id: 'agent.install.codex', label: 'Install Codex', group: 'Window', enabled: why, description: 'Runs the maker\'s own installer for this program in a new terminal tab of the dock, with its command shown.', run: () => void dock.install('codex') },

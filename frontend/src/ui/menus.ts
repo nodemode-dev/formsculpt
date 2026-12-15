@@ -39,7 +39,7 @@ const EDIT: MenuItem[] = [
   'object.duplicate', 'object.delete', 'object.rename', '-',
   { label: 'Transform', items: [...tool('gizmo', 'lattice'), '-', 'gizmo.mode_all', 'gizmo.mode_move', 'gizmo.mode_rotate', 'gizmo.mode_scale', 'gizmo.pin', 'gizmo.pivot_view', 'gizmo.apply', '-', 'object.bend', 'object.twist', 'object.taper', '-', 'object.align', 'object.distribute'] },
   { label: 'Channels', items: ['channel.copy_mask', 'channel.paste_mask', 'channel.clear_mask', '-', 'channel.copy_groups', 'channel.paste_groups', 'channel.clear_groups', '-', 'channel.copy_paint', 'channel.paste_paint', 'channel.clear_paint'] }, '-',
-  'app.palette', 'app.shortcuts', '-', 'app.preferences',
+  'app.palette', 'app.shortcuts', '-', 'app.preferences', 'app.providers',
 ];
 
 const ADD: MenuItem[] = [
@@ -100,7 +100,7 @@ const VIEW: MenuItem[] = [
 const WINDOW: MenuItem[] = [
   'view.tablet_layout', 'view.panel_left', { label: 'Interface Size', items: ['view.ui_zoom_in', 'view.ui_zoom_out', 'view.ui_zoom_reset'] }, { label: 'Theme', items: THEME_CHOICES.map(([id]) => `view.theme_${id}`) }, 'view.translucent', 'view.clear_rail', 'plugin.run', 'plugin.reload', '-',
   'view.toolbar_new', 'view.tool_swap', 'view.bindings', 'view.layout_export', 'view.layout_import', '-',
-  'view.terminal', 'view.newTerminal', 'agent.claude', 'agent.chat',
+  'view.terminal', 'view.newTerminal', 'agent.claude', 'agent.chat', 'agent.assistant',
 ];
 
 const HELP = (): MenuItem[] => [
