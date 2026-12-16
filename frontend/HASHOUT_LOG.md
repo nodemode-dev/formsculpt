@@ -1818,3 +1818,12 @@ Providers is its own dialog (Edit, Providers..., and a button in Preferences) be
 - logged: v1.42.0 · 2026-12-15
 `data-platform` and `data-form` are set in the boot script from `__FORM_PLATFORM__`, before any style applies. A tablet or phone with no layout chosen yet starts in the Tablet Layout; a DeX or Chromebook window with a mouse keeps the panel layout. Every top-level menu stays in the app bar, which scrolls sideways when narrow, and the single Menu button is hidden there. A WebView has no downloads, so `download()` stages the file through `/api/android/stage` into `Formsculpt/Exports` and hands its path to the bridge's save sheet. formsculpt has one renderer, WebGL2; `gpuNote` reports whether the WebView offers WebGPU and says the heavy steps run on the device. Claude Code, Chat, the terminal and the install commands are disabled on Android; the dock toggle opens on the Assistant.
 
+## formsculpt after 1.42.1, no release · Vite 8.3.8
+
+### vite 8.3.8 clears GHSA-p4f5-76q4-ffq7
+- refers-to: package.json :: devDependencies.vite; package-lock.json :: node_modules/vite and Vite's own dependencies
+- kind: dependency
+- logged: after v1.42.1, no release · 2026-12-16
+
+GHSA-p4f5-76q4-ffq7 (critical): Vite 8.3.0 to 8.3.6 lets a dev server exposed to the network run code sent to it, so the 8.3.5 logged at v1.18.4 put CI's `npm audit --audit-level=low` back to failing. The dev server is never exposed (`host: false` in `vite.config.ts`) and Vite does not ship in the app, so no user was at risk; the move keeps the family rule of zero findings. `package.json` pins 8.3.8 exactly, as it pins every dev tool: the fix landed in 8.3.7 and 8.3.8 is the newest 8.3 release, and 8.4.x was left alone so the window stays on the minor it was built and checked with. The lock file is `npm install --save-exact vite@8.3.8`'s output; it also moves Vite's own dependencies (rolldown and its bindings 1.2.15 to 1.2.19, `@rolldown/pluginutils` 1.1.2, `@oxc-project/types` 0.156.0, postcss 8.5.35, source-map-js 1.3.0, and the optional wasm32 binding's entries). Ran `npm ci` on a clean `node_modules`, `npm audit --audit-level=low` (0 vulnerabilities) and `npm run build`: all pass; the build's one INEFFECTIVE_DYNAMIC_IMPORT notice about `@tauri-apps/api/core.js` is the same under 8.3.5.
+
