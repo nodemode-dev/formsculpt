@@ -2,6 +2,15 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.42.1 · 2026-12-16
+
+A small fix release.
+
+### Fixed
+
+- The Android app builds again: the build fetches Python's Android runtime from Google's mirror when Maven Central turns it away, and checks it against a pinned fingerprint.
+- The Android build uses the maturin version that pydantic-core needs to build its Android wheel.
+
 ## 1.42.0 · 2026-12-15
 
 FormSculpt for Android, your own language model provider with an Assistant that sculpts through FormSculpt's commands, OpenCode and Ollama in the dock, and FormSculpt's own titlebar on Linux and Windows.

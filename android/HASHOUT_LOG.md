@@ -40,3 +40,11 @@ Copied from `/home/claude/sprint/shared/` per its CHANGES.md: no custom permissi
 ## 6. WebGL2 is required · _v1.42.0 (AndroidManifest uses-feature glEsVersion)
 
 The viewport needs WebGL2, which the WebView provides on OpenGL ES 3.0. The manifest says so, so a device without it is not offered the app. formsculpt has no WebGPU renderer, so WebGPU in the WebView is reported, not used.
+
+## 7. The Chaquopy runtime's second source · _v1.42.1, logged 2026-12-16 (setup/android_wheels.py target)
+
+The family's Android builds all fetch the same Chaquopy runtime zip at once, and Maven Central answered some of them with 429 Too Many Requests and once with 404, so their wheel step stopped. `target()` now tries Maven Central three times, then Google's mirror of Maven Central, which serves the identical file, and refuses any download whose SHA-256 is not `TARGET_SHA256`, the pin for Chaquopy 3.13.16-0.
+
+## 8. maturin 1.16.0 for the Android wheels · _v1.42.1, logged 2026-12-16 (setup/build_android step 2)
+
+pydantic-core 2.50.5's sdist declares `requires = ['maturin>=1.16.0,<2']`, and `build_android` installed `maturin==1.11.5` in its venv, so the pydantic-core wheel build failed. The Android venv now installs `maturin==1.16.0`, as the family's other Android builds do; the desktop requirements keep their own pin.
