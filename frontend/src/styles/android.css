@@ -1,0 +1,36 @@
+/* FormSculpt for Android: no titlebar; the app bar with every top-level menu shows in every layout and on every form
+   factor, touch-sized on tablets and phones, scrolling sideways where it is too narrow. */
+:root[data-platform="android"][data-form="tablet"], :root[data-platform="android"][data-form="phone"] { --bar-h: 52px; }
+:root[data-platform="android"] .appbar { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
+:root[data-platform="android"] .appbar::-webkit-scrollbar { display: none; }
+:root[data-platform="android"] .appbar > * { flex: none; }
+:root[data-platform="android"] .appbar > .spacer { flex: 1 1 auto; min-width: 0; }
+:root[data-platform="android"] .fs-all-menus { display: none; }
+:root[data-platform="android"] :is(.appbar-tools, .zb-title-tools) :is([data-cmd="agent.claude"], [data-cmd="agent.chat"]) { display: none; }
+:root[data-platform="android"][data-form="phone"] :is(.bar-doc, .brand .ver) { display: none; }
+:root[data-platform="android"][data-form="tablet"] .fs-menu-btn, :root[data-platform="android"][data-form="phone"] .fs-menu-btn { height: 40px; padding: 0 var(--space-3); font-size: var(--fs-14); }
+:root[data-platform="android"][data-form="tablet"] .fs-menu-item, :root[data-platform="android"][data-form="phone"] .fs-menu-item { height: 40px; }
+:root[data-platform="android"][data-form="tablet"] .appbar-tools .cv-tt-btn, :root[data-platform="android"][data-form="phone"] .appbar-tools .cv-tt-btn { width: 40px; height: 40px; }
+:root[data-platform="android"] #app.tablet { --tb-row: var(--bar-h); grid-template-rows: var(--bar-h) minmax(0, 1fr) var(--dock-h, 0px) 0; }
+:root[data-platform="android"] #app.tablet .appbar { display: flex; }
+:root[data-platform="android"] #app.zb {
+  grid-template-rows: var(--bar-h) 26px 28px 64px minmax(0, 1fr) var(--dock-h, 0px) 0;
+  grid-template-areas:
+    "bar bar bar bar bar bar"
+    "zbtitle zbtitle zbtitle zbtitle zbtitle zbtitle"
+    "zbmenu zbmenu zbmenu zbmenu zbmenu zbmenu"
+    "zbtop zbtop zbtop zbtop zbdiv panel"
+    "zbleft stage dockr zbright zbdiv panel"
+    "dock dock dock dock dock dock"
+    "status status status status status status";
+}
+:root[data-platform="android"] #app.zb .appbar { display: flex; }
+:root[data-platform="android"] .zb-pop { top: calc(124px + var(--bar-h)); }
+.fs-termux-body { min-height: 0; overflow: auto; }
+.fs-termux-steps { margin: 0 0 var(--space-2); padding-left: var(--space-5); color: var(--text-secondary); font-size: 12px; }
+.fs-termux-steps[hidden] { display: none; }
+.fs-termux-agents { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.fs-termux-lead { margin: 0; }
+.fs-ollama { display: flex; flex-direction: column; gap: var(--space-2); }
+.fs-ollama-row { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: center; gap: var(--space-2); color: var(--text-secondary); font-size: 12px; }
+.fs-ollama-row .cv-input { height: 32px; }

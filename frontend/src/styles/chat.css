@@ -56,6 +56,17 @@
 .cv-input { min-width: 0; padding: 0 var(--space-2); border: 1px solid var(--border-color); border-radius: var(--radius-sm); background: var(--bg-primary); color: var(--text-primary); font: inherit; font-size: 12px; }
 .cv-input:focus { outline: none; border-color: var(--accent-color); }
 .cv-note { color: var(--text-muted); font-size: 12px; }
+.fs-assist { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: var(--space-2); height: 100%; padding: var(--space-3); box-sizing: border-box; }
+.fs-assist-off { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.fs-assist-off[hidden], .fs-assist-ask[hidden] { display: none; }
+.fs-assist-off .cv-note, .fs-assist-now { margin: 0; min-height: 1.4em; }
+.fs-assist-log { min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: var(--space-2); }
+.fs-assist-line { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--bg-tertiary); color: var(--text-primary); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fs-assist-line.is-you { align-self: flex-end; max-width: 85%; background: var(--accent-color-dim); }
+.fs-assist-line.is-error { color: var(--text-secondary); border-left: 2px solid var(--accent-color); }
+.fs-assist-ask { display: flex; gap: var(--space-2); }
+.fs-assist-ask .cv-input { flex: 1 1 auto; height: 28px; }
+.fs-assist-ask .cv-btn { height: 28px; }
 .fl-chat svg { flex: none; }
 .appbar-tools { display: inline-flex; align-items: center; gap: var(--space-1); }
 .appbar-tools .cv-tt-btn { width: 30px; height: 30px; }

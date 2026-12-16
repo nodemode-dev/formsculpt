@@ -5,6 +5,7 @@ import { fromHtml, q, setHidden } from './dom';
 import { language, languages, onLanguage, setLanguage } from './i18n';
 import { isLang } from './i18n/langs';
 import { DEFAULT_THEME, THEME_CHOICES } from './theme';
+import { canChooseTitlebar } from './titlebar';
 import { readScale, setScale, UI_SCALE_EVENT, UI_SCALE_MAX, UI_SCALE_MIN, UI_SCALE_PRESETS } from './ui-scale';
 
 export class PreferencesDialog extends Dialog {
@@ -25,7 +26,7 @@ export class PreferencesDialog extends Dialog {
 <label class="fs-pref-row"><span>Layout</span><select class="fs-input" data-k="layout"><option value="panel">Panel layout</option><option value="tablet">Tablet Layout</option><option value="zbrush">ZUI Layout</option></select></label>
 <div class="fs-pref-row"><span>Interface size</span><span class="fs-pref-scale"><select class="fs-input" data-k="scale" aria-label="Interface size">${UI_SCALE_PRESETS.map((p) => `<option value="${p}">${Math.round(p * 100)}%</option>`).join('')}<option value="custom">Custom</option></select><input class="fs-input" type="number" data-k="scale-custom" min="${UI_SCALE_MIN * 100}" max="${UI_SCALE_MAX * 100}" step="5" aria-label="Custom interface size in percent"><span>%</span></span></div>
 <label class="fs-pref-row"><span>Language</span><select class="fs-input" data-k="lang" data-no-i18n></select></label>
-<label class="fs-home-check" data-k="menus-row"><input type="checkbox" data-k="menus"><span>Menus in Window</span></label>
+<label class="fs-home-check" data-k="menus-row" hidden><input type="checkbox" data-k="menus"><span>Use the desktop's titlebar</span></label>
 <label class="fs-home-check"><input type="checkbox" data-k="launch"><span>Show Home Screen at Launch</span></label>
 <label class="fs-home-check"><input type="checkbox" data-k="last-close"><span>Show Home Screen When the Last Document Closes</span></label>
 <label class="fs-home-check" data-k="entry-row" hidden><input type="checkbox" data-k="entry"><span>Add to the applications menu (AppImage)</span></label>
@@ -57,7 +58,7 @@ export class PreferencesDialog extends Dialog {
     this.lang.addEventListener('change', () => {
       if (isLang(this.lang.value)) void setLanguage(this.lang.value);
     });
-    this.menus.addEventListener('change', () => this.flip('view.menus_in_window', this.menus));
+    this.menus.addEventListener('change', () => this.flip('view.desktop_titlebar', this.menus));
     this.launch.addEventListener('change', () => this.flip('pref.home_launch', this.launch));
     this.lastClose.addEventListener('change', () => this.flip('pref.home_last_close', this.lastClose));
     this.scale.addEventListener('change', () => {
@@ -79,6 +80,10 @@ export class PreferencesDialog extends Dialog {
       commands.run('app.shortcuts');
     });
     keys.classList.add('fs-btn-apart');
+    this.button('Providers...', 'ghost', () => {
+      this.close();
+      commands.run('app.providers');
+    });
     this.button('Close', 'primary', () => this.close());
     onLanguage(() => {
       if (this.isOpen) this.sync();
@@ -111,9 +116,9 @@ export class PreferencesDialog extends Dialog {
     if (this.theme.value !== theme) this.theme.value = theme;
     if (this.layout.value !== this.current()) this.layout.value = this.current();
     if (this.lang.value !== language()) this.lang.value = language();
-    const menus = !!this.commands.get('view.menus_in_window');
-    setHidden(q(this.body, '[data-k="menus-row"]'), !menus);
-    this.menus.checked = menus && this.checked('view.menus_in_window');
+    const titlebar = canChooseTitlebar() && !!this.commands.get('view.desktop_titlebar');
+    setHidden(q(this.body, '[data-k="menus-row"]'), !titlebar);
+    this.menus.checked = titlebar && this.checked('view.desktop_titlebar');
     this.launch.checked = this.checked('pref.home_launch');
     this.lastClose.checked = this.checked('pref.home_last_close');
     const entry = entryKnown();

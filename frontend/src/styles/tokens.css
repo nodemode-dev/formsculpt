@@ -63,6 +63,7 @@
   --z-home: 10000;
   --z-home-modal: 10010;
   --z-home-preview: 10100;
+  --z-titlebar: 10200;
   --z-account-panel: 10500;
   --z-overlay: 50000;
   --z-overlay-modal: 60000;

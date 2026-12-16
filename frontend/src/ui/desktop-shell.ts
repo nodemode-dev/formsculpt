@@ -3,7 +3,8 @@ import { Dialog } from './dialog';
 import { fromHtml, isMac, setText } from './dom';
 import { onLanguage, t } from './i18n';
 import type { MenuDef } from './menu';
-import { isMacDesktop, MENUS_IN_WINDOW_KEY, menusInWindow, NativeMenus, TEXT_EDITS, textEditReady, textFieldFocused, wantsNativeMenus, type TextEdit } from './native-menu';
+import { isMacDesktop, NativeMenus, TEXT_EDITS, textEditReady, textFieldFocused, wantsNativeMenus, type TextEdit } from './native-menu';
+import { canChooseTitlebar, CaptionButtons, titlebarMode } from './titlebar';
 
 export const inShell = (): boolean => '__TAURI_INTERNALS__' in window;
 
@@ -236,21 +237,15 @@ export class DesktopShell {
       const action = TEXT_EDITS[id];
       commands.add({ id, label, keys, group: 'Edit', enabled: () => fieldReady(action), run: () => void editField(action) });
     }
-    if (isMacDesktop()) {
+    if (titlebarMode() === 'own' || titlebarMode() === 'desktop') {
+      const captions = new CaptionButtons();
       commands.add({
-        id: 'view.menus_in_window',
-        label: 'Menus in Window',
+        id: 'view.desktop_titlebar',
+        label: 'Use the Desktop\'s Titlebar',
         group: 'View',
-        checked: menusInWindow,
-        run: () => {
-          try {
-            if (menusInWindow()) localStorage.removeItem(MENUS_IN_WINDOW_KEY);
-            else localStorage.setItem(MENUS_IN_WINDOW_KEY, '1');
-          } catch {
-            return;
-          }
-          this.say(t('The menus move the next time formsculpt starts'));
-        },
+        enabled: canChooseTitlebar,
+        checked: () => captions.desktop,
+        run: () => void captions.useDesktopTitlebar(!captions.desktop).then(() => this.native?.refresh()),
       });
     }
     if (inShell()) {

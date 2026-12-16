@@ -43,6 +43,19 @@
 .has-overlay-titlebar #app.zb { grid-template-rows: var(--bar-h) 28px 64px minmax(0, 1fr) var(--dock-h, 0px) 0; }
 .has-overlay-titlebar .zb-title { padding-left: var(--traffic-w); }
 .has-overlay-titlebar .zb-pop { top: 136px; }
+.has-caption-buttons #app.zb {
+  grid-template-rows: var(--bar-h) 26px 28px 64px minmax(0, 1fr) var(--dock-h, 0px) 0;
+  grid-template-areas:
+    "bar bar bar bar bar bar"
+    "zbtitle zbtitle zbtitle zbtitle zbtitle zbtitle"
+    "zbmenu zbmenu zbmenu zbmenu zbmenu zbmenu"
+    "zbtop zbtop zbtop zbtop zbdiv panel"
+    "zbleft stage dockr zbright zbdiv panel"
+    "dock dock dock dock dock dock"
+    "status status status status status status";
+}
+.has-caption-buttons #app.zb .appbar { display: flex; }
+.has-caption-buttons .zb-pop { top: calc(124px + var(--bar-h)); }
 #app:not(.zb) :is(.zb-title, .zb-menu, .zb-top, .zb-left, .zb-right, .zb-divider, .zb-pop, .zb-quick, .zb-lightbox) { display: none; }
 
 /* LightBox: over the bottom of the canvas (the same grid cell, so opening it moves nothing), tabs over a strip. */

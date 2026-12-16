@@ -61,6 +61,9 @@
 .fs-input { height: 32px; min-width: 0; padding: 0 10px; border: 1px solid var(--line-2); border-radius: var(--radius-md); background: var(--surface-field); color: var(--text-primary); font: inherit; font-size: var(--fs-13); }
 .fs-input:focus { outline: none; border-color: var(--accent-color); }
 .fs-input::placeholder { color: var(--text-muted); }
+.fs-provider-line { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.fs-provider-line .fs-input { flex: 1 1 auto; }
+.fs-providers [hidden] { display: none; }
 :is(.fs-dialog, .fs-engine-notice) :is(.fs-btn, .fs-icon-btn):focus-visible { outline: 2px solid var(--accent-color); outline-offset: 1px; }
 .fs-engine-notice { position: fixed; left: var(--space-3); bottom: calc(var(--status-h) + var(--space-3)); z-index: var(--z-toast); display: flex; align-items: flex-start; gap: var(--space-3); max-width: 440px; }
 .fs-engine-notice-text { flex: 1; min-width: 0; margin: 0; line-height: 1.45; }

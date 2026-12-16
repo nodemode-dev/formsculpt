@@ -142,6 +142,10 @@ Once the form is no longer a primitive (after merges, remeshes and strokes), do 
 6. Posing a skeleton-built figure: `pose_joint` with a `joint` index (or a `point` near it), an `axis` and an `angle` turns that joint and everything beyond it, with automatic weights; sculpt first if you like, the detail rides along. Joint 0 is the root. For meshes not made by skeleton_mesh, mask and use `pose`.
 7. Grooming: on a grow_fibers object, `groom_fibers` with `mode` comb (stroke `points` give the direction), cut, curl or lengthen, a `radius` and `strength`.
 
+## On Android, and through the Assistant
+
+FormSculpt for Android runs the same engine and the same tools on the device. An agent there runs inside Termux (Claude Code, Codex, OpenCode or Grok Build) and reaches the tools the same way; heavy steps (remeshing, booleans, baking, path renders) take longer on a phone or tablet, so prefer fewer, larger steps and check with get_view less often. Files shared to the app land in its data folder's `Inbox`. Inside the window, the dock's Assistant (Window, Assistant, once turned on in Preferences, Providers) drives these same tools with the language model the person chose; it is not an MCP client and needs no setup here.
+
 ## Not yet available
 
 There is no rig for meshes not built from a skeleton and no painted weights (pose turns one masked part at a time there), no cloth brushes, guides set one direction for a whole quad remesh rather than a field that bends with each curve, there are no panel lines along face-group borders, and lower levels cannot be rebuilt for a remeshed, decimated or dyntopo mesh. Say so plainly if the person asks for them, rather than approximating with strokes.

@@ -26,6 +26,8 @@ This file is the human list: what each component is and why it is there. The ful
 | FastAPI, Starlette, uvicorn, python-multipart | MIT (FastAPI), BSD-3-Clause (Starlette, uvicorn), Apache-2.0 (python-multipart) | engine service |
 | @xterm/xterm, @xterm/addon-fit | MIT | the terminal dock |
 | ptyprocess (Unix), pywinpty (Windows) | ISC; MIT | terminal sessions in the engine service |
+| keyring 25.7.0 (with jaraco.classes, jaraco.context, jaraco.functools, more-itertools, SecretStorage, jeepney, pywin32-ctypes) | MIT (keyring, jaraco, more-itertools, jeepney), BSD-3-Clause (SecretStorage, pywin32-ctypes) | provider keys in the system keychain |
+| cryptography 51.0.1 (with cffi, pycparser) | Apache-2.0 OR BSD-3-Clause; MIT (cffi); BSD-3-Clause (pycparser) | AES-GCM for the sealed provider keys file where no keychain answers |
 | Other Python packages frozen into the engine | MIT: annotated-doc, annotated-types, anyio, h11, httptools, pydantic, pydantic-core, pyyaml, typing-inspection, watchfiles; BSD-3-Clause: click, idna, python-dotenv, websockets; MIT OR Apache-2.0: uvloop; PSF-2.0: typing-extensions and the CPython runtime | read from the installed metadata of `backend/requirements.txt`, 2026-10-23 |
 | PyInstaller 6.22.3 bootloader | GPL-2.0-or-later with the Bootloader Exception | starts the frozen engine; the exception allows it in programs under any licence, and the rest of PyInstaller is a build tool |
 | pywinpty's bundled winpty and ConPTY (OpenConsole) | MIT | Windows terminal sessions; carried inside the pywinpty wheel |
@@ -49,6 +51,20 @@ Tauri links these crates unedited (no `[patch]` and no vendored copy):
 | r-efi | MIT OR Apache-2.0 OR LGPL-2.1-or-later | used under MIT |
 
 The Linux AppImage also carries the build machine's WebKitGTK, GTK and GLib (LGPL-2.1-or-later) as separate shared libraries.
+
+## Android app
+
+The Android app's own `THIRD-PARTY-NOTICES.txt` is written by `setup/notices_android.py` on every build from what the APK carries; texts no published copy ships are kept in `setup/licence_texts/android/`.
+
+| Component | Licence | Why it is there |
+| --- | --- | --- |
+| Chaquopy 17.2.0 and the CPython 3.13 runtime it embeds | MIT; PSF-2.0 | runs the engine service inside the app |
+| OpenSSL 3, SQLite 3, bzip2 1.0.8, xz 5.4.6 | Apache-2.0; public domain; bzip2-1.0.6; 0BSD and public domain | linked by the Python runtime |
+| AndroidX AppCompat, Activity, Core, WebKit; Kotlin standard library 2.2.21 | Apache-2.0 | the app shell |
+| fsc-engine (formsculpt's own engine module) and its crates | Apache-2.0 and the crate licences above | built for `aarch64-linux-android` by `setup/android_wheels.py` |
+| FastAPI, Starlette, pydantic, uvicorn, h11, wsproto, python-multipart, ptyprocess, cryptography 42.0.8, cffi 1.17.1 | as above; MIT (wsproto) | the engine service on Android, from `backend/requirements_android.txt` |
+
+No program is downloaded or run beside the app, and FormSculpt for Android carries no GPL code.
 
 ## Trademarks
 

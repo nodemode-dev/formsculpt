@@ -44,6 +44,8 @@ import { AboutDialog, PromptDialog, ShortcutsDialog } from './ui/app-dialogs';
 import { CommandPalette, fuzzyScore } from './ui/command-palette';
 import { itemsOf, MenuBar, PopupMenu } from './ui/menu';
 import { PreferencesDialog } from './ui/preferences';
+import { ProvidersDialog } from './ui/providers';
+import { formFactor, gpuNote, onAndroid, saveToDevice, startAndroid } from './ui/android';
 import { showEngineNotice } from './ui/engine-notice';
 import { menuDefs, OBJECT_ROW_MENU, PIN_MENU, TOOLBAR_MENU, tidy, VIEWPORT_MENU } from './ui/menus';
 import { announceEntry } from './ui/desktop-entry';
@@ -565,7 +567,8 @@ const DEFAULT_LAYOUT_KEY = 'formsculpt.layout.default';
 
 function defaultLayout(): string {
   try {
-    return localStorage.getItem(DEFAULT_LAYOUT_KEY) ?? '';
+    const kept = localStorage.getItem(DEFAULT_LAYOUT_KEY) ?? '';
+    return kept || (onAndroid() && formFactor() !== 'desktop' && localStorage.getItem('formsculpt.tablet') === null ? 'tablet' : '');
   } catch {
     return '';
   }
@@ -1718,6 +1721,8 @@ function buildShell(root: HTMLElement): Shell {
     const drag = el('div', 'mac-drag');
     root.append(drag);
     for (const n of [drag, bar, menubar, ...bar.querySelectorAll('.spacer, .appbar-tools')]) n.setAttribute('data-tauri-drag-region', '');
+  } else if (document.documentElement.classList.contains('has-caption-buttons')) {
+    for (const n of [bar, menubar, docName, ...bar.querySelectorAll('.spacer, .appbar-tools')]) n.setAttribute('data-tauri-drag-region', '');
   }
   // Folds and panel side are layout only, so the window keeps them here rather than in the engine; the interface size is
   // the family scale (ui/ui-scale.ts), the window's page zoom.
@@ -6428,6 +6433,11 @@ class SceneView {
       }
       return false;
     }
+    if (onAndroid()) {
+      const kept = await saveToDevice(result, name).catch(() => '');
+      this.note(kept ? `Saved ${kept}` : '');
+      return Boolean(kept);
+    }
     saveBlob(result, name);
     this.note(`Saved ${name}`);
     return true;
@@ -7416,9 +7426,10 @@ function wireChrome(root: HTMLElement, shell: Shell): void {
   const about = new AboutDialog();
   const palette = new CommandPalette(commands, menuDefs);
   const prefs = new PreferencesDialog(commands);
+  const providersDialog = new ProvidersDialog();
   commands.add(
     { id: 'app.preferences', label: 'Preferences', keys: ['Mod+,'], icon: 'settings', run: () => prefs.show() },
-    { id: 'app.shortcuts', label: 'Keyboard Shortcuts', keys: ['Mod+/'], icon: 'keyboard', run: () => shortcuts.show() },
+    { id: 'app.providers', label: 'Providers...', enabled: () => !browserEngine(), run: () => providersDialog.show() },    { id: 'app.shortcuts', label: 'Keyboard Shortcuts', keys: ['Mod+/'], icon: 'keyboard', run: () => shortcuts.show() },
     { id: 'app.palette', label: 'Command Palette', keys: ['Mod+K'], icon: 'search', run: () => palette.show() },
     { id: 'app.about', label: 'About formsculpt', icon: 'info', run: () => about.show() },
     { id: 'view.ui_zoom_in', label: 'Zoom In', keys: ['Mod+='], run: () => void zoomIn() },
@@ -7510,6 +7521,8 @@ async function boot(shell: Shell): Promise<void> {
     setText(shell.statRenderer, viewport.renderer.kind);
     const view = new SceneView(shell, viewport);
     view.registerCommands();
+    startAndroid((paths) => void view.openPaths(paths));
+    void gpuNote().then((note) => { if (note) setText(shell.message, note); });
     attachHome(view.homeHost());
     view.wireContextMenus();
     void desktopShell()?.listen({ open: (paths) => view.openPaths(paths), save: () => commands.call('file.save') });
@@ -7546,7 +7559,7 @@ async function boot(shell: Shell): Promise<void> {
     }
   } catch (err) {
     setText(shell.statRenderer, 'unavailable');
-    setText(shell.message, `The viewport could not start: ${String(err)}`);
+    setText(shell.message, onAndroid() ? t('The viewport needs WebGL2, which this device\'s WebView does not offer, so sculpting is not available on it.') : `The viewport could not start: ${String(err)}`);
   }
   void poll(shell);
   if (!browserEngine()) window.setInterval(() => void poll(shell), 5000);

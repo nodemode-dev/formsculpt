@@ -12,8 +12,8 @@ from app.core.isolation import CrossOriginIsolation
 from app.core.local_guard import LocalGuard
 from app.core import agent_key, window_key
 from app.core.window_key import WindowKeyGuard
-from app.routers import commands, engine, events, gof, library, lightbox, mcp, nodemode, plugins, system, terminal_socket
-from app.services import autosave, claude_code, cmd_chat, cmd_terminal, terminal
+from app.routers import android, commands, engine, events, gof, library, lightbox, mcp, nodemode, plugins, providers, system, terminal_socket
+from app.services import autosave, claude_code, cmd_chat, cmd_terminal, keys, terminal
 from app.services import events as bus
 
 mimetypes.add_type("text/javascript", ".js")
@@ -27,6 +27,8 @@ WINDOW_COMMANDS = (cmd_terminal, claude_code, cmd_chat)
 async def lifespan(_: FastAPI):
     # Installed at startup, after uvicorn has set up its loggers (a filter added at import can be replaced).
     quiet_log.install()
+    if not config.is_android():
+        keys.start()
     loop = asyncio.get_running_loop()
     bus.bind(loop)
     terminal.start(loop)
@@ -58,6 +60,8 @@ app.include_router(events.router, prefix="/api")
 app.include_router(lightbox.router, prefix="/api")
 app.include_router(library.router, prefix="/api")
 app.include_router(gof.router, prefix="/api")
+app.include_router(providers.router, prefix="/api")
+app.include_router(android.router, prefix="/api")
 app.include_router(terminal_socket.router)
 
 dist = config.dist_dir()

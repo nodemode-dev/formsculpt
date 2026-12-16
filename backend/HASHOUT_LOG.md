@@ -802,3 +802,23 @@ Chat passed the person's message (with the window's context) as the word after `
 - kind: fix
 - logged: v1.37.0 · 2026-12-11
 When Claude Code was already running, `claudecode.open` typed the prompt followed by Enter, so each line break of a multi-line prompt (the Ask line keeps them, and Chat's hand-off sends several lines) submitted a partial message. The prompt now goes in as one bracketed paste, then Enter, the way `type_when_ready` types a first prompt.
+
+## formsculpt 1.42.0 · providers, keys, the dock's programs, Android
+
+### app/services/providers.py, keys.py, routers/providers.py, core/form_secrets.py, core/prefs.py · providers and the Assistant
+- refers-to: app/services/providers.py (new) :: PRESETS, normalised, check, save, key_set, key_views, models, wire, Conversation; app/services/keys.py (new) :: start, ready, get, put, kept; app/routers/providers.py (new) :: read, write, set_key, list_models, ask; app/main.py :: lifespan
+- kind: feat
+- logged: v1.42.0 · 2026-12-15
+formsculpt had no language model path, so it gains the suite's provider setting (nine presets and your own, `providers` and `assistant` in `preferences.json`) and the Assistant route. The Assistant reaches the scene only through `list_commands`, `describe_command` and `run_command`, which call `mcp.call_tool` as an in-app caller, so the agent rules (path checks, staging, consent for files outside the granted folders) apply and every change is one undo step. OpenCode's endpoint is picked per model from its model list. Keys go only through the shared `form_secrets.py`, copied unchanged: the keychain first, otherwise `secrets.sealed` (AES-GCM, 0600) with its key in the config folder; formsculpt kept no keys before, so nothing is migrated. `keys.ready` refuses on Android until the Keystore-unwrapped key was given, so a key is never sealed with a desktop key file there. `keyring` and `cryptography` are required; THIRD-PARTY-NOTICES.txt was regenerated with `setup/notices.py`.
+
+### app/services/agent_programs.py, claude_code.py, cmd_terminal.py · OpenCode, Ollama and Grok Build
+- refers-to: app/services/agent_programs.py :: register calls, PROGRAMS, opencode_config, ollama_model, open_ollama, _ollama_note, open_terminal
+- kind: feat
+- logged: v1.42.0 · 2026-12-15
+`agent_lookup.py` is the suite's shared finder and stays unchanged: OpenCode and Ollama are registered at import and Grok's title is set to Grok Build at run time. An OpenCode tab reaches formsculpt's MCP server through a private 0600 `OPENCODE_CONFIG` file whose header reads the tab token with `{env:}`, removed when the tab closes. Ollama runs the model chosen for the Ollama provider, or lists its models. The test fixtures know the two names so no real program is started by the suite.
+
+### formsculpt_android.py, routers/android.py, core/config.py, services/terminal.py · the engine on Android
+- refers-to: formsculpt_android.py (new) :: start, stop, wait; app/routers/android.py (new) :: stage; app/core/config.py :: is_android, not_on_android; app/services/terminal.py :: _spawn
+- kind: feat
+- logged: v1.42.0 · 2026-12-15
+Chaquopy imports `formsculpt_android` and calls `start(home, key)`: the same service on a free loopback port with h11 and wsproto, its data in the app's storage, the window key returned with the address instead of printed. It refuses without the Keystore data key. The terminal refuses on Android with a plain sentence. `/api/android/stage` (Android only) writes a file the window made into `Formsculpt/Exports`, capped at 1 GiB, so the app can hand it to the save sheet.

@@ -39,7 +39,7 @@ const EDIT: MenuItem[] = [
   'object.duplicate', 'object.delete', 'object.rename', '-',
   { label: 'Transform', items: [...tool('gizmo', 'lattice'), '-', 'gizmo.mode_all', 'gizmo.mode_move', 'gizmo.mode_rotate', 'gizmo.mode_scale', 'gizmo.pin', 'gizmo.pivot_view', 'gizmo.apply', '-', 'object.bend', 'object.twist', 'object.taper', '-', 'object.align', 'object.distribute'] },
   { label: 'Channels', items: ['channel.copy_mask', 'channel.paste_mask', 'channel.clear_mask', '-', 'channel.copy_groups', 'channel.paste_groups', 'channel.clear_groups', '-', 'channel.copy_paint', 'channel.paste_paint', 'channel.clear_paint'] }, '-',
-  'app.palette', 'app.shortcuts', '-', 'app.preferences',
+  'app.palette', 'app.shortcuts', '-', 'app.preferences', 'app.providers',
 ];
 
 const ADD: MenuItem[] = [
@@ -94,13 +94,13 @@ const VIEW: MenuItem[] = [
   'view.groups', 'view.uv_checker', 'view.trackball', 'view.floor_grid', 'view.wireframe', 'view.wire_active', 'view.xray', 'view.dim_others', 'view.stats', 'view.backdrop_gradient', { label: 'Saved Views', items: ['view.save_current', 'view.next_saved', 'view.prev_saved'] }, 'view.fly', { label: 'Smooth Preview', items: ['view.smooth_0', 'view.smooth_1', 'view.smooth_2', 'view.smooth_3'] }, '-',
   'view.reference', 'view.clear_reference', 'view.matcap', 'light.load_hdri', 'light.add', 'light.remove', '-',
   'view.turntable', 'view.history_movie', 'view.path_render', 'view.anim_key', 'view.anim_record', 'view.anim_clear', 'view.spacemouse', '-',
-  'view.menus_in_window',
+  'view.desktop_titlebar',
 ];
 
 const WINDOW: MenuItem[] = [
   'view.tablet_layout', 'view.panel_left', { label: 'Interface Size', items: ['view.ui_zoom_in', 'view.ui_zoom_out', 'view.ui_zoom_reset'] }, { label: 'Theme', items: THEME_CHOICES.map(([id]) => `view.theme_${id}`) }, 'view.translucent', 'view.clear_rail', 'plugin.run', 'plugin.reload', '-',
   'view.toolbar_new', 'view.tool_swap', 'view.bindings', 'view.layout_export', 'view.layout_import', '-',
-  'view.terminal', 'view.newTerminal', 'agent.claude', 'agent.chat',
+  'view.terminal', 'view.newTerminal', 'agent.claude', 'agent.chat', 'agent.assistant',
 ];
 
 const HELP = (): MenuItem[] => [
