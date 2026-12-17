@@ -1,0 +1,43 @@
+# Engine and commands
+
+The engine is one Cargo workspace in `native/`: crates for the mesh, sculpting, topology, paint and files, and `fsc-commands`, the registry every caller goes through. The same crates build three ways: a Python module for the engine service (`fsc-py`), a WebAssembly module for the window with no service (`fsc-wasm`), and native test and benchmark binaries.
+
+## Layout
+
+| Path | What lives there |
+|---|---|
+| `native/Cargo.toml` | The workspace and its `[workspace.package] version` (a version site) |
+| `native/crates/fsc-core/` | The scene, meshes, multires levels, sculpt and paint layers, textures, selection, primitives, curves, the BVH |
+| `native/crates/fsc-sculpt/` | Brushes (`native/crates/fsc-sculpt/src/brush.rs`), strokes, symmetry, alphas, noise and VDM |
+| `native/crates/fsc-topo/` | Dyntopo, voxel, quad and field remeshing, decimation, subdivision, exact cuts, deforms, holes, edge loops, retopology patches, ZModeler, 3D text and sweeps |
+| `native/crates/fsc-paint/` | UV charts and unwrapping, map baking, the path renderer with its denoiser and tone mapping, image encoding |
+| `native/crates/fsc-io/` | Mesh formats (`native/crates/fsc-io/src/formats.rs`, glTF, FBX, USD) and the `.fsc` project |
+| `native/crates/fsc-commands/` | The command registry (`COMMANDS` in `native/crates/fsc-commands/src/lib.rs`, plus one file per area such as `sculpt_cmds.rs`, `topo_cmds.rs`, `uv_relax_cmds.rs`), the undo history and the `Session` |
+| `native/crates/fsc-commands/src/bin/` | `catalogue.rs` (prints the catalogue as JSON) and `perf.rs` (the sculpting benchmark) |
+| `native/crates/fsc-py/` | The PyO3 module the engine service imports |
+| `native/crates/fsc-wasm/` | The WebAssembly engine with a plain C ABI, built by `./formsculpt engine wasm` |
+| `native/crates/fsc-commands/tests/` | The engine suites |
+| `native/HASHOUT_LOG.md` | Decisions and removed code for the engine |
+
+## How it works
+
+1. Every command is declared once as a `Command`: a dotted `id` (`topo.remesh_voxel`), an MCP `name` (`remesh_voxel`), a group, a `label`, a `description`, default `keys`, hints (read-only, destructive, idempotent), a JSON `schema` and a `run` function on the `Session`.
+2. The service calls `dispatch` through `fsc-py`; the browser engine calls it through `fsc-wasm`'s C ABI; MCP, scripts and plugins reach it through the service. So the menus, the panel, the keyboard, the Assistant and agents all run the same code.
+3. A command that changes the scene pushes one undo step onto the `History` (a stroke, a mask change, a topology change). Strokes stream over the service's `/api/engine/stroke` WebSocket, or run in the engine worker in the browser.
+4. `fsc-catalogue` prints the catalogue as JSON; the window reads it (`frontend/src/ui/hotkeys.ts`), `./formsculpt agents sync` writes the skill's tool reference and `agents/manifest.json` from it, and CI runs it.
+
+## The contract
+
+1. A new command is declared only in `native/crates/fsc-commands/`, never in the window or the service, with a label, a description written for an agent, and a schema. The window then picks it up from the catalogue.
+2. A command that changes the scene is exactly one undo step, and refuses with a named error (for example `has_layers`, `not_instance`) instead of half-doing the work.
+3. Masked vertices stay put in proportion to the mask in every command that moves vertices.
+4. After changing the registry, run `./formsculpt agents sync` so the skill's tool reference and the manifest follow, and `./formsculpt agents check` passes.
+5. The Rust toolchain is pinned in `rust-toolchain.toml`; `./formsculpt engine check` runs the checks CI runs.
+
+## Gotchas
+
+- While an object has sculpt layers, topology changes, dyntopo and multires level changes are refused; apply or delete the layers first.
+- The browser engine uses every core only when the page is cross-origin isolated; otherwise it runs on one.
+- `fsc-py` is excluded from `cargo test --workspace` in CI (it builds against Python).
+
+Related: [[Architecture]] · [[Engine-Service]] · [[Window-and-Viewport]] · [[Agents-and-MCP]]

@@ -1,0 +1,37 @@
+# Troubleshooting
+
+Real failure modes from `CHANGELOG.md`, the HASHOUT logs and the code, each with its fix or its state.
+
+## Running from source
+
+| Symptom | Cause and fix |
+|---|---|
+| Nothing starts, or a port is taken | `./formsculpt doctor` checks Rust (pinned in `rust-toolchain.toml`), Node, Python, the installs and ports 5260 and 8260. |
+| The service says the engine module is not built | `./formsculpt engine build` builds the Python module the service imports; `./formsculpt test service` needs it too. |
+| `?engine=wasm` does nothing | Build the browser engine first with `./formsculpt engine wasm`. It uses every core only when the page is cross-origin isolated (the dev server sends the headers); elsewhere it runs on one. |
+| The window smoke test fails to start | It needs `./formsculpt boot` running in another terminal and Python Playwright with Chromium; `./formsculpt test` without `window` skips it. |
+| An agent gets refused by `/mcp` | It needs the agent key: connect through `./formsculpt mcp`, or run `./formsculpt agents install`. |
+| `./formsculpt agents check` fails in CI | The skill's tool reference or `agents/manifest.json` is behind the registry: run `./formsculpt agents sync`. |
+| `npm audit` failed CI | Vite 8.3.8 (GHSA-p4f5-76q4-ffq7) is on `main` since the Vite fix merged after v1.42.1. |
+
+## In the app
+
+| Symptom | Cause and fix |
+|---|---|
+| A crash lost work | File, **Recover Autosave**. The first autosave of a session keeps the last session's as a previous copy, so Recover still finds it. |
+| A save failed | Saves write the whole file first and then put it in place, so the earlier file is kept. |
+| Linux AppImage crashed at start on Wayland (issue #22) | Fixed in v1.36.2: it uses the system's Wayland libraries when present. |
+| Windows: Claude Code installed as a `.cmd`, or a quoted `COMSPEC`, would not start in the dock; the installer stopped on a file in use | Fixed in v1.36.2 and v1.37.0. |
+| Grab or Elastic with symmetry tore the side you grabbed | Fixed in v1.38.1. |
+| Remeshing, dyntopo or a level change is refused | The object has sculpt layers; Object, Layers, Apply Layer or Delete Layer first. |
+| The viewport does not start on Android | The device has no WebGL2; formsculpt has no WebGPU renderer yet. |
+
+## Known gaps found while writing this wiki
+
+- The README counts 184 commands; the registry and `agents/manifest.json` hold 185 at v1.42.1.
+- Help, Demos does not show: `DEMOS` in `frontend/src/ui/demos.ts` is empty in v1.42.1.
+- The CHANGELOG still names one layout after another vendor's app; the app labels it **ZUI Layout**.
+- formsculpt has no user manual file of its own; the Manual pages of this wiki are the manual.
+- Android is an experimental build that no check here runs on a device; v1.42.0's Android build did not complete and v1.42.1 fixed the build only.
+
+Related: [[Development-Workflow]] · [[Getting-Started]] · [[Android]]
