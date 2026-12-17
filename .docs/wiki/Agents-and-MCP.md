@@ -1,0 +1,41 @@
+# Agents and MCP
+
+Agents sculpt in formsculpt through the same command registry the window uses: every command in `native/crates/fsc-commands/` is an MCP tool by its MCP name. This page maps the parts; the person's guide is [[Manual-Assistant-and-Agents]].
+
+## Layout
+
+| Path | What lives there |
+|---|---|
+| `backend/app/routers/mcp.py` | `POST /mcp` (MCP over HTTP), the window's consent answers, the sculpting strategy text given to agents |
+| `setup/mcp_stdio.py` | `./formsculpt mcp`: MCP over stdio, which starts the engine when none is running |
+| `setup/agents.py` | `./formsculpt agents install`, `sync` and `check` |
+| `agents/manifest.json` | The tools (185), the transports (stdio and HTTP), the skills and the dock's tabs, for other family programs to read |
+| `.claude/skills/formsculpt-modeling/` | The skill for sculpting through MCP (mirrored to `.agents/skills/`), with its tool reference |
+| `.claude/skills/formsculpt-harness/` | The skill for changing formsculpt's code |
+| `.mcp.json`, `.codex/config.toml`, `.cursor/mcp.json` | This repository's own client entries, already wired to `./formsculpt mcp` |
+| `frontend/src/dock/`, `frontend/src/dock-adapter.ts` | The family's shared dock (terminal, Chat, agent tabs, the Outside agents question) and its adapter |
+| `backend/app/services/agent_programs.py`, `backend/app/services/agent_lookup.py`, `backend/app/services/claude_code.py`, `backend/app/services/terminal.py` | Finding and installing agent programs, Claude Code and Chat, terminal processes |
+| `backend/app/services/scripting.py`, `setup/run_script.py` | Python scripts and plugins against the registry |
+
+## Connecting a client
+
+- **In this folder**, Claude Code and Grok Build read `.mcp.json`, Codex `.codex/config.toml` and Cursor `.cursor/mcp.json`; each runs `./formsculpt mcp`.
+- **Anywhere**: `./formsculpt agents install` registers formsculpt for your user account with Claude Code (`claude mcp add --scope user`, and copies the modeling skill), Codex (the config under `.codex` in your home), Cursor (under `.cursor`), Antigravity (under `.gemini`) and Grok Build (under `.grok`, or `GROK_HOME`). It keeps every other entry, backs up a file it changes, changes nothing on a second run and leaves alone a `formsculpt` server it did not write. `--dry-run` says what it would do.
+- **OpenCode** runs in the dock connected to formsculpt's tools; `agents install` does not register it outside the dock.
+- **The installed app**: point the client at the same stdio bridge from a source checkout, or at the HTTP endpoint with the agent key.
+
+## Keys and consent
+
+- `/mcp` needs the agent key; the stdio bridge sends it. Without it the request is refused with a sentence that says how to connect.
+- A dock tab gets a token made for that tab, ending when the tab closes.
+- The Outside agents setting in the dock decides whether a change from an outside agent asks the person first: Deny, Allow once or Always allow.
+
+## Keeping it in step
+
+After changing the registry: `./formsculpt agents sync` regenerates the modeling skill's tool reference, mirrors `.claude/skills` to `.agents/skills` and writes `agents/manifest.json`. `./formsculpt agents check` validates the mirror, the skills, the MCP configs, the manifest and the dock module; CI runs it.
+
+## On Android
+
+The stdio bridge and the agent programs inside the app are not on Android. Agents there run inside Termux (Claude Code, Codex, OpenCode, Grok Build); `EngineProvider` gives other Form apps signed with the same key the engine's MCP path. See [[Android]].
+
+Related: [[Architecture]] · [[Engine-and-Commands]] · [[Engine-Service]]
