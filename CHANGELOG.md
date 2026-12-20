@@ -2,6 +2,24 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.43.0 · 2026-12-20
+
+A saved rig on your sculpts, built on form3d, the Form family's shared 3D engine.
+
+### Added
+
+- Rigs that stay with the object: a skeleton, each vertex's weights (up to eight joints a vertex), linear blend or dual quaternion skinning and the pose are saved in the `.fsc` project. Older projects open as before.
+- Create Rig makes a rig from an Armature Spheres skeleton (mirrored joints named `_l` and `_r`) and weights it at once; agents and scripts can also give a joint list.
+- Auto Weights (voxel, heat, closest bone or hierarchy), Smooth Weights, Mirror Weights, Normalize Weights, Reset Pose and Delete Rig in a new Rig section of the panel, the Tablet Layout's Scene sheet and the ZUI Layout's Tool palette.
+- For agents and scripts: `create_rig`, `get_rig`, `delete_rig`, `auto_weights`, `paint_weights`, `smooth_weights`, `mirror_weights`, `normalize_weights`, `set_skinning`, `reset_pose` and `joint_weights` (196 commands in all).
+- GLB and glTF export a rig as a skin with its joints, inverse bind matrices and up to eight weights a vertex; a GLB or glTF with a skin opens with its rig.
+- FBX export writes the rig as a skin with a cluster per joint, the joints as limb nodes and a bind pose.
+
+### Changed
+
+- Pose Joint on an object with a rig turns the rig's joint, the mesh follows the saved weights, and the pose is kept; on a skeleton-built object with no rig it works as before.
+- Building the engine first fetches the form3d pack and checks it against its record (`FORM3D_ARCHIVE` names a local copy).
+
 ## 1.42.1 · 2026-12-16
 
 A small fix release.
