@@ -1655,5 +1655,17 @@
  "You decide what other programs may change": "由你決定其他程式可以變更什麼",
  "{program} is installed. It may ask you to sign in the first time.": "{program} 已安裝。第一次使用時可能會要求你登入。",
  "{program} is installed. Start it in a new tab.": "{program} 已安裝。請在新分頁中啟動它。",
- "{program} is not on this computer yet. Install it here with one click, or run the command below; it asks you to sign in the first time.": "這台電腦上還沒有 {program}。在這裡一鍵安裝，或執行下方的指令；第一次使用時會要求你登入。"
+ "{program} is not on this computer yet. Install it here with one click, or run the command below; it asks you to sign in the first time.": "這台電腦上還沒有 {program}。在這裡一鍵安裝，或執行下方的指令；第一次使用時會要求你登入。",
+ "Rig": "綁定",
+ "Create Rig": "建立綁定",
+ "Rig Info": "綁定資訊",
+ "Delete Rig": "刪除綁定",
+ "Auto Weights": "自動權重",
+ "Paint Weights": "繪製權重",
+ "Smooth Weights": "平滑權重",
+ "Mirror Weights": "鏡像權重",
+ "Normalize Weights": "正規化權重",
+ "Skinning Mode": "蒙皮模式",
+ "Reset Pose": "重設姿勢",
+ "Joint Weights": "關節權重"
 }

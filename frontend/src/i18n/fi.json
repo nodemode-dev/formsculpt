@@ -1655,5 +1655,17 @@
  "You decide what other programs may change": "Sinä päätät, mitä muut ohjelmat saavat muuttaa",
  "{program} is installed. It may ask you to sign in the first time.": "{program} on asennettu. Ensimmäisellä kerralla se voi pyytää kirjautumaan.",
  "{program} is installed. Start it in a new tab.": "{program} on asennettu. Käynnistä se uudessa välilehdessä.",
- "{program} is not on this computer yet. Install it here with one click, or run the command below; it asks you to sign in the first time.": "{program} ei ole vielä tällä tietokoneella. Asenna se tästä yhdellä napsautuksella tai suorita alla oleva komento; ensimmäisellä kerralla se pyytää kirjautumaan."
+ "{program} is not on this computer yet. Install it here with one click, or run the command below; it asks you to sign in the first time.": "{program} ei ole vielä tällä tietokoneella. Asenna se tästä yhdellä napsautuksella tai suorita alla oleva komento; ensimmäisellä kerralla se pyytää kirjautumaan.",
+ "Rig": "Rigi",
+ "Create Rig": "Luo rigi",
+ "Rig Info": "Rigin tiedot",
+ "Delete Rig": "Poista rigi",
+ "Auto Weights": "Automaattiset painot",
+ "Paint Weights": "Maalaa painot",
+ "Smooth Weights": "Tasoita painot",
+ "Mirror Weights": "Peilaa painot",
+ "Normalize Weights": "Normalisoi painot",
+ "Skinning Mode": "Skinning-tila",
+ "Reset Pose": "Palauta asento",
+ "Joint Weights": "Nivelen painot"
 }

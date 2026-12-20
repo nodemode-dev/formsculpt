@@ -68,6 +68,7 @@ if /i "%SUB%"=="check" goto enginecheck
 if /i "%SUB%"=="wasm" goto enginewasm
 if not "%SUB%"=="" if /i not "%SUB%"=="build" goto usage
 where cargo >nul 2>nul || ( echo [formsculpt] cargo not found; install Rust from https://rustup.rs & exit /b 1 )
+python -I setup\form3d.py || ( echo [formsculpt] the form3d pack is not in vendor; see native\form3d.json, FORM3D_ARCHIVE names a local copy & exit /b 1 )
 pushd native
 cargo build --workspace --release --exclude fsc-py || ( popd & exit /b 1 )
 popd
@@ -82,6 +83,7 @@ python -c "import fsc_engine; print('[formsculpt] python engine module', fsc_eng
 goto end
 :enginecheck
 where cargo >nul 2>nul || ( echo [formsculpt] cargo not found; install Rust from https://rustup.rs & exit /b 1 )
+python -I setup\form3d.py || ( echo [formsculpt] the form3d pack is not in vendor; see native\form3d.json, FORM3D_ARCHIVE names a local copy & exit /b 1 )
 pushd native
 cargo check --workspace --all-targets || ( popd & exit /b 1 )
 cargo clippy --version >nul 2>nul && ( cargo clippy --workspace --all-targets -- -D warnings || ( popd & exit /b 1 ) )
@@ -90,6 +92,7 @@ echo [formsculpt] engine check clean
 exit /b 0
 :enginewasm
 where cargo >nul 2>nul || ( echo [formsculpt] cargo not found; install Rust from https://rustup.rs & exit /b 1 )
+python -I setup\form3d.py || ( echo [formsculpt] the form3d pack is not in vendor; see native\form3d.json, FORM3D_ARCHIVE names a local copy & exit /b 1 )
 pushd native
 setlocal
 set "RUSTFLAGS=-C target-feature=+simd128"

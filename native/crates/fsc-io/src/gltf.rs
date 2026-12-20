@@ -24,6 +24,8 @@ pub struct GltfObject<'a> {
     pub maps: Option<&'a fsc_core::Maps>,
     /// When set and non-empty, the object exports one primitive and material per tile that has maps.
     pub tiles: Option<TileSplit<'a>>,
+    /// The object's rig, written as a glTF skin with at most this many joints a vertex (4 or 8), when it fits the mesh.
+    pub skin: Option<(&'a fsc_core::Rig, usize)>,
 }
 
 struct Prim<'a> {
@@ -36,6 +38,26 @@ struct Prim<'a> {
     uv: Option<usize>,
     tangent: Option<usize>,
     indices: Vec<u32>,
+    src: Vec<usize>,
+}
+
+/// The rig to write for an object: only one whose weights and rest still match the mesh.
+pub(crate) fn skin_of<'a>(o: &GltfObject<'a>) -> Option<(&'a fsc_core::Rig, usize)> {
+    o.skin.filter(|(r, _)| r.fits(o.mesh.vertex_count()) && r.weighted())
+}
+
+/// A vertex's joints and weights for JOINTS_n and WEIGHTS_n: the heaviest `cap`, summing to one, in sets of four.
+fn vertex_skin(rig: &fsc_core::Rig, v: usize, cap: usize) -> ([u16; 8], [f32; 8]) {
+    let (mut j, mut w) = ([0u16; 8], [0f32; 8]);
+    for (k, (jj, ww)) in rig.skin.influences(v).take(cap).enumerate() {
+        j[k] = jj;
+        w[k] = ww;
+    }
+    let total: f32 = w.iter().sum();
+    if total > 0.0 {
+        w.iter_mut().for_each(|x| *x /= total);
+    }
+    (j, w)
 }
 
 fn pad(buf: &mut Vec<u8>, with: u8) {
@@ -99,6 +121,13 @@ fn document(objects: &[GltfObject]) -> (Value, Vec<u8>) {
     };
     let mut prepared: Vec<Vec<Prim>> = Vec::new();
     for o in objects {
+        let rest_mesh = skin_of(o).filter(|(r, _)| r.posed()).map(|(r, _)| {
+            let mut m = o.mesh.clone();
+            m.positions = r.rest.as_ref().clone();
+            m.recompute_normals();
+            m
+        });
+        let source: &Mesh = rest_mesh.as_ref().unwrap_or(o.mesh);
         let split = o.tiles.as_ref().filter(|t| !t.maps.is_empty() && o.mesh.uvs.len() == o.mesh.indices.len() && !o.mesh.uvs.is_empty() && t.of_triangle.len() == o.mesh.triangle_count());
         let mut variants: Vec<(Option<Mesh>, Option<&fsc_core::Maps>, Option<u32>)> = Vec::new();
         match split {
@@ -114,7 +143,7 @@ fn document(objects: &[GltfObject]) -> (Value, Vec<u8>) {
                     }
                     let tile = t.maps.get(k).map(|(n, _)| *n);
                     let (du, dv) = tile.map_or((0.0, 0.0), |n| (((n.saturating_sub(1001)) % 10) as f32, ((n.saturating_sub(1001)) / 10) as f32));
-                    let mut sub = o.mesh.clone();
+                    let mut sub = source.clone();
                     sub.indices = tris.iter().flat_map(|&t| o.mesh.indices[3 * t..3 * t + 3].iter().copied()).collect();
                     sub.uvs = tris.iter().flat_map(|&t| o.mesh.uvs[3 * t..3 * t + 3].iter().map(|p| [p[0] - du, p[1] - dv])).collect();
                     sub.groups = Vec::new();
@@ -125,7 +154,7 @@ fn document(objects: &[GltfObject]) -> (Value, Vec<u8>) {
         }
         let mut prims = Vec::new();
         for (sub, maps, tile) in variants {
-            let m: &Mesh = sub.as_ref().unwrap_or(o.mesh);
+            let m: &Mesh = sub.as_ref().unwrap_or(source);
             let ex = (!m.uvs.is_empty()).then(|| fsc_paint::expand(m));
             let src: Vec<usize> = match &ex {
                 Some(e) => e.source.iter().map(|&s| s as usize).collect(),
@@ -174,7 +203,7 @@ fn document(objects: &[GltfObject]) -> (Value, Vec<u8>) {
                 Some(e) => e.corner.clone(),
                 None => m.indices.clone(),
             };
-            prims.push(Prim { maps, tile, pos, nor, targets, color, uv, tangent, indices });
+            prims.push(Prim { maps, tile, pos, nor, targets, color, uv, tangent, indices, src });
         }
         prepared.push(prims);
     }
@@ -182,7 +211,7 @@ fn document(objects: &[GltfObject]) -> (Value, Vec<u8>) {
     let mut textures = Vec::new();
     for (k, o) in objects.iter().enumerate() {
         let mut primitives = Vec::new();
-        for Prim { maps, tile, pos, nor, targets, color, uv, tangent, indices } in &prepared[k] {
+        for Prim { maps, tile, pos, nor, targets, color, uv, tangent, indices, src } in &prepared[k] {
         pad(&mut bin, 0);
         let offset = bin.len();
         for i in indices {
@@ -247,6 +276,32 @@ fn document(objects: &[GltfObject]) -> (Value, Vec<u8>) {
         if !targets.is_empty() {
             prim["targets"] = json!(targets.iter().map(|t| json!({"POSITION": t})).collect::<Vec<_>>());
         }
+        if let Some((rig, cap)) = skin_of(o) {
+            let cap = if cap > 4 && rig.skin.most() > 4 { 8 } else { 4 };
+            let skins: Vec<([u16; 8], [f32; 8])> = src.iter().map(|&v| vertex_skin(rig, v, cap)).collect();
+            for set in 0..cap / 4 {
+                pad(&mut bin, 0);
+                let offset = bin.len();
+                for (j, _) in &skins {
+                    for x in &j[set * 4..set * 4 + 4] {
+                        bin.extend_from_slice(&x.to_le_bytes());
+                    }
+                }
+                views.push(json!({"buffer": 0, "byteOffset": offset, "byteLength": skins.len() * 8, "target": 34962}));
+                accessors.push(json!({"bufferView": views.len() - 1, "componentType": 5123, "count": skins.len(), "type": "VEC4"}));
+                prim["attributes"][format!("JOINTS_{set}")] = json!(accessors.len() - 1);
+                pad(&mut bin, 0);
+                let offset = bin.len();
+                for (_, w) in &skins {
+                    for x in &w[set * 4..set * 4 + 4] {
+                        bin.extend_from_slice(&x.to_le_bytes());
+                    }
+                }
+                views.push(json!({"buffer": 0, "byteOffset": offset, "byteLength": skins.len() * 16, "target": 34962}));
+                accessors.push(json!({"bufferView": views.len() - 1, "componentType": 5126, "count": skins.len(), "type": "VEC4"}));
+                prim["attributes"][format!("WEIGHTS_{set}")] = json!(accessors.len() - 1);
+            }
+        }
         primitives.push(prim);
         }
         let mut mesh = json!({"name": o.name, "primitives": []});
@@ -258,11 +313,41 @@ fn document(objects: &[GltfObject]) -> (Value, Vec<u8>) {
         meshes.push(mesh);
         nodes.push(json!({"name": o.name, "mesh": k}));
     }
+    let mut roots: Vec<usize> = (0..objects.len()).collect();
+    let mut skins = Vec::new();
+    for (k, o) in objects.iter().enumerate() {
+        let Some((rig, _)) = skin_of(o) else { continue };
+        let base = nodes.len();
+        for (j, joint) in rig.joints.iter().enumerate() {
+            let p = rig.pose[j];
+            let mut node = json!({"name": joint.name, "translation": p.t, "rotation": p.r, "scale": p.s});
+            let children: Vec<usize> = rig.joints.iter().enumerate().filter(|(_, c)| c.parent == Some(j as u16)).map(|(c, _)| base + c).collect();
+            if !children.is_empty() {
+                node["children"] = json!(children);
+            }
+            if joint.parent.is_none() {
+                roots.push(base + j);
+            }
+            nodes.push(node);
+        }
+        pad(&mut bin, 0);
+        let offset = bin.len();
+        for joint in &rig.joints {
+            for x in &joint.inverse_bind {
+                bin.extend_from_slice(&x.to_le_bytes());
+            }
+        }
+        views.push(json!({"buffer": 0, "byteOffset": offset, "byteLength": rig.joints.len() * 64}));
+        accessors.push(json!({"bufferView": views.len() - 1, "componentType": 5126, "count": rig.joints.len(), "type": "MAT4"}));
+        let root = rig.joints.iter().position(|j| j.parent.is_none()).unwrap_or(0);
+        skins.push(json!({"name": o.name, "inverseBindMatrices": accessors.len() - 1, "joints": (base..base + rig.joints.len()).collect::<Vec<_>>(), "skeleton": base + root}));
+        nodes[k]["skin"] = json!(skins.len() - 1);
+    }
     pad(&mut bin, 0);
     let mut doc = json!({
         "asset": {"version": "2.0", "generator": format!("formsculpt {}", fsc_core::engine_version())},
         "scene": 0,
-        "scenes": [{"nodes": (0..objects.len()).collect::<Vec<_>>()}],
+        "scenes": [{"nodes": roots}],
         "nodes": nodes,
         "meshes": meshes,
         "materials": materials,
@@ -270,6 +355,9 @@ fn document(objects: &[GltfObject]) -> (Value, Vec<u8>) {
         "bufferViews": views,
         "accessors": accessors,
     });
+    if !skins.is_empty() {
+        doc["skins"] = json!(skins);
+    }
     if !images.is_empty() {
         doc["images"] = json!(images);
         doc["textures"] = json!(textures);
@@ -305,7 +393,10 @@ fn buffer_bytes(doc: &Value, glb_bin: Option<&[u8]>, resolve: Resolve) -> Result
 }
 
 fn accessor(doc: &Value, buffers: &[Vec<u8>], i: usize) -> Result<Vec<f64>, String> {
-    let a = &doc["accessors"][i];
+    accessor_as(doc, buffers, &doc["accessors"][i])
+}
+
+fn accessor_as(doc: &Value, buffers: &[Vec<u8>], a: &Value) -> Result<Vec<f64>, String> {
     let count = a["count"].as_u64().ok_or("an accessor has no count")? as usize;
     let comps = match a["type"].as_str() {
         Some("SCALAR") => 1,
@@ -358,6 +449,81 @@ fn local(node: &Value) -> Mat4 {
 }
 
 pub fn read_gltf_with(bytes: &[u8], resolve: Resolve) -> Result<Vec<Named>, String> {
+    Ok(read_gltf_rigged(bytes, resolve)?.into_iter().map(|(n, m, _)| (n, m)).collect())
+}
+
+/// A glTF skin as a rig at its bind pose: the skin's joints with parents found up the node tree, rest transforms
+/// from the inverse bind matrices, and each vertex's heaviest eight weights.
+fn skin_rig(doc: &Value, buffers: &[Vec<u8>], skin: usize, lists: &[Vec<(u16, f32)>], rest: Vec<[f32; 3]>) -> Result<fsc_core::Rig, String> {
+    let s = &doc["skins"][skin];
+    let joints: Vec<usize> = s["joints"].as_array().ok_or("a skin has no joints")?.iter().filter_map(|j| j.as_u64().map(|j| j as usize)).collect();
+    if joints.is_empty() || joints.len() > u16::MAX as usize {
+        return Err("a skin has no joints or too many".into());
+    }
+    let ibm: Vec<Mat4> = match s["inverseBindMatrices"].as_u64() {
+        Some(a) => {
+            let flat = accessor_mat4(doc, buffers, a as usize)?;
+            if flat.len() < joints.len() * 16 {
+                return Err("a skin has fewer inverse bind matrices than joints".into());
+            }
+            flat.as_chunks::<16>().0.iter().map(|m| Mat4::from_cols_array(&m.map(|x| x as f32))).collect()
+        }
+        None => vec![Mat4::IDENTITY; joints.len()],
+    };
+    let count = doc["nodes"].as_array().map_or(0, |a| a.len());
+    let mut up = vec![None; count];
+    for (n, node) in doc["nodes"].as_array().into_iter().flatten().enumerate() {
+        for c in node["children"].as_array().into_iter().flatten().filter_map(|c| c.as_u64()) {
+            if let Some(slot) = up.get_mut(c as usize) {
+                *slot = Some(n);
+            }
+        }
+    }
+    let parents: Vec<Option<u16>> = joints
+        .iter()
+        .map(|&n| {
+            let mut at = up.get(n).copied().flatten();
+            let mut steps = 0;
+            while let Some(p) = at {
+                if let Some(k) = joints.iter().position(|&j| j == p) {
+                    return Some(k as u16);
+                }
+                steps += 1;
+                if steps > count {
+                    break;
+                }
+                at = up.get(p).copied().flatten();
+            }
+            None
+        })
+        .collect();
+    let bind: Vec<Mat4> = ibm.iter().take(joints.len()).map(|m| m.inverse()).collect();
+    let rig_joints = joints
+        .iter()
+        .enumerate()
+        .map(|(k, &n)| {
+            let local = parents[k].map_or(bind[k], |p| bind[p as usize].inverse() * bind[k]);
+            fsc_core::RigJoint { name: doc["nodes"][n]["name"].as_str().map_or_else(|| format!("joint{k}"), str::to_string).chars().take(120).collect(), parent: parents[k], rest: fsc_core::Xform::from_matrix(local), inverse_bind: ibm[k].to_cols_array() }
+        })
+        .collect();
+    let mut rig = fsc_core::Rig::new(rig_joints, rest);
+    rig.skin = std::sync::Arc::new(fsc_core::Skin::from_lists(lists));
+    rig.valid()?;
+    Ok(rig)
+}
+
+fn accessor_mat4(doc: &Value, buffers: &[Vec<u8>], i: usize) -> Result<Vec<f64>, String> {
+    let a = &doc["accessors"][i];
+    if a["type"] != "MAT4" || a["componentType"].as_u64() != Some(5126) {
+        return Err("inverse bind matrices must be float MAT4".into());
+    }
+    let mut scalar = a.clone();
+    scalar["type"] = json!("SCALAR");
+    scalar["count"] = json!(a["count"].as_u64().unwrap_or(0).min(1 << 20).saturating_mul(16));
+    accessor_as(doc, buffers, &scalar)
+}
+
+pub fn read_gltf_rigged(bytes: &[u8], resolve: Resolve) -> Result<Vec<(String, Mesh, Option<fsc_core::Rig>)>, String> {
     let (doc, bin): (Value, Option<&[u8]>) = if bytes.starts_with(b"glTF") {
         let jlen = u32::from_le_bytes(bytes.get(12..16).ok_or("the GLB is truncated")?.try_into().expect("4")) as usize;
         let doc = serde_json::from_slice(bytes.get(20..20 + jlen).ok_or("the GLB is truncated")?).map_err(|e| format!("the GLB JSON is broken: {e}"))?;
@@ -393,6 +559,9 @@ pub fn read_gltf_with(bytes: &[u8], resolve: Resolve) -> Result<Vec<Named>, Stri
         }
         let Some(mi) = node["mesh"].as_u64() else { continue };
         let mesh = &doc["meshes"][mi as usize];
+        let skin = node["skin"].as_u64().map(|s| s as usize).filter(|s| doc["skins"][*s].is_object());
+        let world = if skin.is_some() { Mat4::IDENTITY } else { world };
+        let mut lists: Vec<Vec<(u16, f32)>> = Vec::new();
         let mut positions: Vec<[f32; 3]> = Vec::new();
         let mut indices: Vec<u32> = Vec::new();
         // Colour and alpha (opacity) per vertex.
@@ -407,6 +576,28 @@ pub fn read_gltf_with(bytes: &[u8], resolve: Resolve) -> Result<Vec<Named>, Stri
             let base = positions.len() as u32;
             for c in p.as_chunks::<3>().0 {
                 positions.push(world.transform_point3(Vec3::new(c[0] as f32, c[1] as f32, c[2] as f32)).to_array());
+            }
+            if skin.is_some() {
+                let mut here: Vec<Vec<(u16, f32)>> = vec![Vec::new(); p.len() / 3];
+                for set in 0..2 {
+                    let (Some(ja), Some(wa)) = (prim["attributes"][format!("JOINTS_{set}")].as_u64(), prim["attributes"][format!("WEIGHTS_{set}")].as_u64()) else { break };
+                    let wacc = &doc["accessors"][wa as usize];
+                    let scale = match (wacc["normalized"].as_bool().unwrap_or(false), wacc["componentType"].as_u64()) {
+                        (true, Some(5121)) => 255.0,
+                        (true, Some(5123)) => 65535.0,
+                        _ => 1.0,
+                    };
+                    let (js, ws) = (accessor(&doc, &buffers, ja as usize)?, accessor(&doc, &buffers, wa as usize)?);
+                    for (v, list) in here.iter_mut().enumerate() {
+                        for k in 0..4 {
+                            let (j, w) = (js.get(v * 4 + k).copied().unwrap_or(0.0), ws.get(v * 4 + k).copied().unwrap_or(0.0) / scale);
+                            if w > 0.0 && j <= u16::MAX as f64 {
+                                list.push((j as u16, w as f32));
+                            }
+                        }
+                    }
+                }
+                lists.extend(here);
             }
             match prim["attributes"]["COLOR_0"].as_u64() {
                 Some(ca) => {
@@ -450,7 +641,8 @@ pub fn read_gltf_with(bytes: &[u8], resolve: Resolve) -> Result<Vec<Named>, Stri
                     })
                     .collect();
             }
-            out.push((name, mesh));
+            let rig = skin.filter(|_| lists.len() == mesh.vertex_count()).and_then(|s| skin_rig(&doc, &buffers, s, &lists, mesh.positions.clone()).ok());
+            out.push((name, mesh, rig));
         }
     }
     if out.is_empty() {

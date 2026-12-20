@@ -1655,5 +1655,17 @@
  "You decide what other programs may change": "Jij bepaalt wat andere programma’s mogen wijzigen",
  "{program} is installed. It may ask you to sign in the first time.": "{program} is geïnstalleerd. De eerste keer vraagt het misschien om je aan te melden.",
  "{program} is installed. Start it in a new tab.": "{program} is geïnstalleerd. Start het in een nieuw tabblad.",
- "{program} is not on this computer yet. Install it here with one click, or run the command below; it asks you to sign in the first time.": "{program} staat nog niet op deze computer. Installeer het hier met één klik of voer de opdracht hieronder uit; de eerste keer vraagt het je om je aan te melden."
+ "{program} is not on this computer yet. Install it here with one click, or run the command below; it asks you to sign in the first time.": "{program} staat nog niet op deze computer. Installeer het hier met één klik of voer de opdracht hieronder uit; de eerste keer vraagt het je om je aan te melden.",
+ "Rig": "Rig",
+ "Create Rig": "Rig maken",
+ "Rig Info": "Rig-info",
+ "Delete Rig": "Rig verwijderen",
+ "Auto Weights": "Automatische gewichten",
+ "Paint Weights": "Gewichten schilderen",
+ "Smooth Weights": "Gewichten verzachten",
+ "Mirror Weights": "Gewichten spiegelen",
+ "Normalize Weights": "Gewichten normaliseren",
+ "Skinning Mode": "Skinningmodus",
+ "Reset Pose": "Pose herstellen",
+ "Joint Weights": "Gewrichtsgewichten"
 }

@@ -28,7 +28,8 @@ Real failure modes from `CHANGELOG.md`, the HASHOUT logs and the code, each with
 
 ## Known gaps found while writing this wiki
 
-- The README counts 184 commands; the registry and `agents/manifest.json` hold 185 at v1.42.1.
+- The README, the registry and `agents/manifest.json` count 196 commands at v1.43.0 (the README said 184 while the registry held 185 at v1.42.1).
+- `the form3d pack is not in vendor/`: the engine build could not download the form3d archive named in `native/form3d.json`, or its SHA-256 differed. Check the network, or set `FORM3D_ARCHIVE` to a local copy of the archive.
 - Help, Demos does not show: `DEMOS` in `frontend/src/ui/demos.ts` is empty in v1.42.1.
 - The CHANGELOG still names one layout after another vendor's app; the app labels it **ZUI Layout**.
 - formsculpt has no user manual file of its own; the Manual pages of this wiki are the manual.

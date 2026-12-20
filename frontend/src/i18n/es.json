@@ -1655,5 +1655,17 @@
  "You decide what other programs may change": "Tú decides qué pueden cambiar otros programas",
  "{program} is installed. It may ask you to sign in the first time.": "{program} está instalado. Puede pedirte que inicies sesión la primera vez.",
  "{program} is installed. Start it in a new tab.": "{program} está instalado. Inícialo en una pestaña nueva.",
- "{program} is not on this computer yet. Install it here with one click, or run the command below; it asks you to sign in the first time.": "{program} aún no está en este equipo. Instálalo aquí con un clic o ejecuta el comando de abajo; la primera vez te pide iniciar sesión."
+ "{program} is not on this computer yet. Install it here with one click, or run the command below; it asks you to sign in the first time.": "{program} aún no está en este equipo. Instálalo aquí con un clic o ejecuta el comando de abajo; la primera vez te pide iniciar sesión.",
+ "Rig": "Rig",
+ "Create Rig": "Crear rig",
+ "Rig Info": "Información del rig",
+ "Delete Rig": "Eliminar rig",
+ "Auto Weights": "Pesos automáticos",
+ "Paint Weights": "Pintar pesos",
+ "Smooth Weights": "Suavizar pesos",
+ "Mirror Weights": "Reflejar pesos",
+ "Normalize Weights": "Normalizar pesos",
+ "Skinning Mode": "Modo de skinning",
+ "Reset Pose": "Restablecer pose",
+ "Joint Weights": "Pesos de la articulación"
 }

@@ -82,21 +82,28 @@ pub fn import_data_with(s: &mut Session, file_name: &str, bytes: &[u8], name: Op
 
 fn import_resolved(s: &mut Session, file_name: &str, bytes: &[u8], name: Option<&str>, resolve: fsc_io::Resolve, ex: &Exchange) -> Result<Value, CommandError> {
     let format = Format::parse(file_name).ok_or_else(|| bad(format!("unknown file type; formsculpt reads {}", Format::NAMES.join(", "))))?;
-    let mut meshes = fsc_io::import_with(format, bytes, resolve).map_err(|e| CommandError::new("bad_file", e))?;
+    let mut meshes = fsc_io::import_rigged(format, bytes, resolve).map_err(|e| CommandError::new("bad_file", e))?;
     let turned = exchange::turns_in(format);
-    for (_, mesh) in meshes.iter_mut() {
+    for (_, mesh, rig) in meshes.iter_mut() {
         exchange::inward_mesh(mesh, ex.scale, ex.z_up && turned);
+        if let Some(r) = rig.as_mut() {
+            if ex.z_up && turned {
+                *rig = None;
+            } else {
+                scale_rig(r, ex.scale);
+            }
+        }
     }
     if ex.merge && meshes.len() > 1 {
-        let parts: Vec<&fsc_core::Mesh> = meshes.iter().map(|(_, m)| m).collect();
+        let parts: Vec<&fsc_core::Mesh> = meshes.iter().map(|(_, m, _)| m).collect();
         let joined = fsc_topo::merge(&parts);
-        meshes = vec![(String::new(), joined)];
+        meshes = vec![(String::new(), joined, None)];
     }
     s.history.push(Edit::Scene { label: "Import".into(), objects: s.scene.objects.clone(), active: s.scene.active });
     let stem = Path::new(file_name).file_stem().and_then(|x| x.to_str()).unwrap_or("Imported").to_string();
     let single = meshes.len() == 1;
     let mut added = Vec::new();
-    for (part, mesh) in meshes {
+    for (part, mesh, rig) in meshes {
         let base = match (name, single) {
             (Some(n), true) => n.to_string(),
             (Some(n), false) => format!("{n} {part}"),
@@ -105,9 +112,27 @@ fn import_resolved(s: &mut Session, file_name: &str, bytes: &[u8], name: Option<
         };
         let unique = s.scene.unique_name(&base);
         let id = s.scene.add(unique, mesh);
-        added.push(summary(s.scene.get(id).expect("added")));
+        let o = s.scene.get_mut(id).expect("added");
+        o.rig = rig.filter(|r| r.fits(o.mesh.vertex_count())).map(Box::new);
+        added.push(summary(o));
     }
     Ok(json!({"objects": added}))
+}
+
+/// A rig imported at a scale: joint offsets and the inverse binds' translations scale with the mesh, so the skin
+/// still lands where it did.
+fn scale_rig(rig: &mut fsc_core::Rig, scale: f32) {
+    if scale == 1.0 {
+        return;
+    }
+    rig.rest = std::sync::Arc::new(rig.rest.iter().map(|p| p.map(|x| x * scale)).collect());
+    for (j, pose) in rig.joints.iter_mut().zip(rig.pose.iter_mut()) {
+        j.rest.t = j.rest.t.map(|x| x * scale);
+        pose.t = pose.t.map(|x| x * scale);
+        for k in 12..15 {
+            j.inverse_bind[k] *= scale;
+        }
+    }
 }
 
 fn chosen(s: &Session, args: &Value) -> Result<Vec<ObjectId>, CommandError> {
@@ -163,7 +188,8 @@ fn objects<'a>(s: &'a Session, ids: &[ObjectId], prepared: &'a Prepared, texture
                 None => (&o.mesh, None),
             };
             let targets = o.layers.list.iter().enumerate().map(|(j, l)| Target { name: &l.name, weight: l.shape_scale(), delta: deltas.map(|d| d[j].as_slice()).unwrap_or(&l.delta) }).collect();
-            GltfObject { name: &o.name, mesh, targets, maps: textured[k].as_ref().or(o.maps.as_ref()), tiles: crate::udim_cmds::tile_split(o) }
+            let skin = o.rig.as_deref().filter(|_| prepared[k].is_none()).map(|r| (r, fsc_core::MAX_INFLUENCES));
+            GltfObject { name: &o.name, mesh, targets, maps: textured[k].as_ref().or(o.maps.as_ref()), tiles: crate::udim_cmds::tile_split(o), skin }
         })
         .collect()
 }

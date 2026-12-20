@@ -3,6 +3,7 @@ mod fbx;
 mod formats;
 mod gltf;
 mod project;
+pub mod rig;
 mod usd;
 
 use fsc_core::Mesh;
@@ -59,6 +60,18 @@ pub fn import_with(format: Format, bytes: &[u8], resolve: gltf::Resolve) -> Resu
         Format::Usda => usd::read_usda(bytes)?,
     };
     for (name, mesh) in &meshes {
+        mesh.validate().map_err(|e| format!("{name}: {e}"))?;
+    }
+    Ok(meshes)
+}
+
+/// import_with, keeping the rig of each glTF mesh that has a skin.
+pub fn import_rigged(format: Format, bytes: &[u8], resolve: gltf::Resolve) -> Result<Vec<(String, Mesh, Option<fsc_core::Rig>)>, String> {
+    if !matches!(format, Format::Glb | Format::Gltf) {
+        return Ok(import_with(format, bytes, resolve)?.into_iter().map(|(n, m)| (n, m, None)).collect());
+    }
+    let meshes = gltf::read_gltf_rigged(bytes, resolve)?;
+    for (name, mesh, _) in &meshes {
         mesh.validate().map_err(|e| format!("{name}: {e}"))?;
     }
     Ok(meshes)

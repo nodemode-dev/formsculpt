@@ -12,6 +12,20 @@ This file is the human list: what each component is and why it is there. The ful
 | NodeMode design system tokens | MIT | `frontend/src/styles/tokens.css` (values) |
 | formlit and formsurface terminal dock, chat pane, markdown, Claude Code and chat services, build_app (nodemode-ai) | Apache-2.0 | `frontend/src/ui/{terminal-dock,chat-pane,markdown}.ts`, `frontend/src/io/`, `frontend/src/styles/dock.css`, `backend/app/services/{terminal,cmd_terminal,claude_code,cmd_chat,commands,events}.py`, `build_app` (adapted) |
 | formvis command registry, menus, palette and interface languages (nodemode-ai) | Apache-2.0 | `frontend/src/ui/{commands,menu,command-palette,i18n}.ts`, `frontend/src/ui/i18n/langs.ts` (adapted) |
+| form3d 0.1.0 pack record (nodemode-ai, from formai-binaries) | Apache-2.0 | `native/form3d.json`, copied unchanged; `setup/form3d.py` fetches the archive it names |
+
+## Built from the form3d pack
+
+The rig and skin crates come from form3d 0.1.0 (Apache-2.0, Copyright 2026 NodeAgentc, Inc., FormRig's own crates as published from nodemode-dev/formai-binaries, origin FormRig `native/crates` at ed87c64). The archive is downloaded by `setup/form3d.py`, checked against the SHA-256 in `native/form3d.json` and unpacked to `vendor/form3d-0.1.0/`, which git ignores; its `LICENSE`, `NOTICE.md` and `THIRD-PARTY-NOTICES.txt` travel inside it. The engine links these crates unedited through Cargo path dependencies:
+
+| Crate | License | Why it is there |
+| --- | --- | --- |
+| frg-core 0.17.1 | Apache-2.0 | the skeleton, joint and skin set types the rig adapter builds |
+| frg-drive 0.17.1 (with frg-anim 0.17.1) | Apache-2.0 | linear blend and dual quaternion skinning |
+| frg-skin 0.17.1 (with frg-analyze 0.17.1) | Apache-2.0 | auto weights |
+| frg-weights 0.17.1 | Apache-2.0 | weight strokes, smoothing, mirroring, normalising and limits |
+
+frg-facefit is not linked, so the ICT-FaceKit Light face template (MIT) in the pack is neither built nor shipped; a release that links it adds the ICT-FaceKit notice and change list here and in `THIRD-PARTY-NOTICES.txt`. Their crates.io dependencies (glam, serde, serde_json) are already in `native/Cargo.lock` and listed below.
 
 ## Distributed with the app
 

@@ -35,6 +35,11 @@ fs_target_triple() {
   rustc -vV | awk '/^host:/ {print $2}'
 }
 fs_exe() { [ "$(fs_os)" = windows ] && echo ".exe" || echo ""; }
+fs_form3d() {
+  local py
+  py="$(fs_python)" || fs_die "Python 3.12 or newer is needed to fetch the form3d pack"
+  "$py" -I "$FSC_ROOT/setup/form3d.py" || fs_die "the form3d pack is not in vendor/ (see native/form3d.json; FORM3D_ARCHIVE names a local copy)"
+}
 fs_native_path() { if [ "$(fs_os)" = windows ]; then cygpath -w "$1"; else printf '%s' "$1"; fi; }
 fs_rust_env() {
   [ -d "$HOME/.cargo/bin" ] && PATH="$HOME/.cargo/bin:$PATH"

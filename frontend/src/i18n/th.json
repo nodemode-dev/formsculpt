@@ -1655,5 +1655,17 @@
  "You decide what other programs may change": "คุณเป็นผู้ตัดสินว่าโปรแกรมอื่นเปลี่ยนอะไรได้บ้าง",
  "{program} is installed. It may ask you to sign in the first time.": "ติดตั้ง {program} แล้ว ครั้งแรกอาจขอให้คุณลงชื่อเข้าใช้",
  "{program} is installed. Start it in a new tab.": "ติดตั้ง {program} แล้ว เริ่มในแท็บใหม่ได้เลย",
- "{program} is not on this computer yet. Install it here with one click, or run the command below; it asks you to sign in the first time.": "ยังไม่มี {program} ในคอมพิวเตอร์เครื่องนี้ ติดตั้งที่นี่ได้ในคลิกเดียว หรือเรียกใช้คำสั่งด้านล่าง ครั้งแรกจะขอให้คุณลงชื่อเข้าใช้"
+ "{program} is not on this computer yet. Install it here with one click, or run the command below; it asks you to sign in the first time.": "ยังไม่มี {program} ในคอมพิวเตอร์เครื่องนี้ ติดตั้งที่นี่ได้ในคลิกเดียว หรือเรียกใช้คำสั่งด้านล่าง ครั้งแรกจะขอให้คุณลงชื่อเข้าใช้",
+ "Rig": "ริก",
+ "Create Rig": "สร้างริก",
+ "Rig Info": "ข้อมูลริก",
+ "Delete Rig": "ลบริก",
+ "Auto Weights": "น้ำหนักอัตโนมัติ",
+ "Paint Weights": "ระบายน้ำหนัก",
+ "Smooth Weights": "ปรับน้ำหนักให้เรียบ",
+ "Mirror Weights": "สะท้อนน้ำหนัก",
+ "Normalize Weights": "ทำให้น้ำหนักเป็นมาตรฐาน",
+ "Skinning Mode": "โหมดสกินนิง",
+ "Reset Pose": "รีเซ็ตท่าทาง",
+ "Joint Weights": "น้ำหนักของข้อต่อ"
 }

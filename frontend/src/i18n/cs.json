@@ -1655,5 +1655,17 @@
  "You decide what other programs may change": "Vy rozhodujete, co mohou jiné programy měnit",
  "{program} is installed. It may ask you to sign in the first time.": "{program} je nainstalován. Poprvé vás může požádat o přihlášení.",
  "{program} is installed. Start it in a new tab.": "{program} je nainstalován. Spusťte jej na nové kartě.",
- "{program} is not on this computer yet. Install it here with one click, or run the command below; it asks you to sign in the first time.": "{program} v tomto počítači zatím není. Nainstalujte jej tady jedním kliknutím nebo spusťte příkaz níže; poprvé vás požádá o přihlášení."
+ "{program} is not on this computer yet. Install it here with one click, or run the command below; it asks you to sign in the first time.": "{program} v tomto počítači zatím není. Nainstalujte jej tady jedním kliknutím nebo spusťte příkaz níže; poprvé vás požádá o přihlášení.",
+ "Rig": "Rig",
+ "Create Rig": "Vytvořit rig",
+ "Rig Info": "Informace o rigu",
+ "Delete Rig": "Odstranit rig",
+ "Auto Weights": "Automatické váhy",
+ "Paint Weights": "Malovat váhy",
+ "Smooth Weights": "Vyhladit váhy",
+ "Mirror Weights": "Zrcadlit váhy",
+ "Normalize Weights": "Normalizovat váhy",
+ "Skinning Mode": "Režim skinningu",
+ "Reset Pose": "Obnovit pózu",
+ "Joint Weights": "Váhy kloubu"
 }

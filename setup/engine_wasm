@@ -9,6 +9,7 @@
 set -e
 source "$(dirname "$0")/lib.sh"
 command -v cargo >/dev/null 2>&1 || fs_die "cargo not found; install Rust from https://rustup.rs"
+fs_form3d
 cd "$FSC_ROOT/native"
 target=wasm32-unknown-unknown
 sysroot="$(rustc --print sysroot)"

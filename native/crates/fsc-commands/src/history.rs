@@ -70,6 +70,9 @@ pub enum Edit {
     /// A step that also changed instance links (a transform keeping linked copies linked): the inner step applies,
     /// then the other links swap back, each restored link taking the object's revision so the move does not unlink it.
     Linked { inner: Box<Edit>, links: Vec<(ObjectId, Option<fsc_core::Instance>)> },
+    /// A rig step (create, delete, weights, skinning mode, pose): the whole rig swaps back, and with it the shown
+    /// positions when the step moved them (empty when it did not).
+    Rig { label: String, object: ObjectId, rig: Option<Box<fsc_core::Rig>>, positions: Vec<[f32; 3]> },
 }
 
 impl Edit {
@@ -86,6 +89,7 @@ impl Edit {
             | Edit::TextureState { label, .. }
             | Edit::Hierarchy { label, .. }
             | Edit::Many { label, .. }
+            | Edit::Rig { label, .. }
             | Edit::Channels { label, .. } => label.clone(),
             Edit::Linked { inner, .. } => inner.label(),
             Edit::Rename { .. } => "Rename".into(),
@@ -130,6 +134,7 @@ impl Edit {
             Edit::Hierarchy { state, .. } => state.parents.len() * std::mem::size_of::<(ObjectId, Option<ObjectId>)>() + state.groups.iter().map(|g| std::mem::size_of::<fsc_core::Group>() + g.name.len()).sum::<usize>(),
             Edit::Many { edits, .. } => edits.iter().map(Edit::bytes).sum(),
             Edit::Linked { inner, links } => inner.bytes() + links.len() * std::mem::size_of::<(ObjectId, Option<fsc_core::Instance>)>(),
+            Edit::Rig { rig, positions, .. } => weigh::rig(rig.as_deref()) + std::mem::size_of_val(positions.as_slice()),
         }
     }
 
@@ -272,6 +277,20 @@ impl Edit {
                         }
                     }
                 }
+            }
+            Edit::Rig { object, rig, positions, .. } => {
+                let o = scene.get_mut(*object).ok_or("the edited object no longer exists")?;
+                if !positions.is_empty() && positions.len() != o.mesh.vertex_count() {
+                    return Err("the object's vertex count changed since this rig step".into());
+                }
+                std::mem::swap(&mut o.rig, rig);
+                if !positions.is_empty() {
+                    std::mem::swap(&mut o.mesh.positions, positions);
+                    o.mesh.recompute_normals();
+                    o.bvh.refit(&o.mesh);
+                }
+                o.revision += 1;
+                scene.active = Some(*object);
             }
             Edit::Many { edits, .. } => {
                 if forward {

@@ -1655,5 +1655,17 @@
  "You decide what other programs may change": "Anda yang menentukan apa yang boleh diubah program lain",
  "{program} is installed. It may ask you to sign in the first time.": "{program} sudah terpasang. Pertama kali, mungkin Anda diminta masuk.",
  "{program} is installed. Start it in a new tab.": "{program} sudah terpasang. Mulai di tab baru.",
- "{program} is not on this computer yet. Install it here with one click, or run the command below; it asks you to sign in the first time.": "{program} belum ada di komputer ini. Pasang di sini dengan satu klik, atau jalankan perintah di bawah; pertama kali Anda akan diminta masuk."
+ "{program} is not on this computer yet. Install it here with one click, or run the command below; it asks you to sign in the first time.": "{program} belum ada di komputer ini. Pasang di sini dengan satu klik, atau jalankan perintah di bawah; pertama kali Anda akan diminta masuk.",
+ "Rig": "Rig",
+ "Create Rig": "Buat rig",
+ "Rig Info": "Info rig",
+ "Delete Rig": "Hapus rig",
+ "Auto Weights": "Bobot otomatis",
+ "Paint Weights": "Lukis bobot",
+ "Smooth Weights": "Haluskan bobot",
+ "Mirror Weights": "Cerminkan bobot",
+ "Normalize Weights": "Normalkan bobot",
+ "Skinning Mode": "Mode skinning",
+ "Reset Pose": "Atur ulang pose",
+ "Joint Weights": "Bobot sendi"
 }

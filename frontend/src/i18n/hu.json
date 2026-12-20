@@ -1655,5 +1655,17 @@
  "You decide what other programs may change": "Te döntöd el, mit módosíthatnak más programok",
  "{program} is installed. It may ask you to sign in the first time.": "{program} telepítve van. Első alkalommal kérheti, hogy jelentkezz be.",
  "{program} is installed. Start it in a new tab.": "{program} telepítve van. Indítsd el új lapon.",
- "{program} is not on this computer yet. Install it here with one click, or run the command below; it asks you to sign in the first time.": "{program} még nincs ezen a számítógépen. Telepítsd itt egy kattintással, vagy futtasd az alábbi parancsot; első alkalommal bejelentkezést kér."
+ "{program} is not on this computer yet. Install it here with one click, or run the command below; it asks you to sign in the first time.": "{program} még nincs ezen a számítógépen. Telepítsd itt egy kattintással, vagy futtasd az alábbi parancsot; első alkalommal bejelentkezést kér.",
+ "Rig": "Rig",
+ "Create Rig": "Rig létrehozása",
+ "Rig Info": "Rig adatai",
+ "Delete Rig": "Rig törlése",
+ "Auto Weights": "Automatikus súlyok",
+ "Paint Weights": "Súlyok festése",
+ "Smooth Weights": "Súlyok simítása",
+ "Mirror Weights": "Súlyok tükrözése",
+ "Normalize Weights": "Súlyok normalizálása",
+ "Skinning Mode": "Skinning mód",
+ "Reset Pose": "Póz visszaállítása",
+ "Joint Weights": "Ízület súlyai"
 }

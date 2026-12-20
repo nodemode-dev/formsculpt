@@ -1452,6 +1452,16 @@ function buildShell(root: HTMLElement): Shell {
   }
   panel.append(setGrid);
 
+  panel.append(el('h2', 'gap', 'Rig'));
+  const rigGrid = el('div', 'add-grid two');
+  for (const [cmd, label] of [['rig.create', 'Create Rig'], ['rig.auto_weights', 'Auto Weights'], ['rig.smooth_weights', 'Smooth Weights'], ['rig.mirror_weights', 'Mirror Weights'], ['rig.normalize_weights', 'Normalize Weights'], ['rig.reset_pose', 'Reset Pose'], ['rig.delete', 'Delete Rig']]) {
+    const b = el('button', 'btn', label);
+    b.type = 'button';
+    b.dataset.cmd = cmd;
+    rigGrid.append(b);
+  }
+  panel.append(rigGrid);
+
   panel.append(el('h2', 'gap', 'View'));
   const fov = input('range', { min: '15', max: '100', value: '40', 'aria-label': 'Field of view' });
   const showGroups = input('checkbox', { 'aria-label': 'Show face groups' });

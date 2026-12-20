@@ -182,6 +182,17 @@ pub fn save(scene: &Scene) -> Result<Vec<u8>, String> {
             }
             entry["selection_sets"] = json!(sets);
         }
+        if let Some(rig) = &o.rig {
+            let rd = format!("{dir}/rig");
+            let skeleton = serde_json::to_vec_pretty(&crate::rig::skeleton_json(rig)).map_err(|e| e.to_string())?;
+            entry["rig"] = json!({
+                "skeleton": w.put(&format!("{rd}/skeleton.json"), &skeleton)?,
+                "skin_offsets": w.put(&format!("{rd}/skin_offsets.u32"), &u32s(&rig.skin.offsets))?,
+                "skin_joints": w.put(&format!("{rd}/skin_joints.u16"), &crate::rig::u16s(&rig.skin.joints))?,
+                "skin_weights": w.put(&format!("{rd}/skin_weights.f32"), &f32s(&rig.skin.weights))?,
+                "rest": w.put(&format!("{rd}/rest.f32"), &vec3s(&rig.rest))?,
+            });
+        }
         objects.push(entry);
     }
     let mut manifest = json!({"format": FORMAT, "version": 1, "engine": fsc_core::engine_version(), "active": scene.active, "objects": objects});
@@ -495,6 +506,15 @@ pub fn open(bytes: Vec<u8>) -> Result<Scene, String> {
                 set.uvs = Some(flat.as_chunks::<2>().0.to_vec());
             }
             o.selection_sets.push(set);
+        }
+        if let Some(rg) = e.get("rig").filter(|r| r.is_object()) {
+            let skeleton: Value = serde_json::from_slice(&r.raw(&rg["skeleton"])?).map_err(|e| format!("a rig's skeleton is broken: {e}"))?;
+            let skin = fsc_core::Skin { offsets: r.u32(&rg["skin_offsets"])?, joints: crate::rig::read_u16s(&r.raw(&rg["skin_joints"])?)?, weights: r.f32(&rg["skin_weights"])? };
+            let rest = r.vec3(&rg["rest"])?;
+            if rest.len() != o.mesh.vertex_count() {
+                return Err("a rig does not match its object".into());
+            }
+            o.rig = Some(Box::new(crate::rig::assemble(&skeleton, skin, rest)?));
         }
         let at = scene.objects.len();
         scene.insert(at, o);

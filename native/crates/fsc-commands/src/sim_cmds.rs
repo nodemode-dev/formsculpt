@@ -617,10 +617,10 @@ pub(crate) fn substance_send(s: &mut Session, args: &Value) -> Result<Value, Com
         written.push(path.display().to_string());
         Ok(())
     };
-    write(format!("{stem}_low.obj"), &fsc_io::export(fsc_io::Format::Obj, &[fsc_io::GltfObject { name: &stem, mesh: low, targets: Vec::new(), maps: None, tiles: None }]).map_err(|e| CommandError::new("io_failed", e))?)?;
+    write(format!("{stem}_low.obj"), &fsc_io::export(fsc_io::Format::Obj, &[fsc_io::GltfObject { name: &stem, mesh: low, targets: Vec::new(), maps: None, tiles: None, skin: None }]).map_err(|e| CommandError::new("io_failed", e))?)?;
     let has_high = !std::ptr::eq(low, high);
     if has_high {
-        write(format!("{stem}_high.obj"), &fsc_io::export(fsc_io::Format::Obj, &[fsc_io::GltfObject { name: &stem, mesh: high, targets: Vec::new(), maps: None, tiles: None }]).map_err(|e| CommandError::new("io_failed", e))?)?;
+        write(format!("{stem}_high.obj"), &fsc_io::export(fsc_io::Format::Obj, &[fsc_io::GltfObject { name: &stem, mesh: high, targets: Vec::new(), maps: None, tiles: None, skin: None }]).map_err(|e| CommandError::new("io_failed", e))?)?;
     }
     let mut maps_written = false;
     if let Some(files) = crate::live::map_files(object) {

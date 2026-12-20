@@ -17,6 +17,8 @@ The engine is one Cargo workspace in `native/`: crates for the mesh, sculpting, 
 | `native/crates/fsc-py/` | The PyO3 module the engine service imports |
 | `native/crates/fsc-wasm/` | The WebAssembly engine with a plain C ABI, built by `./formsculpt engine wasm` |
 | `native/crates/fsc-commands/tests/` | The engine suites |
+| `native/crates/fsc-core/src/rig.rs`, `native/crates/fsc-commands/src/{form3d,skin_cmds}.rs` | The saved rig on an object, the adapter to form3d, and the rig commands |
+| `native/form3d.json`, `setup/form3d.py`, `vendor/form3d-<version>/` | The form3d pack's record, the script that fetches and checks it, and where it unpacks (ignored by git) |
 | `native/HASHOUT_LOG.md` | Decisions and removed code for the engine |
 
 ## How it works
@@ -33,6 +35,7 @@ The engine is one Cargo workspace in `native/`: crates for the mesh, sculpting, 
 3. Masked vertices stay put in proportion to the mask in every command that moves vertices.
 4. After changing the registry, run `./formsculpt agents sync` so the skill's tool reference and the manifest follow, and `./formsculpt agents check` passes.
 5. The Rust toolchain is pinned in `rust-toolchain.toml`; `./formsculpt engine check` runs the checks CI runs.
+6. Skinning, auto weights and weight editing come from the form3d crates (frg-core, frg-drive, frg-skin, frg-weights), linked unedited by path from `vendor/`. FormSculpt writes no skinning maths of its own; any change near skinning follows FormRig's deformer patent guardrails (form3d's `CLAUDE.md`, law 9 there, FormRig's law 13). A new form3d version arrives by replacing `native/form3d.json` with its record and the version in the workspace's paths, in one pull request.
 
 ## Gotchas
 
