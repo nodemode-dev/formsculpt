@@ -1655,5 +1655,17 @@
  "You decide what other programs may change": "Du bestämmer vad andra program får ändra",
  "{program} is installed. It may ask you to sign in the first time.": "{program} är installerat. Första gången kan det be dig logga in.",
  "{program} is installed. Start it in a new tab.": "{program} är installerat. Starta det i en ny flik.",
- "{program} is not on this computer yet. Install it here with one click, or run the command below; it asks you to sign in the first time.": "{program} finns inte på den här datorn ännu. Installera det här med ett klick eller kör kommandot nedan; första gången ber det dig logga in."
+ "{program} is not on this computer yet. Install it here with one click, or run the command below; it asks you to sign in the first time.": "{program} finns inte på den här datorn ännu. Installera det här med ett klick eller kör kommandot nedan; första gången ber det dig logga in.",
+ "Rig": "Rigg",
+ "Create Rig": "Skapa rigg",
+ "Rig Info": "Rigginfo",
+ "Delete Rig": "Ta bort rigg",
+ "Auto Weights": "Automatiska vikter",
+ "Paint Weights": "Måla vikter",
+ "Smooth Weights": "Jämna ut vikter",
+ "Mirror Weights": "Spegla vikter",
+ "Normalize Weights": "Normalisera vikter",
+ "Skinning Mode": "Skinning-läge",
+ "Reset Pose": "Återställ pose",
+ "Joint Weights": "Ledvikter"
 }

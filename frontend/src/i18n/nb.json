@@ -1655,5 +1655,17 @@
  "You decide what other programs may change": "Du bestemmer hva andre programmer kan endre",
  "{program} is installed. It may ask you to sign in the first time.": "{program} er installert. Første gang kan det be deg logge på.",
  "{program} is installed. Start it in a new tab.": "{program} er installert. Start det i en ny fane.",
- "{program} is not on this computer yet. Install it here with one click, or run the command below; it asks you to sign in the first time.": "{program} finnes ikke på denne datamaskinen ennå. Installer det her med ett klikk, eller kjør kommandoen nedenfor; første gang ber det deg logge på."
+ "{program} is not on this computer yet. Install it here with one click, or run the command below; it asks you to sign in the first time.": "{program} finnes ikke på denne datamaskinen ennå. Installer det her med ett klikk, eller kjør kommandoen nedenfor; første gang ber det deg logge på.",
+ "Rig": "Rigg",
+ "Create Rig": "Opprett rigg",
+ "Rig Info": "Rigginfo",
+ "Delete Rig": "Slett rigg",
+ "Auto Weights": "Automatiske vekter",
+ "Paint Weights": "Mal vekter",
+ "Smooth Weights": "Glatt vekter",
+ "Mirror Weights": "Speil vekter",
+ "Normalize Weights": "Normaliser vekter",
+ "Skinning Mode": "Skinning-modus",
+ "Reset Pose": "Tilbakestill positur",
+ "Joint Weights": "Leddvekter"
 }

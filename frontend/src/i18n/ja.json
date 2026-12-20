@@ -1655,5 +1655,17 @@
  "You decide what other programs may change": "ほかのプログラムが何を変更できるかはあなたが決めます",
  "{program} is installed. It may ask you to sign in the first time.": "{program} はインストール済みです。初回はサインインを求められることがあります。",
  "{program} is installed. Start it in a new tab.": "{program} はインストール済みです。新しいタブで起動してください。",
- "{program} is not on this computer yet. Install it here with one click, or run the command below; it asks you to sign in the first time.": "このコンピューターにはまだ {program} がありません。ここからワンクリックでインストールするか、下のコマンドを実行してください。初回はサインインを求められます。"
+ "{program} is not on this computer yet. Install it here with one click, or run the command below; it asks you to sign in the first time.": "このコンピューターにはまだ {program} がありません。ここからワンクリックでインストールするか、下のコマンドを実行してください。初回はサインインを求められます。",
+ "Rig": "リグ",
+ "Create Rig": "リグを作成",
+ "Rig Info": "リグ情報",
+ "Delete Rig": "リグを削除",
+ "Auto Weights": "自動ウェイト",
+ "Paint Weights": "ウェイトをペイント",
+ "Smooth Weights": "ウェイトをスムーズ",
+ "Mirror Weights": "ウェイトをミラー",
+ "Normalize Weights": "ウェイトを正規化",
+ "Skinning Mode": "スキニングモード",
+ "Reset Pose": "ポーズをリセット",
+ "Joint Weights": "ジョイントのウェイト"
 }

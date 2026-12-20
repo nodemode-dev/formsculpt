@@ -34,7 +34,7 @@ const PALETTES: [string, string[]][] = [
   ['Material', ['Paint']],
   ['Preferences', ['Keys', 'Engine']],
   ['Texture', ['UV']],
-  ['Tool', ['Scene', 'Object', 'Add', 'Build', 'Topology', 'Multiresolution', 'Edit', 'Selection Sets', 'Active mesh']],
+  ['Tool', ['Scene', 'Object', 'Add', 'Build', 'Topology', 'Multiresolution', 'Edit', 'Selection Sets', 'Rig', 'Active mesh']],
   ['Transform', ['View']],
   ['Zplugin', ['Plugins']],
 ];

@@ -316,7 +316,7 @@ export class DragValue {
  * short word shown under the button]. */
 const LEFT_MENUS: [string, string, string[], string][] = [
   ['files', 'File', ['File'], 'File'],
-  ['scene', 'Scene', ['Scene', 'Object', 'Add', 'Build', 'Selection Sets'], 'Scene'],
+  ['scene', 'Scene', ['Scene', 'Object', 'Add', 'Build', 'Selection Sets', 'Rig'], 'Scene'],
   ['remesh', 'Topology', ['Topology', 'Multiresolution', 'Edit'], 'Topology'],
   ['material', 'Paint and material', ['Paint', 'Layers', 'UV'], 'Paint'],
   ['light', 'Lighting', ['Lighting'], 'Light'],

@@ -1655,5 +1655,17 @@
  "You decide what other programs may change": "Вы решаете, что могут менять другие программы",
  "{program} is installed. It may ask you to sign in the first time.": "{program} установлен. В первый раз он может попросить войти.",
  "{program} is installed. Start it in a new tab.": "{program} установлен. Запустите его в новой вкладке.",
- "{program} is not on this computer yet. Install it here with one click, or run the command below; it asks you to sign in the first time.": "{program} ещё нет на этом компьютере. Установите его здесь одним щелчком или выполните команду ниже; в первый раз он попросит войти."
+ "{program} is not on this computer yet. Install it here with one click, or run the command below; it asks you to sign in the first time.": "{program} ещё нет на этом компьютере. Установите его здесь одним щелчком или выполните команду ниже; в первый раз он попросит войти.",
+ "Rig": "Риг",
+ "Create Rig": "Создать риг",
+ "Rig Info": "Сведения о риге",
+ "Delete Rig": "Удалить риг",
+ "Auto Weights": "Автоматические веса",
+ "Paint Weights": "Рисовать веса",
+ "Smooth Weights": "Сгладить веса",
+ "Mirror Weights": "Отразить веса",
+ "Normalize Weights": "Нормализовать веса",
+ "Skinning Mode": "Режим скиннинга",
+ "Reset Pose": "Сбросить позу",
+ "Joint Weights": "Веса сустава"
 }

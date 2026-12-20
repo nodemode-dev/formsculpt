@@ -1655,5 +1655,17 @@
  "You decide what other programs may change": "Diğer programların neyi değiştirebileceğine siz karar verirsiniz",
  "{program} is installed. It may ask you to sign in the first time.": "{program} yüklü. İlk seferde oturum açmanızı isteyebilir.",
  "{program} is installed. Start it in a new tab.": "{program} yüklü. Yeni bir sekmede başlatın.",
- "{program} is not on this computer yet. Install it here with one click, or run the command below; it asks you to sign in the first time.": "{program} henüz bu bilgisayarda yok. Buradan tek tıkla yükleyin veya aşağıdaki komutu çalıştırın; ilk seferde oturum açmanızı ister."
+ "{program} is not on this computer yet. Install it here with one click, or run the command below; it asks you to sign in the first time.": "{program} henüz bu bilgisayarda yok. Buradan tek tıkla yükleyin veya aşağıdaki komutu çalıştırın; ilk seferde oturum açmanızı ister.",
+ "Rig": "Rig",
+ "Create Rig": "Rig oluştur",
+ "Rig Info": "Rig bilgisi",
+ "Delete Rig": "Rig'i sil",
+ "Auto Weights": "Otomatik ağırlıklar",
+ "Paint Weights": "Ağırlık boya",
+ "Smooth Weights": "Ağırlıkları yumuşat",
+ "Mirror Weights": "Ağırlıkları yansıt",
+ "Normalize Weights": "Ağırlıkları normalleştir",
+ "Skinning Mode": "Skinning modu",
+ "Reset Pose": "Pozu sıfırla",
+ "Joint Weights": "Eklem ağırlıkları"
 }

@@ -1655,5 +1655,17 @@
  "You decide what other programs may change": "Bạn quyết định các chương trình khác được thay đổi gì",
  "{program} is installed. It may ask you to sign in the first time.": "{program} đã được cài đặt. Lần đầu có thể nó yêu cầu bạn đăng nhập.",
  "{program} is installed. Start it in a new tab.": "{program} đã được cài đặt. Hãy khởi động nó trong một tab mới.",
- "{program} is not on this computer yet. Install it here with one click, or run the command below; it asks you to sign in the first time.": "Máy tính này chưa có {program}. Cài nó tại đây bằng một cú nhấp, hoặc chạy lệnh bên dưới; lần đầu nó sẽ yêu cầu bạn đăng nhập."
+ "{program} is not on this computer yet. Install it here with one click, or run the command below; it asks you to sign in the first time.": "Máy tính này chưa có {program}. Cài nó tại đây bằng một cú nhấp, hoặc chạy lệnh bên dưới; lần đầu nó sẽ yêu cầu bạn đăng nhập.",
+ "Rig": "Rig",
+ "Create Rig": "Tạo rig",
+ "Rig Info": "Thông tin rig",
+ "Delete Rig": "Xóa rig",
+ "Auto Weights": "Trọng số tự động",
+ "Paint Weights": "Tô trọng số",
+ "Smooth Weights": "Làm mượt trọng số",
+ "Mirror Weights": "Lật đối xứng trọng số",
+ "Normalize Weights": "Chuẩn hóa trọng số",
+ "Skinning Mode": "Chế độ skinning",
+ "Reset Pose": "Đặt lại tư thế",
+ "Joint Weights": "Trọng số khớp"
 }
