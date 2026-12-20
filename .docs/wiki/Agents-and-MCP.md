@@ -9,7 +9,7 @@ Agents sculpt in formsculpt through the same command registry the window uses: e
 | `backend/app/routers/mcp.py` | `POST /mcp` (MCP over HTTP), the window's consent answers, the sculpting strategy text given to agents |
 | `setup/mcp_stdio.py` | `./formsculpt mcp`: MCP over stdio, which starts the engine when none is running |
 | `setup/agents.py` | `./formsculpt agents install`, `sync` and `check` |
-| `agents/manifest.json` | The tools (185), the transports (stdio and HTTP), the skills and the dock's tabs, for other family programs to read |
+| `agents/manifest.json` | The tools (196), the transports (stdio and HTTP), the skills and the dock's tabs, for other family programs to read |
 | `.claude/skills/formsculpt-modeling/` | The skill for sculpting through MCP (mirrored to `.agents/skills/`), with its tool reference |
 | `.claude/skills/formsculpt-harness/` | The skill for changing formsculpt's code |
 | `.mcp.json`, `.codex/config.toml`, `.cursor/mcp.json` | This repository's own client entries, already wired to `./formsculpt mcp` |

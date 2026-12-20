@@ -55,7 +55,7 @@
     </td>
     <td width="25%" valign="top">
       <h3>Agent-ready</h3>
-      The UI, the keyboard and an MCP server call the same 184 commands from one registry.
+      The UI, the keyboard and an MCP server call the same 196 commands from one registry.
     </td>
   </tr>
 </table>
@@ -88,6 +88,8 @@
       Clay · Draw · Grab · Smooth · Crease · Snake hook · Dyntopo · Multires · Voxel remesh · Quad remesh · Decimate · Booleans
     </td>
     <td width="33%" valign="top">
+      <h4>Rig</h4>
+      Saved skeleton · Auto weights · Up to 8 weights a vertex · Linear blend and dual quaternion skinning · Weight smooth, mirror and paint · glTF and FBX skins
       <h4>Surface and render</h4>
       UV unwrap · UDIM tiles · Map baking · Vertex paint · Paint layers · Spotlight · Path render · Lights and HDRIs
     </td>
@@ -102,7 +104,7 @@ FormSculpt opens on **Home**: your recent sculpts with previews, ten starting me
 
 ## Built for agents
 
-184 commands live in one registry in `native/crates/fsc-commands`; the window, the keyboard and the MCP server all call them.
+196 commands live in one registry in `native/crates/fsc-commands`; the window, the keyboard and the MCP server all call them.
 
 ```sh
 ./formsculpt mcp                       # MCP server on stdio for Claude Code, Codex, OpenCode, Cursor, Antigravity and Grok Build
@@ -161,6 +163,8 @@ cd formsculpt
 ```
 
 To run with no service, build the browser engine with `./formsculpt engine wasm`, start `./formsculpt frontend`, and open `http://localhost:5260/?engine=wasm`. The browser engine runs in its own worker, so the window stays responsive while it works. It uses every core when the page is served cross-origin isolated (`Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`, as the dev server sends) and one core otherwise. The threaded build needs `rustup component add rust-src`. On Windows use `formsculpt_oc_install.bat` and `formsculpt.bat`. `./formsculpt desktop dev` opens the desktop window instead.
+
+The rig and skin maths come from form3d, the Form family's shared 3D crates, published as a source archive on [formai-binaries](https://github.com/nodemode-dev/formai-binaries/releases). Every engine build first runs `setup/form3d.py`, which downloads the archive `native/form3d.json` names, checks its SHA-256 and unpacks it to `vendor/` (ignored by git); `FORM3D_ARCHIVE=/path/to/form3d-<version>.tar` uses a local copy instead, still checked.
 
 > [!IMPORTANT]
 > **Status:** live. FormSculpt is built and released for macOS, Windows and Linux. See [`CHANGELOG.md`](CHANGELOG.md).

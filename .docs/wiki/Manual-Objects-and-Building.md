@@ -31,8 +31,21 @@ Making objects, combining them and arranging a scene. The descriptions follow th
 ## Posing, cloth and fibers
 
 - **Pose**: mask what must stay, and the unmasked part turns about a joint pivot.
-- **Pose joint** (tool): turns a joint of a skeleton mesh, and every bone beyond it follows.
+- **Pose joint** (tool): turns a joint of a skeleton mesh, and every bone beyond it follows. On an object with a rig the mesh follows the rig's weights and the pose is saved.
 - **Drape Cloth**: simulates an object as cloth falling onto the other objects until it settles.
 - **Grow Fibers**: hair, fur or grass as thin tapered tubes from the masked area; **Comb fibers** and **Cut fibers** groom them.
+
+## Rig (the Rig section)
+
+A rig is a skeleton saved with the object, with each vertex's weights (up to eight joints a vertex), a skinning mode and a pose. It is saved in the `.fsc` project and written to GLB, glTF and FBX as a skin; a GLB or glTF with a skin opens with its rig.
+
+- **Create Rig**: one joint per sphere of an Armature Spheres skeleton (Build Skeleton), with mirrored spheres named `_l` and `_r`, weighted at once with Auto Weights. Agents and scripts can also give a joint list (`create_rig` with `joints`).
+- **Auto Weights**: weights the mesh to the rig again (voxel by default; heat, closest bone or hierarchy from the palette, MCP or scripts). It needs the engine service; the browser engine refuses it.
+- **Smooth Weights**, **Mirror Weights** (left to right, by joint names), **Normalize Weights**.
+- **Reset Pose**: every joint back to rest and the mesh to its rest shape.
+- **Delete Rig**: removes the rig and keeps the posed shape.
+- Skinning mode (linear blend or dual quaternion), painting one joint's weights along a stroke and reading one joint's weights are commands for agents and scripts (`set_skinning`, `paint_weights`, `joint_weights`) in this release.
+
+Sculpting works while the rig is at rest. A change of vertex count (remesh, dynamic topology, booleans) makes the rig stale until Auto Weights runs again, and a stroke made while posed is replaced by the next pose change.
 
 Related: [[User-Manual]] · [[Manual-Masks-Groups-and-Topology]] · [[Manual-Paint-UVs-and-Render]]
