@@ -103,6 +103,9 @@ pub fn triplanar_payload(s: &Session, id: u32, resolution: u32) -> Result<Vec<u8
 /// Dynamic topology is off on objects with levels or sculpt layers, which need a fixed vertex order.
 pub fn stroke_begin(s: &mut Session, id: u32, settings: &Value) -> Result<(), CommandError> {
     let mut brush = crate::parse_brush(settings)?;
+    if brush.kind == BrushKind::Weight {
+        crate::skin_cmds::weight_settings(s, id, settings, &mut brush)?;
+    }
     let object = s.scene.get(id).ok_or_else(|| not_found(id))?;
     crate::sculpt_cmds::local_symmetry(&mut brush, object);
     if brush.texture && object.live_texture().is_none() {
@@ -210,8 +213,18 @@ pub fn stroke_samples(s: &mut Session, samples: &[([f32; 3], [f32; 3], f32, f32)
 /// Ends the live stroke as one undo step; the reply is what the window reads (`ok`, and the result or null).
 pub fn stroke_end(s: &mut Session) -> Value {
     s.live_sent = None;
-    let Some((id, stroke)) = s.stroke.take() else { return json!({"ok": true, "result": null}) };
+    let Some((id, mut stroke)) = s.stroke.take() else { return json!({"ok": true, "result": null}) };
     let kind = stroke.settings.kind;
+    if kind == BrushKind::Weight {
+        let (settings, dabs, reach) = (stroke.settings, stroke.dabs, stroke.take_weights());
+        return match crate::skin_cmds::weight_stroke(s, id, &settings, &reach, "Weight Stroke") {
+            Ok(r) => {
+                let revision = s.scene.get(id).map_or(0, |o| o.revision);
+                json!({"ok": true, "result": {"id": id, "dabs": dabs, "vertices_changed": 0, "weights_changed": r["vertices_reached"], "revision": revision, "topology": false, "weights": true}})
+            }
+            Err(e) => json!({"ok": false, "error": {"code": e.code, "message": e.message}}),
+        };
+    }
     let on_texture = stroke.settings.texture;
     let dabs = stroke.dabs;
     let no_layer = stroke.no_active_layer;

@@ -30,7 +30,7 @@ impl Stencil {
         self.offsets.push(self.sources.len() as u32);
     }
 
-    fn row(&self, i: usize) -> impl Iterator<Item = (usize, f32)> + '_ {
+    pub fn row(&self, i: usize) -> impl Iterator<Item = (usize, f32)> + '_ {
         let (a, b) = (self.offsets[i] as usize, self.offsets[i + 1] as usize);
         self.sources[a..b].iter().zip(&self.weights[a..b]).map(|(&s, &w)| (s as usize, w))
     }

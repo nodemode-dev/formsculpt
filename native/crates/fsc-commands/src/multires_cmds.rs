@@ -40,6 +40,10 @@ pub(crate) fn divide_schema() -> Value {
 
 pub(crate) fn divide(s: &mut Session, args: &Value) -> Result<Value, CommandError> {
     let id = target(s, args)?;
+    crate::skin_cmds::around_levels(s, id, |s| divide_at(s, id, args))
+}
+
+fn divide_at(s: &mut Session, id: u32, args: &Value) -> Result<Value, CommandError> {
     layer_guard(s, id, "Divide")?;
     let count = args.get("count").and_then(Value::as_u64).unwrap_or(1);
     if !(1..=4).contains(&count) {
@@ -84,6 +88,10 @@ pub(crate) fn level_schema() -> Value {
 
 pub(crate) fn set_level(s: &mut Session, args: &Value) -> Result<Value, CommandError> {
     let id = target(s, args)?;
+    crate::skin_cmds::around_levels(s, id, |s| level_at(s, id, args))
+}
+
+fn level_at(s: &mut Session, id: u32, args: &Value) -> Result<Value, CommandError> {
     layer_guard(s, id, "Changing level")?;
     let object = s.scene.get_mut(id).expect("checked");
     let (cur, n) = object.levels();
@@ -114,6 +122,10 @@ pub(crate) fn set_level(s: &mut Session, args: &Value) -> Result<Value, CommandE
 
 fn prune(s: &mut Session, args: &Value, higher: bool) -> Result<Value, CommandError> {
     let id = target(s, args)?;
+    crate::skin_cmds::around_levels(s, id, |s| prune_at(s, id, higher))
+}
+
+fn prune_at(s: &mut Session, id: u32, higher: bool) -> Result<Value, CommandError> {
     let object = s.scene.get_mut(id).expect("checked");
     let before = object.multires.clone();
     let removed = if higher { object.delete_higher() } else { object.delete_lower() }.map_err(failed)?;
@@ -127,6 +139,10 @@ fn prune(s: &mut Session, args: &Value, higher: bool) -> Result<Value, CommandEr
 
 pub(crate) fn reconstruct(s: &mut Session, args: &Value) -> Result<Value, CommandError> {
     let id = target(s, args)?;
+    crate::skin_cmds::around_levels(s, id, |s| reconstruct_at(s, id))
+}
+
+fn reconstruct_at(s: &mut Session, id: u32) -> Result<Value, CommandError> {
     let object = s.scene.get_mut(id).expect("checked");
     if object.levels().0 != 0 {
         return Err(failed("step down to the lowest level before rebuilding one below it".into()));

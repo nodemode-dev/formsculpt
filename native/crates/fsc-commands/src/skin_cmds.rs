@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use base64::Engine as _;
 use fsc_core::{Object, ObjectId, Rig, RigJoint, Skinning, Xform};
+use fsc_sculpt::{BrushKind, BrushSettings, Stroke};
 use glam::{Mat4, Quat, Vec3};
 use serde_json::{json, Value};
 
@@ -40,19 +41,75 @@ fn rig_of(o: &Object) -> Result<&Rig, CommandError> {
 
 fn fresh(o: &Object) -> Result<&Rig, CommandError> {
     let rig = rig_of(o)?;
-    if !rig.fits(o.mesh.vertex_count()) {
+    if !o.rig_fits() {
         return Err(CommandError::new("rig_stale", format!("object {}'s vertex count changed since its weights were made; auto_weights weights it again", o.id)));
     }
     Ok(rig)
 }
 
-/// A copy of the rig to change; while it is unposed its rest is the mesh as it is now, so sculpting at rest carries over.
+/// A copy of the rig to change. Unposed, its rest is the mesh as it is now, so sculpting at rest carries over; posed,
+/// whatever moved the shown mesh since the last pose is carried back to the rest (`carried`), so it survives the next one.
 fn settled(o: &Object, rig: &Rig) -> Rig {
     let mut out = rig.clone();
-    if !rig.posed() && rig.rest.len() == o.mesh.vertex_count() && rig.rest.as_slice() != o.mesh.positions.as_slice() {
-        out.rest = Arc::new(o.mesh.positions.clone());
+    if !rig.posed() {
+        if rig.rest.as_slice() != o.mesh.positions.as_slice() {
+            out.rest = Arc::new(o.mesh.positions.clone());
+        }
+    } else if let Some(rest) = carried(o, rig) {
+        out.rest = Arc::new(rest);
     }
     out
+}
+
+/// The rig at the shown level: its weights carried up the subdivision levels, for skinning the shown mesh.
+fn at_level(o: &Object, rig: &Rig) -> Option<Rig> {
+    Some(Rig { skin: o.shown_skin(rig)?, ..rig.clone() })
+}
+
+/// A posed rig's rest with what moved the shown mesh off the skinned rest carried back: each moved vertex's offset goes
+/// through the inverse of the linear part of its own skinning (form3d's deformer gives the forward map). None when
+/// nothing moved or the rig does not fit. A vertex whose skinning cannot be inverted (its weights cancel out) keeps the
+/// offset as it is.
+pub(crate) fn carried(o: &Object, rig: &Rig) -> Option<Vec<[f32; 3]>> {
+    let view = at_level(o, rig)?;
+    let n = o.mesh.vertex_count();
+    if !view.weighted() || view.rest.len() != n {
+        return None;
+    }
+    let expected = form3d::skinned(&view, &o.mesh.indices);
+    let size = o.mesh.bounds().extent().length().max(1e-6);
+    let moved: Vec<u32> = (0..n as u32).filter(|&v| Vec3::from(expected[v as usize]).distance(Vec3::from(o.mesh.positions[v as usize])) > size * 1e-6).collect();
+    if moved.is_empty() {
+        return None;
+    }
+    let parts = form3d::linear_parts(&view, &moved, size);
+    let mut rest = view.rest.as_ref().clone();
+    for (k, &v) in moved.iter().enumerate() {
+        let d = Vec3::from(o.mesh.positions[v as usize]) - Vec3::from(expected[v as usize]);
+        let m = parts[k];
+        let back = if m.determinant().abs() > 1e-6 { m.inverse() * d } else { d };
+        rest[v as usize] = (Vec3::from(rest[v as usize]) + back).to_array();
+    }
+    Some(rest)
+}
+
+/// The rig an export writes for an object: at the shown level, with anything sculpted while posed carried back.
+pub(crate) fn export_rig(o: &Object) -> Option<Rig> {
+    let mut rig = o.shown_rig()?;
+    if rig.posed() {
+        if let Some(rest) = carried(o, o.rig.as_deref()?) {
+            rig.rest = Arc::new(rest);
+        }
+    }
+    Some(rig)
+}
+
+/// The rig with its rest and triangles on the lowest level, where weights are made and edited.
+fn base_rig(o: &Object, rig: &Rig) -> (Rig, Vec<u32>) {
+    match o.multires.as_ref().filter(|m| m.current > 0) {
+        Some(m) => (Rig { rest: Arc::new(m.levels[0].mesh.positions.clone()), ..rig.clone() }, m.levels[0].mesh.indices.clone()),
+        None => (rig.clone(), o.mesh.indices.clone()),
+    }
 }
 
 fn joint_arg(rig: &Rig, v: Option<&Value>) -> Result<Option<usize>, CommandError> {
@@ -88,14 +145,25 @@ pub(crate) fn rig_state(o: &Object) -> Value {
         "skinning": rig.skinning.name(),
         "posed": rig.posed(),
         "weighted": rig.weighted(),
-        "stale": !rig.fits(o.mesh.vertex_count()),
+        "stale": !o.rig_fits(),
         "max_influences": rig.skin.most(),
-        "vertices": rig.vertex_count(),
+        "vertices": rig.skin.vertex_count(),
+        "mirror": rig.joints.iter().any(|j| j.name.ends_with("_l") || j.name.ends_with("_r") || j.name.to_ascii_lowercase().contains("left") || j.name.to_ascii_lowercase().contains("right")),
     })
 }
 
 /// Puts a changed rig on the object as one undo step. With `shown`, the mesh takes those positions too.
 fn commit(s: &mut Session, id: ObjectId, label: &str, rig: Option<Rig>, shown: Option<Vec<[f32; 3]>>) -> Value {
+    let step = swap(s, id, label, rig, shown);
+    let o = s.scene.get(id).expect("checked");
+    let reply = json!({"object": summary(o), "rig": rig_state(o)});
+    s.scene.active = Some(id);
+    s.history.push(step);
+    reply
+}
+
+/// Puts a rig (and with `shown` the mesh's positions) on the object and returns the step that undoes it, unpushed.
+fn swap(s: &mut Session, id: ObjectId, label: &str, rig: Option<Rig>, shown: Option<Vec<[f32; 3]>>) -> Edit {
     let o = s.scene.get_mut(id).expect("checked");
     let old = std::mem::replace(&mut o.rig, rig.map(Box::new));
     let mut positions = Vec::new();
@@ -105,14 +173,72 @@ fn commit(s: &mut Session, id: ObjectId, label: &str, rig: Option<Rig>, shown: O
         o.bvh.refit(&o.mesh);
     }
     o.revision += 1;
-    let reply = json!({"object": summary(o), "rig": rig_state(o)});
-    s.scene.active = Some(id);
-    s.history.push(Edit::Rig { label: label.to_string(), object: id, rig: old, positions });
-    reply
+    Edit::Rig { label: label.to_string(), object: id, rig: old, positions }
+}
+
+/// After a stroke on a posed rig: what it moved is carried back to the rest at once (`carried`), and the step that
+/// undoes that goes with the stroke's own. None with no posed rig or nothing moved.
+pub(crate) fn carry_stroke(s: &mut Session, id: ObjectId) -> Option<Edit> {
+    let o = s.scene.get(id)?;
+    let rig = o.rig.as_deref().filter(|r| r.posed() && o.rig_fits())?;
+    let rest = carried(o, rig)?;
+    let next = Rig { rest: Arc::new(rest), ..rig.clone() };
+    // The shown mesh does not move, so the revision the window holds stays good.
+    let o = s.scene.get_mut(id)?;
+    let old = o.rig.replace(Box::new(next));
+    Some(Edit::Rig { label: String::new(), object: id, rig: old, positions: Vec::new() })
+}
+
+/// Runs a subdivision level change with the rig following it. A posed rig has what was sculpted carried back and the
+/// mesh put at its rest first; the change runs at rest; then the weights move to a new lowest level (deleting lower
+/// levels keeps the shown level's, rebuilding one below keeps those of the vertices it keeps), the rest is taken from
+/// the new level and the pose is shown again there. All of it is one undo step with the change.
+pub(crate) fn around_levels(s: &mut Session, id: ObjectId, run: impl FnOnce(&mut Session) -> Result<Value, CommandError>) -> Result<Value, CommandError> {
+    let Some((posed, shown_before)) = s.scene.get(id).and_then(|o| o.rig.as_deref().map(|r| (r.posed() && o.rig_fits(), o.shown_skin(r)))) else { return run(s) };
+    let before = posed.then(|| {
+        let o = s.scene.get(id).expect("checked");
+        let next = settled(o, o.rig.as_deref().expect("checked"));
+        let rest = next.rest.as_ref().clone();
+        swap(s, id, "", Some(next), Some(rest))
+    });
+    let depth = s.history.depth().0;
+    let out = run(s);
+    if out.is_err() || s.history.depth().0 == depth {
+        if let Some(mut step) = before {
+            let _ = step.apply(&mut s.scene, false);
+        }
+        return out;
+    }
+    let after = following(s, id, shown_before, posed);
+    s.history.wrap_last(before, after);
+    out
+}
+
+fn following(s: &mut Session, id: ObjectId, shown_before: Option<Arc<fsc_core::Skin>>, posed: bool) -> Option<Edit> {
+    let o = s.scene.get(id)?;
+    let rig = o.rig.as_deref()?;
+    let base = o.base_vertex_count();
+    let mut next = rig.clone();
+    if rig.skin.vertex_count() != base {
+        if let Some(b) = shown_before.filter(|b| b.vertex_count() == base) {
+            next.skin = b;
+        } else if let Some(l) = o.multires.as_ref().and_then(|m| m.levels.get(1)).filter(|l| l.evens.len() == base && rig.skin.vertex_count() == l.vertices) {
+            next.skin = Arc::new(rig.skin.picked(base, &l.evens));
+        }
+    }
+    next.rest = Arc::new(o.mesh.positions.clone());
+    let shown = if posed { show(&next, o) } else { None };
+    if next == *rig && shown.is_none() {
+        return None;
+    }
+    Some(swap(s, id, "", Some(next), shown))
 }
 
 fn show(rig: &Rig, o: &Object) -> Option<Vec<[f32; 3]>> {
-    rig.posed().then(|| form3d::skinned(rig, &o.mesh.indices))
+    if !rig.posed() {
+        return None;
+    }
+    at_level(o, rig).filter(|r| r.rest.len() == o.mesh.vertex_count()).map(|r| form3d::skinned(&r, &o.mesh.indices))
 }
 
 const JOINT: &str = "A joint by index (get_rig lists them) or by name.";
@@ -225,8 +351,12 @@ fn from_joints(list: &[Value]) -> Result<Joints, CommandError> {
     Ok((names, heads, parents))
 }
 
-fn bind(rig: &mut Rig, indices: &[u32], method: &str, max_influences: usize) -> Result<Value, CommandError> {
-    form3d::bind(rig, indices, method, max_influences).map_err(|(code, message)| CommandError::new(code, message))
+/// Auto weights on the lowest level's rest and triangles; the rig keeps those weights and the shown level follows them.
+fn bind(o: &Object, rig: &mut Rig, method: &str, max_influences: usize) -> Result<Value, CommandError> {
+    let (mut base, indices) = base_rig(o, rig);
+    let report = form3d::bind(&mut base, &indices, method, max_influences).map_err(|(code, message)| CommandError::new(code, message))?;
+    rig.skin = base.skin;
+    Ok(report)
 }
 
 pub(crate) fn create_rig(s: &mut Session, args: &Value) -> Result<Value, CommandError> {
@@ -249,7 +379,8 @@ pub(crate) fn create_rig(s: &mut Session, args: &Value) -> Result<Value, Command
     rig.valid().map_err(bad)?;
     let method = args.get("weights").and_then(Value::as_str).unwrap_or("voxel");
     let max = args.get("max_influences").and_then(Value::as_u64).unwrap_or(4).clamp(1, 8) as usize;
-    let report = if method == "none" { Value::Null } else { bind(&mut rig, &o.mesh.indices, method, max)? };
+    rig.skin = Arc::new(fsc_core::Skin::empty(o.base_vertex_count()));
+    let report = if method == "none" { Value::Null } else { bind(o, &mut rig, method, max)? };
     let mut reply = commit(s, id, "Create Rig", Some(rig), None);
     reply["weights"] = report;
     Ok(reply)
@@ -275,7 +406,7 @@ pub(crate) fn delete_rig(s: &mut Session, args: &Value) -> Result<Value, Command
     let o = s.scene.get(id).expect("checked");
     let rig = rig_of(o)?;
     let keep = args.get("keep_pose").and_then(Value::as_bool).unwrap_or(true);
-    let shown = (!keep && rig.posed() && rig.fits(o.mesh.vertex_count())).then(|| rig.rest.as_ref().clone());
+    let shown = (!keep && rig.posed() && o.rig_fits()).then(|| settled(o, rig).rest.as_ref().clone());
     Ok(commit(s, id, "Delete Rig", None, shown))
 }
 
@@ -297,13 +428,13 @@ pub(crate) fn auto_weights(s: &mut Session, args: &Value) -> Result<Value, Comma
     let o = s.scene.get(id).expect("checked");
     let current = rig_of(o)?;
     let mut rig = settled(o, current);
-    if !current.fits(o.mesh.vertex_count()) {
+    if !o.rig_fits() {
         rig.rest = Arc::new(o.mesh.positions.clone());
         rig.pose = rig.joints.iter().map(|j| j.rest).collect();
     }
     let method = args.get("method").and_then(Value::as_str).unwrap_or("voxel");
     let max = args.get("max_influences").and_then(Value::as_u64).unwrap_or(4).clamp(1, 8) as usize;
-    let report = bind(&mut rig, &o.mesh.indices, method, max)?;
+    let report = bind(o, &mut rig, method, max)?;
     let shown = show(&rig, o);
     let mut reply = commit(s, id, "Auto Weights", Some(rig), shown);
     reply["weights"] = report;
@@ -320,7 +451,8 @@ fn weigh(s: &mut Session, args: &Value, label: &str, run: impl FnOnce(&mut frg_c
     let o = s.scene.get(id).expect("checked");
     let current = fresh(o)?;
     let mut rig = settled(o, current);
-    let mut doc = form3d::document(&rig, &o.mesh.indices);
+    let (base, indices) = base_rig(o, &rig);
+    let mut doc = form3d::document(&base, &indices);
     let st = run(&mut doc, &rig)?;
     form3d::take_weights(&mut rig, &doc);
     let shown = show(&rig, o);
@@ -335,10 +467,11 @@ pub(crate) fn paint_schema() -> Value {
         "properties": {
             "id": id_prop(),
             "joint": joint_prop(),
-            "points": {"type": "array", "minItems": 1, "maxItems": 4096, "items": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}, "description": "The stroke's path on the surface, in scene units."},
+            "points": {"type": "array", "minItems": 1, "maxItems": 4096, "items": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 4}, "description": "The stroke's path on the surface as [x, y, z] or [x, y, z, pressure], in scene units; dabs are spaced along it as for a sculpt stroke."},
             "radius": {"type": "number", "exclusiveMinimum": 0, "description": "The brush radius, in scene units."},
-            "mode": {"type": "string", "enum": ["replace", "add", "subtract", "scale", "smooth", "sharpen"], "default": "add"},
+            "mode": {"type": "string", "enum": BrushKind::WEIGHT_MODES, "default": "add"},
             "value": {"type": "number", "minimum": 0, "maximum": 2, "default": 0.5, "description": "The weight to paint toward (replace), add or take away, the factor for scale, or the strength for smooth and sharpen."},
+            "falloff": {"type": "string", "enum": fsc_sculpt::Falloff::NAMES, "default": "smooth", "description": "How the brush fades from its centre to its rim, as for the sculpt brushes."},
             "mirror": {"type": "boolean", "default": false, "description": "Paint the mirror side's joint too (joints named with left and right, or _l and _r)."}
         },
         "required": ["joint", "points", "radius"],
@@ -351,43 +484,73 @@ pub(crate) fn paint_weights(s: &mut Session, args: &Value) -> Result<Value, Comm
     let o = s.scene.get(id).expect("checked");
     let rig = fresh(o)?;
     let joint = joint_arg(rig, args.get("joint"))?.ok_or_else(|| bad("joint is required"))?;
-    let points: Vec<Vec3> = args.get("points").and_then(Value::as_array).map(|a| a.iter().map(vec3).collect::<Option<Vec<_>>>()).unwrap_or_default().ok_or_else(|| bad("points must be [[x, y, z], ...]"))?;
+    let mut points = Vec::new();
+    for p in args.get("points").and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default() {
+        let a = p.as_array().filter(|a| (3..=4).contains(&a.len())).ok_or_else(|| bad("points must be [[x, y, z], ...]"))?;
+        let at = vec3(&json!([a[0], a[1], a[2]])).ok_or_else(|| bad("point values must be finite numbers"))?;
+        points.push((at, a.get(3).and_then(Value::as_f64).unwrap_or(1.0).clamp(0.0, 1.0) as f32));
+    }
     if points.is_empty() {
         return Err(bad("points needs at least one point"));
     }
     let radius = args.get("radius").and_then(Value::as_f64).filter(|r| *r > 0.0 && r.is_finite()).ok_or_else(|| bad("radius must be above 0"))? as f32;
-    let mode_name = args.get("mode").and_then(Value::as_str).unwrap_or("add");
-    let mode = frg_weights::Mode::parse(mode_name).ok_or_else(|| bad("mode is replace, add, subtract, scale, smooth or sharpen"))?;
+    let mode = args.get("mode").and_then(Value::as_str).unwrap_or("add");
+    let weight_mode = BrushKind::WEIGHT_MODES.iter().position(|m| *m == mode).ok_or_else(|| bad("mode is add, subtract, replace, smooth, scale or sharpen"))? as u8;
     let value = args.get("value").and_then(Value::as_f64).unwrap_or(0.5).clamp(0.0, 2.0) as f32;
+    let falloff_name = args.get("falloff").and_then(Value::as_str).unwrap_or("smooth");
+    let falloff = fsc_sculpt::Falloff::parse(falloff_name).ok_or_else(|| bad(format!("falloff is one of {}", fsc_sculpt::Falloff::NAMES.join(", "))))?;
     let mirror = args.get("mirror").and_then(Value::as_bool).unwrap_or(false);
-    let (lo, hi) = points.iter().fold((Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY)), |(lo, hi), p| (lo.min(*p - radius), hi.max(*p + radius)));
-    let (mut indices, mut falloff) = (Vec::new(), Vec::new());
-    for (v, p) in o.mesh.positions.iter().enumerate() {
-        let p = Vec3::from(*p);
-        if p.cmplt(lo).any() || p.cmpgt(hi).any() {
-            continue;
-        }
-        let d = if points.len() == 1 {
-            p.distance(points[0])
-        } else {
-            points.windows(2).map(|w| {
-                let ab = w[1] - w[0];
-                let t = ((p - w[0]).dot(ab) / ab.length_squared().max(1e-20)).clamp(0.0, 1.0);
-                (w[0] + ab * t).distance(p)
-            }).fold(f32::INFINITY, f32::min)
-        };
-        if d < radius {
-            let t = d / radius;
-            indices.push(v as u32);
-            falloff.push((1.0 - t * t) * (1.0 - t * t));
-        }
+    let settings = BrushSettings { kind: BrushKind::Weight, radius, falloff, strength: value, symmetry: fsc_sculpt::Symmetry { x: mirror, ..Default::default() }, joint: joint as u16, weight_mode, ..BrushSettings::default() };
+    let object = s.scene.get_mut(id).expect("checked");
+    let mut stroke = Stroke::new(settings);
+    for (p, pressure) in points {
+        stroke.sample_point(object, p, pressure);
     }
-    let count = indices.len();
-    let mut reply = weigh(s, args, "Paint Weights", |doc, _| {
+    let reach = stroke.take_weights();
+    weight_stroke(s, id, &settings, &reach, "Paint Weights")
+}
+
+/// Checks a weight brush stroke can run on the object and sets its joint and mode from the brush keys `joint` and
+/// `weight_mode`; dynamic topology is off, since the weights follow a fixed vertex order.
+pub(crate) fn weight_settings(s: &Session, id: ObjectId, args: &Value, settings: &mut BrushSettings) -> Result<(), CommandError> {
+    let o = s.scene.get(id).ok_or_else(|| CommandError::new("not_found", format!("no object {id}")))?;
+    let rig = fresh(o)?;
+    if !rig.weighted() {
+        return Err(CommandError::new("no_weights", "the rig has no weights yet; auto_weights makes them"));
+    }
+    settings.joint = joint_arg(rig, args.get("joint"))?.ok_or_else(|| bad("the weight brush needs joint"))? as u16;
+    let mode = args.get("weight_mode").and_then(Value::as_str).unwrap_or("add");
+    settings.weight_mode = BrushKind::WEIGHT_MODES.iter().position(|m| *m == mode).ok_or_else(|| bad("weight_mode is add, subtract, replace, smooth, scale or sharpen"))? as u8;
+    settings.dyntopo = None;
+    settings.dyntopo_size = None;
+    Ok(())
+}
+
+/// Paints one joint's weights where a weight brush stroke reached (each shown vertex with its largest falloff), on the
+/// lowest level, as one undo step: the brush's mode (invert swaps add and subtract) at its strength, with Mirror X
+/// painting the mirror joint on the other side through form3d's pairs.
+pub(crate) fn weight_stroke(s: &mut Session, id: ObjectId, settings: &BrushSettings, reach: &[(u32, f32)], label: &str) -> Result<Value, CommandError> {
+    let name = match (BrushKind::WEIGHT_MODES.get(settings.weight_mode as usize).copied().unwrap_or("add"), settings.invert) {
+        ("add", true) => "subtract",
+        ("subtract", true) => "add",
+        (m, _) => m,
+    };
+    let mode = frg_weights::Mode::parse(name).ok_or_else(|| bad("unknown weight mode"))?;
+    let o = s.scene.get(id).expect("checked");
+    let base = o.to_base(reach);
+    let count = base.len();
+    let (indices, falloff): (Vec<u32>, Vec<f32>) = base.into_iter().unzip();
+    let (joint, value, mirror) = (settings.joint as usize, settings.strength.clamp(0.0, 2.0), settings.symmetry.x);
+    let mut reply = weigh(s, &json!({"id": id}), label, |doc, _| {
         let targets = [frg_weights::Target { mesh: 0, indices, falloff }];
-        frg_weights::stroke(doc, joint, mode, value, &targets, frg_weights::Norm::Interactive, mirror).map_err(weight_fail)
+        match frg_weights::stroke(doc, joint, mode, value, &targets, frg_weights::Norm::Interactive, mirror) {
+            Err(e) if mirror && e.code == "no_mirror" => frg_weights::stroke(doc, joint, mode, value, &targets, frg_weights::Norm::Interactive, false),
+            other => other,
+        }
+        .map_err(weight_fail)
     })?;
     reply["vertices_reached"] = json!(count);
+    reply["joint"] = json!(joint);
     Ok(reply)
 }
 
@@ -483,7 +646,7 @@ pub(crate) fn reset_pose(s: &mut Session, args: &Value) -> Result<Value, Command
     if !current.posed() {
         return Ok(json!({"object": summary(o), "rig": rig_state(o), "changed": false}));
     }
-    let mut rig = current.clone();
+    let mut rig = settled(o, current);
     rig.pose = rig.joints.iter().map(|j| j.rest).collect();
     let shown = Some(rig.rest.as_ref().clone());
     Ok(commit(s, id, "Reset Pose", Some(rig), shown))
@@ -498,7 +661,8 @@ pub(crate) fn joint_weights(s: &mut Session, args: &Value) -> Result<Value, Comm
     let o = s.scene.get(id).expect("checked");
     let rig = fresh(o)?;
     let joint = joint_arg(rig, args.get("joint"))?.ok_or_else(|| bad("joint is required"))?;
-    let bytes: Vec<u8> = (0..rig.vertex_count()).map(|v| (rig.skin.weight(v, joint as u16).clamp(0.0, 1.0) * 255.0).round() as u8).collect();
+    let skin = o.shown_skin(rig).ok_or_else(|| CommandError::new("rig_stale", "the rig's weights do not match the shown level"))?;
+    let bytes: Vec<u8> = (0..skin.vertex_count()).map(|v| (skin.weight(v, joint as u16).clamp(0.0, 1.0) * 255.0).round() as u8).collect();
     let reached = bytes.iter().filter(|b| **b > 0).count();
     Ok(json!({"id": id, "joint": joint, "name": rig.joints[joint].name, "vertices": bytes.len(), "reached": reached, "revision": o.revision, "weights_u8_base64": base64::engine::general_purpose::STANDARD.encode(&bytes)}))
 }
@@ -525,7 +689,7 @@ pub(crate) fn pose_rig_joint(s: &mut Session, id: ObjectId, args: &Value) -> Res
     let moved = turn * world[joint];
     let local = rig.joints[joint].parent.map_or(moved, |p| world[p as usize].inverse() * moved);
     rig.pose[joint] = Xform::from_matrix(local);
-    let shown = Some(form3d::skinned(&rig, &o.mesh.indices));
+    let shown = at_level(o, &rig).map(|r| form3d::skinned(&r, &o.mesh.indices));
     let name = rig.joints[joint].name.clone();
     let mut reply = commit(s, id, "Pose Joint", Some(rig), shown);
     reply["joint"] = json!(joint);

@@ -200,6 +200,8 @@ pub fn parse_brush(args: &Value) -> Result<BrushSettings, CommandError> {
         pressure_strength: args.get("pressure_strength").and_then(Value::as_bool).unwrap_or(true),
         pressure_size: args.get("pressure_size").and_then(Value::as_bool).unwrap_or(false),
         height: f(args, "height", 0.0, 0.0, 1e4)?,
+        joint: 0,
+        weight_mode: 0,
     })
 }
 
@@ -553,7 +555,9 @@ pub(crate) fn paint_clear(s: &mut Session, args: &Value) -> Result<Value, Comman
 
 pub(crate) fn brush_props() -> Value {
     let mut all = json!({
-        "brush": {"type": "string", "enum": BrushKind::NAMES, "default": "draw", "description": "paint colours the surface instead of moving it, using color, roughness and metalness. relax evens the triangles without shrinking the form (smooth also wears it down); planar flattens to the plane under the first dab of the stroke; trim cuts down only what stands above each dab's plane (invert fills hollows instead); snake_hook pulls the area under the first point along the path, so give points that leave the surface (add dyntopo to keep detail along the pull); noise roughens along the normal with value noise of noise_scale; elastic drags like grab but with a smooth Kelvinlet falloff that reaches about 3 radii (ignores falloff); polish cuts what sticks out of the plane under each dab and smooths without rounding creases sharper than 40 degrees (invert fills hollows only); layer builds a raised layer capped at height per vertex over the stroke (invert recesses it); nudge slides the surface along the stroke without changing its height; stamp places one draw dab at the first point and ignores the rest; layer_reset scales down the active sculpt layer under the brush (strength 1 erases it) and reports no_active_layer when there is none; clay_strips builds like clay but over a square footprint turned along the stroke, so it lays flat-edged strips (Blender's Clay Strips)."},
+        "brush": {"type": "string", "enum": BrushKind::NAMES, "default": "draw", "description": "paint colours the surface instead of moving it, using color, roughness and metalness. relax evens the triangles without shrinking the form (smooth also wears it down); planar flattens to the plane under the first dab of the stroke; trim cuts down only what stands above each dab's plane (invert fills hollows instead); snake_hook pulls the area under the first point along the path, so give points that leave the surface (add dyntopo to keep detail along the pull); noise roughens along the normal with value noise of noise_scale; elastic drags like grab but with a smooth Kelvinlet falloff that reaches about 3 radii (ignores falloff); polish cuts what sticks out of the plane under each dab and smooths without rounding creases sharper than 40 degrees (invert fills hollows only); layer builds a raised layer capped at height per vertex over the stroke (invert recesses it); nudge slides the surface along the stroke without changing its height; stamp places one draw dab at the first point and ignores the rest; layer_reset scales down the active sculpt layer under the brush (strength 1 erases it) and reports no_active_layer when there is none; clay_strips builds like clay but over a square footprint turned along the stroke, so it lays flat-edged strips (Blender's Clay Strips); weight moves nothing and paints the rig joint named by joint with weight_mode at strength where the stroke reaches (falloff, mask, filters and symmetry as a sculpt stroke; Mirror X paints the mirror joint on the other side), as one undo step when the stroke ends."},
+        "joint": {"type": ["integer", "string"], "description": "Weight brush: the rig joint painted, by index or name (get_rig lists them)."},
+        "weight_mode": {"type": "string", "enum": BrushKind::WEIGHT_MODES, "default": "add", "description": "Weight brush: add or subtract strength, replace toward strength, smooth or sharpen at strength, or scale by strength; invert swaps add and subtract."},
         "height": {"type": "number", "minimum": 0, "maximum": 10000, "default": 0, "description": "Layer brush: the most each vertex may rise (or sink, inverted) over one stroke, in world units; a tenth of the radius when 0."},
         "spacing_compensation": {"type": "boolean", "default": false, "description": "Multiplies each dab's strength by spacing over 0.15 (at most 4), so the total effect along a path stays about the same whatever the spacing. Not used by grab, elastic, snake_hook or nudge."},
         "offset": {"type": "number", "minimum": -1, "maximum": 1, "default": 0, "description": "Lifts each dab's centre along its area normal by offset times the radius before vertices are gathered: positive touches only what stands out (peaks first), negative reaches into hollows. Not used by the drag brushes."},
@@ -689,6 +693,9 @@ pub(crate) fn sculpt_stroke(s: &mut Session, args: &Value) -> Result<Value, Comm
     let id = target(s, args)?;
     let mut settings = parse_brush(args)?;
     local_symmetry(&mut settings, s.scene.get(id).expect("checked"));
+    if settings.kind == BrushKind::Weight {
+        crate::skin_cmds::weight_settings(s, id, args, &mut settings)?;
+    }
     let alpha = stroke_alpha(s, args)?;
     let points = args.get("points").and_then(Value::as_array).ok_or_else(|| bad("points is required"))?;
     let mut parsed = Vec::with_capacity(points.len());
@@ -726,6 +733,12 @@ pub(crate) fn sculpt_stroke(s: &mut Session, args: &Value) -> Result<Value, Comm
         }
     }
     let dabs = stroke.dabs;
+    if settings.kind == BrushKind::Weight {
+        let reach = stroke.take_weights();
+        let mut reply = crate::skin_cmds::weight_stroke(s, id, &settings, &reach, "Weight Stroke")?;
+        reply["dabs"] = json!(dabs);
+        return Ok(reply);
+    }
     let no_layer = stroke.no_active_layer;
     let result = stroke.finish(object);
     let after = summary(object);
@@ -765,6 +778,8 @@ pub fn push_stroke(s: &mut Session, id: ObjectId, label: String, result: StrokeE
         StrokeEdit::Vertices(edit) => {
             let n = edit.indices.len();
             push_vertices(s, id, label, edit);
+            let carry = crate::skin_cmds::carry_stroke(s, id);
+            s.history.wrap_last(None, carry);
             json!(n)
         }
         StrokeEdit::Topology { mesh, mask } => {
