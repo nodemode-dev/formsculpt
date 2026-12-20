@@ -153,7 +153,10 @@ fn rest_for(heads: &[Vec3], parents: &[Option<u16>]) -> Vec<(Xform, [f32; 16])> 
         .collect()
 }
 
-fn from_skeleton(s: &Session, id: ObjectId) -> Result<(Vec<String>, Vec<Vec3>, Vec<Option<u16>>), CommandError> {
+/// Joint names, heads and parents, as create_rig reads them from a skeleton or a list.
+type Joints = (Vec<String>, Vec<Vec3>, Vec<Option<u16>>);
+
+fn from_skeleton(s: &Session, id: ObjectId) -> Result<Joints, CommandError> {
     let (record, _) = crate::rig_cmds::made(s, id, "skeleton")?;
     let spheres: Vec<(Vec3, f32)> = record["spheres"].as_array().map(|a| a.iter().filter_map(|v| Some((vec3(&json!([v.get(0)?, v.get(1)?, v.get(2)?]))?, v.get(3)?.as_f64()? as f32))).collect()).unwrap_or_default();
     let links: Vec<(usize, usize)> = record["links"].as_array().map(|a| a.iter().filter_map(|l| Some((l.get(0)?.as_u64()? as usize, l.get(1)?.as_u64()? as usize))).collect()).unwrap_or_default();
@@ -198,7 +201,7 @@ fn from_skeleton(s: &Session, id: ObjectId) -> Result<(Vec<String>, Vec<Vec3>, V
     Ok((names, spheres.iter().map(|s| s.0).collect(), parent))
 }
 
-fn from_joints(list: &[Value]) -> Result<(Vec<String>, Vec<Vec3>, Vec<Option<u16>>), CommandError> {
+fn from_joints(list: &[Value]) -> Result<Joints, CommandError> {
     if list.is_empty() || list.len() > 1024 {
         return Err(bad("joints needs between 1 and 1024 entries"));
     }
