@@ -2,6 +2,29 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.44.0 · 2026-12-20
+
+The rig tools: a Weight brush, the skeleton over your sculpt, a heat view of each joint's weights, sculpting while posed, and rigs on subdivided objects.
+
+### Added
+
+- The Weight brush paints the picked joint's weights like a sculpt brush: radius, strength, falloff, pressure, the mask and the stroke filters all apply, with Add, Subtract, Replace, Smooth, Scale and Sharpen. Mirror X paints the mirror joint (`_l` and `_r`, or left and right) on the other side. One stroke is one undo step.
+- Under the Rig buttons: Joint, Skinning (linear blend or dual quaternion), Weight mode, Show skeleton, Weight heat, and Pose axis, Pose angle and Pose Joint, in the panel, the Tablet Layout's Scene sheet and the ZUI Layout's Tool palette.
+- Show skeleton draws the bones and joints over the viewport; press a joint to pick it.
+- Weight heat shows the picked joint's weights on the surface, from blue (none) to red (all).
+- FBX files with a skin open with their rig (clusters, limb nodes and bind pose), as GLB and glTF files already do.
+- For agents and scripts: `sculpt_stroke` takes brush `weight` with `joint` and `weight_mode`, and `paint_weights` takes a `falloff` and a pressure on each point.
+
+### Changed
+
+- Strokes made while posed are kept: they are carried back to the rest shape, so they stay through the next pose, Reset Pose, Delete Rig and export.
+- On an object with subdivision levels the rig's weights belong to the lowest level and every level follows them; changing, adding or removing levels no longer makes the rig stale, posed or not.
+- paint_weights spaces its dabs along the stroke as a sculpt stroke does and uses the brush falloff.
+
+### Fixed
+
+- A project whose rig was saved at another subdivision level, or saved stale, opens instead of being refused.
+
 ## 1.43.0 · 2026-12-20
 
 A saved rig on your sculpts, built on form3d, the Form family's shared 3D engine.

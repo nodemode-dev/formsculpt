@@ -178,7 +178,12 @@ fn prepare(s: &Session, ids: &[ObjectId], scale: f32, z_up: bool, triangulate: b
         .collect()
 }
 
-fn objects<'a>(s: &'a Session, ids: &[ObjectId], prepared: &'a Prepared, textured: &'a [Option<fsc_core::Maps>]) -> Vec<GltfObject<'a>> {
+/// The rig each object writes (export_rig: the shown level, anything sculpted while posed carried back), or None.
+fn rigs(s: &Session, ids: &[ObjectId]) -> Vec<Option<fsc_core::Rig>> {
+    ids.iter().map(|&id| s.scene.get(id).and_then(crate::skin_cmds::export_rig)).collect()
+}
+
+fn objects<'a>(s: &'a Session, ids: &[ObjectId], prepared: &'a Prepared, textured: &'a [Option<fsc_core::Maps>], rigs: &'a [Option<fsc_core::Rig>]) -> Vec<GltfObject<'a>> {
     ids.iter()
         .enumerate()
         .map(|(k, &id)| {
@@ -188,7 +193,7 @@ fn objects<'a>(s: &'a Session, ids: &[ObjectId], prepared: &'a Prepared, texture
                 None => (&o.mesh, None),
             };
             let targets = o.layers.list.iter().enumerate().map(|(j, l)| Target { name: &l.name, weight: l.shape_scale(), delta: deltas.map(|d| d[j].as_slice()).unwrap_or(&l.delta) }).collect();
-            let skin = o.rig.as_deref().filter(|_| prepared[k].is_none()).map(|r| (r, fsc_core::MAX_INFLUENCES));
+            let skin = rigs[k].as_ref().filter(|_| prepared[k].is_none()).map(|r| (r, fsc_core::MAX_INFLUENCES));
             GltfObject { name: &o.name, mesh, targets, maps: textured[k].as_ref().or(o.maps.as_ref()), tiles: crate::udim_cmds::tile_split(o), skin }
         })
         .collect()
@@ -202,7 +207,8 @@ pub fn export_data_with(s: &Session, file_name: &str, ids: &[ObjectId], ex: &Exc
     }
     let textured: Vec<Option<fsc_core::Maps>> = ids.iter().map(|&id| matches!(format, Format::Glb | Format::Gltf).then(|| crate::texture_cmds::export_maps(s.scene.get(id).expect("checked"))).flatten()).collect();
     let prepared = prepare(s, ids, written_scale(s, format, ex), ex.z_up && exchange::turns(format), ex.triangulate);
-    fsc_io::export(format, &objects(s, ids, &prepared, &textured)).map_err(io)
+    let rigs = rigs(s, ids);
+    fsc_io::export(format, &objects(s, ids, &prepared, &textured, &rigs)).map_err(io)
 }
 
 pub(crate) fn real_size_schema() -> Value {
@@ -425,7 +431,8 @@ pub(crate) fn export(s: &mut Session, args: &Value) -> Result<Value, CommandErro
         let textured: Vec<Option<fsc_core::Maps>> = ids.iter().map(|&id| crate::texture_cmds::export_maps(s.scene.get(id).expect("checked"))).collect();
         // glTF is y up by its specification, so only the scale applies.
         let prepared = prepare(s, &ids, ex.scale, false, false);
-        let (doc, bin) = fsc_io::export_gltf(&objects(s, &ids, &prepared, &textured), &bin_name);
+        let rigs = rigs(s, &ids);
+        let (doc, bin) = fsc_io::export_gltf(&objects(s, &ids, &prepared, &textured, &rigs), &bin_name);
         let bin_path = p.with_file_name(&bin_name);
         write_whole(&bin_path, &bin)?;
         write_whole(p, &doc)?;

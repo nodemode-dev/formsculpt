@@ -511,10 +511,14 @@ pub fn open(bytes: Vec<u8>) -> Result<Scene, String> {
             let skeleton: Value = serde_json::from_slice(&r.raw(&rg["skeleton"])?).map_err(|e| format!("a rig's skeleton is broken: {e}"))?;
             let skin = fsc_core::Skin { offsets: r.u32(&rg["skin_offsets"])?, joints: crate::rig::read_u16s(&r.raw(&rg["skin_joints"])?)?, weights: r.f32(&rg["skin_weights"])? };
             let rest = r.vec3(&rg["rest"])?;
-            if rest.len() != o.mesh.vertex_count() {
-                return Err("a rig does not match its object".into());
+            let mut rig = crate::rig::assemble(&skeleton, skin, rest)?;
+            // A rest saved at another level than the one shown (or before the vertex count changed) is the mesh as
+            // it opens, at rest; weights on another count than the lowest level's open stale, as they were saved.
+            if rig.rest.len() != o.mesh.vertex_count() {
+                rig.rest = std::sync::Arc::new(o.mesh.positions.clone());
+                rig.pose = rig.joints.iter().map(|j| j.rest).collect();
             }
-            o.rig = Some(Box::new(crate::rig::assemble(&skeleton, skin, rest)?));
+            o.rig = Some(Box::new(rig));
         }
         let at = scene.objects.len();
         scene.insert(at, o);

@@ -1667,5 +1667,21 @@
  "Normalize Weights": "Chuẩn hóa trọng số",
  "Skinning Mode": "Chế độ skinning",
  "Reset Pose": "Đặt lại tư thế",
- "Joint Weights": "Trọng số khớp"
+ "Joint Weights": "Trọng số khớp",
+ "Weight": "Trọng số",
+ "Joint": "Khớp",
+ "No joints": "Không có khớp",
+ "Skinning": "Skinning",
+ "Linear blend": "Pha trộn tuyến tính",
+ "Dual quaternion": "Quaternion kép",
+ "Weight mode": "Chế độ trọng số",
+ "Replace": "Thay thế",
+ "Sharpen": "Làm sắc",
+ "Show skeleton": "Hiện bộ xương",
+ "Weight heat": "Bản đồ nhiệt trọng số",
+ "Pose axis": "Trục tư thế",
+ "Pose angle": "Góc tư thế",
+ "X": "X",
+ "Y": "Y",
+ "Z": "Z"
 }

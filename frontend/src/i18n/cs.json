@@ -1667,5 +1667,21 @@
  "Normalize Weights": "Normalizovat váhy",
  "Skinning Mode": "Režim skinningu",
  "Reset Pose": "Obnovit pózu",
- "Joint Weights": "Váhy kloubu"
+ "Joint Weights": "Váhy kloubu",
+ "Weight": "Váha",
+ "Joint": "Kloub",
+ "No joints": "Žádné klouby",
+ "Skinning": "Skinning",
+ "Linear blend": "Lineární prolnutí",
+ "Dual quaternion": "Duální kvaternion",
+ "Weight mode": "Režim vah",
+ "Replace": "Nahradit",
+ "Sharpen": "Zostřit",
+ "Show skeleton": "Zobrazit kostru",
+ "Weight heat": "Teplotní mapa vah",
+ "Pose axis": "Osa pózy",
+ "Pose angle": "Úhel pózy",
+ "X": "X",
+ "Y": "Y",
+ "Z": "Z"
 }

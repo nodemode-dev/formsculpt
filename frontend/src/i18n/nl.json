@@ -1667,5 +1667,21 @@
  "Normalize Weights": "Gewichten normaliseren",
  "Skinning Mode": "Skinningmodus",
  "Reset Pose": "Pose herstellen",
- "Joint Weights": "Gewrichtsgewichten"
+ "Joint Weights": "Gewrichtsgewichten",
+ "Weight": "Gewicht",
+ "Joint": "Gewricht",
+ "No joints": "Geen gewrichten",
+ "Skinning": "Skinning",
+ "Linear blend": "Lineaire menging",
+ "Dual quaternion": "Duaal quaternion",
+ "Weight mode": "Gewichtsmodus",
+ "Replace": "Vervangen",
+ "Sharpen": "Verscherpen",
+ "Show skeleton": "Skelet tonen",
+ "Weight heat": "Warmtekaart van gewichten",
+ "Pose axis": "Pose-as",
+ "Pose angle": "Pose-hoek",
+ "X": "X",
+ "Y": "Y",
+ "Z": "Z"
 }

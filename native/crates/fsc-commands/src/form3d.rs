@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use fsc_core::{Rig, Skin, Skinning};
 use frg_core::{Document, Joint, Mesh as FrgMesh, Node, Skeleton, SkinSet};
-use glam::Mat4;
+use glam::{Mat3, Mat4, Vec3};
 
 fn skin_sets(skin: &Skin) -> Vec<SkinSet> {
     let n = skin.vertex_count();
@@ -75,6 +75,22 @@ pub(crate) fn skinned(rig: &Rig, indices: &[u32]) -> Vec<[f32; 3]> {
         Skinning::Dual => frg_drive::dqs(&doc, &locals),
     };
     out.into_iter().next().unwrap_or_else(|| rig.rest.as_ref().clone())
+}
+
+/// The linear part of the deformer's map at each of `vertices`, read from form3d's own skinning: the vertex and three
+/// steps of `h` along the axes go through it, and the differences over `h` are the columns. Both deformers take a rest
+/// vertex through a transform its weights alone decide, so the differences are exact.
+pub(crate) fn linear_parts(rig: &Rig, vertices: &[u32], h: f32) -> Vec<Mat3> {
+    let lists: Vec<Vec<(u16, f32)>> = vertices.iter().map(|&v| rig.skin.influences(v as usize).collect()).collect();
+    let skin = Arc::new(Skin::from_lists(&lists));
+    let base: Vec<Vec3> = vertices.iter().map(|&v| Vec3::from(rig.rest[v as usize])).collect();
+    let run = |step: Vec3| -> Vec<Vec3> {
+        let probe = Rig { rest: Arc::new(base.iter().map(|p| (*p + step).to_array()).collect()), skin: skin.clone(), ..rig.clone() };
+        skinned(&probe, &[]).into_iter().map(Vec3::from).collect()
+    };
+    let at = run(Vec3::ZERO);
+    let cols: Vec<Vec<Vec3>> = [Vec3::X, Vec3::Y, Vec3::Z].into_iter().map(|a| run(a * h)).collect();
+    (0..vertices.len()).map(|k| Mat3::from_cols((cols[0][k] - at[k]) / h, (cols[1][k] - at[k]) / h, (cols[2][k] - at[k]) / h)).collect()
 }
 
 /// Weights the rig's rest mesh with form3d's auto weights, replacing any weights it had.

@@ -1,6 +1,6 @@
 # formsculpt tools
 
-Generated from the engine's command registry (formsculpt 1.43.0) by `./formsculpt agents sync`; do not edit by hand.
+Generated from the engine's command registry (formsculpt 1.44.0) by `./formsculpt agents sync`; do not edit by hand.
 
 ## Contents
 
@@ -494,7 +494,7 @@ Run one brush stroke along a path of points on the surface of an object, as one 
 - `alpha_tile`: integer; default 1; range 1 to 16; The alpha repeats this many times across the dab in each direction.
 - `alpha_up`: array of number; The world direction the alpha's top faces (project it onto the surface); +y when omitted. The window sends the view's up.
 - `area_sample`: number; default 1; range 0.1 to 2; The radius, as a share of the brush radius, over which each dab takes its area normal and plane (draw, clay, flatten, planar, trim, polish and the other brushes that read them). A small share follows fine detail, a large one a broad average.
-- `brush`: string (draw | clay | inflate | pinch | crease | flatten | smooth | grab | mask | paint | relax | planar | trim | snake_hook | noise | smudge | elastic | polish | layer | nudge | stamp | layer_reset | clay_strips); default "draw"; paint colours the surface instead of moving it, using color, roughness and metalness. relax evens the triangles without shrinking the form (smooth also wears it down); planar flattens to the plane under the first dab of the stroke; trim cuts down only what stands above each dab's plane (invert fills hollows instead); snake_hook pulls the area under the first point along the path, so give points that leave the surface (add dyntopo to keep detail along the pull); noise roughens along the normal with value noise of noise_scale; elastic drags like grab but with a smooth Kelvinlet falloff that reaches about 3 radii (ignores falloff); polish cuts what sticks out of the plane under each dab and smooths without rounding creases sharper than 40 degrees (invert fills hollows only); layer builds a raised layer capped at height per vertex over the stroke (invert recesses it); nudge slides the surface along the stroke without changing its height; stamp places one draw dab at the first point and ignores the rest; layer_reset scales down the active sculpt layer under the brush (strength 1 erases it) and reports no_active_layer when there is none; clay_strips builds like clay but over a square footprint turned along the stroke, so it lays flat-edged strips (Blender's Clay Strips).
+- `brush`: string (draw | clay | inflate | pinch | crease | flatten | smooth | grab | mask | paint | relax | planar | trim | snake_hook | noise | smudge | elastic | polish | layer | nudge | stamp | layer_reset | clay_strips | weight); default "draw"; paint colours the surface instead of moving it, using color, roughness and metalness. relax evens the triangles without shrinking the form (smooth also wears it down); planar flattens to the plane under the first dab of the stroke; trim cuts down only what stands above each dab's plane (invert fills hollows instead); snake_hook pulls the area under the first point along the path, so give points that leave the surface (add dyntopo to keep detail along the pull); noise roughens along the normal with value noise of noise_scale; elastic drags like grab but with a smooth Kelvinlet falloff that reaches about 3 radii (ignores falloff); polish cuts what sticks out of the plane under each dab and smooths without rounding creases sharper than 40 degrees (invert fills hollows only); layer builds a raised layer capped at height per vertex over the stroke (invert recesses it); nudge slides the surface along the stroke without changing its height; stamp places one draw dab at the first point and ignores the rest; layer_reset scales down the active sculpt layer under the brush (strength 1 erases it) and reports no_active_layer when there is none; clay_strips builds like clay but over a square footprint turned along the stroke, so it lays flat-edged strips (Blender's Clay Strips); weight moves nothing and paints the rig joint named by joint with weight_mode at strength where the stroke reaches (falloff, mask, filters and symmetry as a sculpt stroke; Mirror X paints the mirror joint on the other side), as one undo step when the stroke ends.
 - `color`: ['string', 'array']; Paint brush: #rrggbb or [r, g, b] from 0 to 1.
 - `connected_only`: boolean; default false; Only vertices joined by mesh edges to the vertex nearest the dab centre, without leaving the brush sphere, are affected, so a brush on one finger does not touch the next.
 - `depth`: number; default 0; range 0 to 10000; World units; 0 is off. Vertices more than this far below the dab's area plane (along minus the area normal) are untouched, easing over the last 20%, so a brush does not reach through a thin part. The plane is taken from the vertices under the dab whose normals agree with the nearest one's (so the far side of a thin part does not tilt it).
@@ -512,6 +512,7 @@ Run one brush stroke along a path of points on the surface of an object, as one 
 - `id`: integer; range 1 to inf; Object id; the active object when omitted.
 - `invert`: boolean; default false; Carve instead of build, deflate, unpinch, erase mask.
 - `jitter`: object; Random variation per dab, deterministic for a seed and usable with any stroke mode including spray. Position is not used by snake_hook and nudge; strength is not used by snake_hook.; fields position, radius, seed, strength
+- `joint`: ['integer', 'string']; Weight brush: the rig joint painted, by index or name (get_rig lists them).
 - `keep_sharp`: number; default 0; range 0 to 180; Degrees; 0 is off. Vertices on an edge whose dihedral angle exceeds this are held (weight 0), and their neighbours take half weight. The edges are found from the mesh as it was when the stroke began.
 - `lazy`: number; default 0; range 0 to 0.95; Lazy rope: the brush trails the path on a rope of lazy times three radii and moves only when it pulls taut, which steadies a line but stops short of the path's end by the rope length.
 - `metalness`: number; range 0 to 1; Paint brush: paint this metalness.
@@ -535,6 +536,7 @@ Run one brush stroke along a path of points on the surface of an object, as one 
 - `symmetry`: object; fields local, radial, x, y, z
 - `target`: string (vertex | texture); default "vertex"; Paint brush only: vertex paints the mesh's vertex paint; texture paints the object's texture per texel in UV space (texture_create first), so a stroke can be finer than the mesh. Refused with bad_arguments for any other brush. Invert erases toward the default paint in the chosen channels.
 - `view_dir`: array of number; The direction the viewer looks along, [x, y, z], for front_facing; mirrored with each symmetry copy. Absent in sculpt_stroke, the first point's normal approximates it.
+- `weight_mode`: string (add | subtract | replace | smooth | scale | sharpen); default "add"; Weight brush: add or subtract strength, replace toward strength, smooth or sharpen at strength, or scale by strength; invert swaps add and subtract.
 
 ## brush_reach
 
@@ -550,7 +552,7 @@ Preview one dab without changing anything: cast a ray (origin and direction in w
 - `alpha_tile`: integer; default 1; range 1 to 16; The alpha repeats this many times across the dab in each direction.
 - `alpha_up`: array of number; The world direction the alpha's top faces (project it onto the surface); +y when omitted. The window sends the view's up.
 - `area_sample`: number; default 1; range 0.1 to 2; The radius, as a share of the brush radius, over which each dab takes its area normal and plane (draw, clay, flatten, planar, trim, polish and the other brushes that read them). A small share follows fine detail, a large one a broad average.
-- `brush`: string (draw | clay | inflate | pinch | crease | flatten | smooth | grab | mask | paint | relax | planar | trim | snake_hook | noise | smudge | elastic | polish | layer | nudge | stamp | layer_reset | clay_strips); default "draw"; paint colours the surface instead of moving it, using color, roughness and metalness. relax evens the triangles without shrinking the form (smooth also wears it down); planar flattens to the plane under the first dab of the stroke; trim cuts down only what stands above each dab's plane (invert fills hollows instead); snake_hook pulls the area under the first point along the path, so give points that leave the surface (add dyntopo to keep detail along the pull); noise roughens along the normal with value noise of noise_scale; elastic drags like grab but with a smooth Kelvinlet falloff that reaches about 3 radii (ignores falloff); polish cuts what sticks out of the plane under each dab and smooths without rounding creases sharper than 40 degrees (invert fills hollows only); layer builds a raised layer capped at height per vertex over the stroke (invert recesses it); nudge slides the surface along the stroke without changing its height; stamp places one draw dab at the first point and ignores the rest; layer_reset scales down the active sculpt layer under the brush (strength 1 erases it) and reports no_active_layer when there is none; clay_strips builds like clay but over a square footprint turned along the stroke, so it lays flat-edged strips (Blender's Clay Strips).
+- `brush`: string (draw | clay | inflate | pinch | crease | flatten | smooth | grab | mask | paint | relax | planar | trim | snake_hook | noise | smudge | elastic | polish | layer | nudge | stamp | layer_reset | clay_strips | weight); default "draw"; paint colours the surface instead of moving it, using color, roughness and metalness. relax evens the triangles without shrinking the form (smooth also wears it down); planar flattens to the plane under the first dab of the stroke; trim cuts down only what stands above each dab's plane (invert fills hollows instead); snake_hook pulls the area under the first point along the path, so give points that leave the surface (add dyntopo to keep detail along the pull); noise roughens along the normal with value noise of noise_scale; elastic drags like grab but with a smooth Kelvinlet falloff that reaches about 3 radii (ignores falloff); polish cuts what sticks out of the plane under each dab and smooths without rounding creases sharper than 40 degrees (invert fills hollows only); layer builds a raised layer capped at height per vertex over the stroke (invert recesses it); nudge slides the surface along the stroke without changing its height; stamp places one draw dab at the first point and ignores the rest; layer_reset scales down the active sculpt layer under the brush (strength 1 erases it) and reports no_active_layer when there is none; clay_strips builds like clay but over a square footprint turned along the stroke, so it lays flat-edged strips (Blender's Clay Strips); weight moves nothing and paints the rig joint named by joint with weight_mode at strength where the stroke reaches (falloff, mask, filters and symmetry as a sculpt stroke; Mirror X paints the mirror joint on the other side), as one undo step when the stroke ends.
 - `color`: ['string', 'array']; Paint brush: #rrggbb or [r, g, b] from 0 to 1.
 - `connected_only`: boolean; default false; Only vertices joined by mesh edges to the vertex nearest the dab centre, without leaving the brush sphere, are affected, so a brush on one finger does not touch the next.
 - `depth`: number; default 0; range 0 to 10000; World units; 0 is off. Vertices more than this far below the dab's area plane (along minus the area normal) are untouched, easing over the last 20%, so a brush does not reach through a thin part. The plane is taken from the vertices under the dab whose normals agree with the nearest one's (so the far side of a thin part does not tilt it).
@@ -569,6 +571,7 @@ Preview one dab without changing anything: cast a ray (origin and direction in w
 - `id`: integer; range 1 to inf; Object id; the active object when omitted.
 - `invert`: boolean; default false; Carve instead of build, deflate, unpinch, erase mask.
 - `jitter`: object; Random variation per dab, deterministic for a seed and usable with any stroke mode including spray. Position is not used by snake_hook and nudge; strength is not used by snake_hook.; fields position, radius, seed, strength
+- `joint`: ['integer', 'string']; Weight brush: the rig joint painted, by index or name (get_rig lists them).
 - `keep_sharp`: number; default 0; range 0 to 180; Degrees; 0 is off. Vertices on an edge whose dihedral angle exceeds this are held (weight 0), and their neighbours take half weight. The edges are found from the mesh as it was when the stroke began.
 - `lazy`: number; default 0; range 0 to 0.95; Lazy rope: the brush trails the path on a rope of lazy times three radii and moves only when it pulls taut, which steadies a line but stops short of the path's end by the rope length.
 - `metalness`: number; range 0 to 1; Paint brush: paint this metalness.
@@ -592,6 +595,7 @@ Preview one dab without changing anything: cast a ray (origin and direction in w
 - `symmetry`: object; fields local, radial, x, y, z
 - `target`: string (vertex | texture); default "vertex"; Paint brush only: vertex paints the mesh's vertex paint; texture paints the object's texture per texel in UV space (texture_create first), so a stroke can be finer than the mesh. Refused with bad_arguments for any other brush. Invert erases toward the default paint in the chosen channels.
 - `view_dir`: array of number; The direction the viewer looks along, [x, y, z], for front_facing; mirrored with each symmetry copy. Absent in sculpt_stroke, the first point's normal approximates it.
+- `weight_mode`: string (add | subtract | replace | smooth | scale | sharpen); default "add"; Weight brush: add or subtract strength, replace toward strength, smooth or sharpen at strength, or scale by strength; invert swaps add and subtract.
 
 Note: read-only.
 
@@ -991,7 +995,7 @@ Note: removes or replaces (undoable).
 
 ## pose_joint
 
-Turn one joint (by index or name, or the joint nearest point) about an axis by angle degrees; every joint beyond it follows. On an object with a rig (create_rig) the mesh follows through the rig's saved weights and skinning, and the pose is saved with the project. On an object skeleton_mesh made in this session with no rig, the mesh is bent by distance to each bone (softness), as before. One undo step.
+Turn one joint (by index or name, or the joint nearest point) about an axis by angle degrees; every joint beyond it follows. On an object with a rig (create_rig) the mesh follows through the rig's saved weights and skinning, and the pose is saved with the project; strokes made while posed are kept through later poses. On an object skeleton_mesh made in this session with no rig, the mesh is bent by distance to each bone (softness), as before. One undo step.
 
 - `angle`: number; required; range -360 to 360; Degrees to turn.
 - `axis`: array of number; default [0, 0, 1]; The hinge axis.
@@ -1002,7 +1006,7 @@ Turn one joint (by index or name, or the joint nearest point) about an axis by a
 
 ## create_rig
 
-Give an object a saved rig: one joint per sphere of the Armature Spheres skeleton skeleton_mesh built it from (from skeleton; mirrored spheres are named _l and _r), or the joints listed with a name, a parent and a head position (from joints). The mesh is weighted at once with auto weights (weights, max_influences up to 8) unless weights is none. The rig, its weights, skinning mode and pose are saved in the project and exported with glTF. One undo step.
+Give an object a saved rig: one joint per sphere of the Armature Spheres skeleton skeleton_mesh built it from (from skeleton; mirrored spheres are named _l and _r), or the joints listed with a name, a parent and a head position (from joints). The mesh is weighted at once with auto weights (weights, max_influences up to 8) unless weights is none. The rig, its weights, skinning mode and pose are saved in the project and exported with glTF and FBX, and a GLB, glTF or FBX with a skin imports with its rig. One undo step.
 
 - `from`: string (skeleton | joints); skeleton: the Armature Spheres skeleton the object was built from in this session (skeleton_mesh), one joint per sphere; joints: the joints list. Default skeleton when the object has one, otherwise joints.
 - `id`: integer; range 1 to inf; The object; the active object when omitted.
@@ -1039,13 +1043,14 @@ Weight the mesh to its rig again from scratch: voxel (by distance inside the bod
 
 ## paint_weights
 
-Paint one joint's weights along a stroke on the surface (points, radius): add, subtract, replace toward value, scale, smooth or sharpen, with a smooth falloff; the other joints give way so each vertex still sums to one. mirror paints the mirror joint on the other side too. One undo step.
+Paint one joint's weights along a stroke on the surface (points, radius), with dabs spaced as for a sculpt stroke: add, subtract, replace toward value, scale, smooth or sharpen, with the brush falloff; the other joints give way so each vertex still sums to one. mirror paints the mirror joint on the other side too. sculpt_stroke with brush weight does the same with every stroke option. On an object with subdivision levels the weights live on level 0 and the shown level follows them. One undo step.
 
+- `falloff`: string (smooth | sphere | linear | sharp); default "smooth"; How the brush fades from its centre to its rim, as for the sculpt brushes.
 - `id`: integer; range 1 to inf; The object; the active object when omitted.
 - `joint`: ['integer', 'string']; required; A joint by index (get_rig lists them) or by name.
 - `mirror`: boolean; default false; Paint the mirror side's joint too (joints named with left and right, or _l and _r).
-- `mode`: string (replace | add | subtract | scale | smooth | sharpen); default "add"
-- `points`: array of array; required; The stroke's path on the surface, in scene units.
+- `mode`: string (add | subtract | replace | smooth | scale | sharpen); default "add"
+- `points`: array of array; required; The stroke's path on the surface as [x, y, z] or [x, y, z, pressure], in scene units; dabs are spaced along it as for a sculpt stroke.
 - `radius`: number; required; range 0 to inf; The brush radius, in scene units.
 - `value`: number; default 0.5; range 0 to 2; The weight to paint toward (replace), add or take away, the factor for scale, or the strength for smooth and sharpen.
 
@@ -1082,7 +1087,7 @@ How the rig moves the mesh: linear blend (lbs) or dual quaternion (dqs), which k
 
 ## reset_pose
 
-Return every joint of the rig to its rest pose and the mesh to its rest shape. Changes made to the mesh while it was posed are not kept. One undo step.
+Return every joint of the rig to its rest pose and the mesh to its rest shape. Changes sculpted while it was posed are kept in the rest shape. One undo step.
 
 - `id`: integer; range 1 to inf; The object; the active object when omitted.
 

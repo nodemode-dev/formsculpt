@@ -11,12 +11,12 @@
 </p>
 
 <p align="center">
-  <img alt="version 1.43.0" src="https://img.shields.io/badge/version-1.43.0-eef0f4?style=flat-square">
+  <img alt="version 1.44.0" src="https://img.shields.io/badge/version-1.44.0-eef0f4?style=flat-square">
   <img alt="Rust" src="https://img.shields.io/badge/rust-1.99.1-f97316?style=flat-square&logo=rust&logoColor=white">
   <img alt="TypeScript" src="https://img.shields.io/badge/typescript-vite-3178c6?style=flat-square">
   <img alt="macOS, Windows, Linux" src="https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-native-2f7bf5?style=flat-square">
   <img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache--2.0-3a3a3a?style=flat-square">
-  <img alt="Status: Live - v1.43.0" src="https://img.shields.io/badge/status-Live%20--%20v1.43.0-2ea043?style=flat-square">
+  <img alt="Status: Live - v1.44.0" src="https://img.shields.io/badge/status-Live%20--%20v1.44.0-2ea043?style=flat-square">
 </p>
 
 <p align="center">
@@ -89,7 +89,7 @@
     </td>
     <td width="33%" valign="top">
       <h4>Rig</h4>
-      Saved skeleton · Auto weights · Up to 8 weights a vertex · Linear blend and dual quaternion skinning · Weight smooth, mirror and paint · glTF and FBX skins
+      Saved skeleton · Auto weights · Up to 8 weights a vertex · Linear blend and dual quaternion skinning · Weight brush with falloff and symmetry · Skeleton overlay and weight heat view · Sculpt while posed · Weights on subdivision levels · glTF and FBX skins in and out
       <h4>Surface and render</h4>
       UV unwrap · UDIM tiles · Map baking · Vertex paint · Paint layers · Spotlight · Path render · Lights and HDRIs
     </td>

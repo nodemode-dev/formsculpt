@@ -1667,5 +1667,21 @@
  "Normalize Weights": "Нормализовать веса",
  "Skinning Mode": "Режим скиннинга",
  "Reset Pose": "Сбросить позу",
- "Joint Weights": "Веса сустава"
+ "Joint Weights": "Веса сустава",
+ "Weight": "Вес",
+ "Joint": "Сустав",
+ "No joints": "Нет суставов",
+ "Skinning": "Скиннинг",
+ "Linear blend": "Линейное смешивание",
+ "Dual quaternion": "Двойной кватернион",
+ "Weight mode": "Режим весов",
+ "Replace": "Заменить",
+ "Sharpen": "Усилить",
+ "Show skeleton": "Показать скелет",
+ "Weight heat": "Тепловая карта весов",
+ "Pose axis": "Ось позы",
+ "Pose angle": "Угол позы",
+ "X": "X",
+ "Y": "Y",
+ "Z": "Z"
 }

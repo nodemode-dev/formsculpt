@@ -1667,5 +1667,21 @@
  "Normalize Weights": "Normalizuj wagi",
  "Skinning Mode": "Tryb skinningu",
  "Reset Pose": "Resetuj pozę",
- "Joint Weights": "Wagi stawu"
+ "Joint Weights": "Wagi stawu",
+ "Weight": "Waga",
+ "Joint": "Staw",
+ "No joints": "Brak stawów",
+ "Skinning": "Skinning",
+ "Linear blend": "Mieszanie liniowe",
+ "Dual quaternion": "Kwaternion dualny",
+ "Weight mode": "Tryb wag",
+ "Replace": "Zastąp",
+ "Sharpen": "Wyostrz",
+ "Show skeleton": "Pokaż szkielet",
+ "Weight heat": "Mapa cieplna wag",
+ "Pose axis": "Oś pozy",
+ "Pose angle": "Kąt pozy",
+ "X": "X",
+ "Y": "Y",
+ "Z": "Z"
 }

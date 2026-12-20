@@ -76,6 +76,7 @@ const GLYPHS: Record<string, string> = {
   mask: '<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/>',
   paint: '<path d="M14.5 4.5l5 5L10 19l-5 .5.5-5z"/>',
   smudge: '<path d="M5 15c2-4 5-6 8-6s4 2 6 1M7 19c2-2 4-3 7-3"/>',
+  weight: '<circle cx="7" cy="6" r="2"/><circle cx="17" cy="18" r="2"/><path d="M8.5 7.5l7 9"/><path d="M4 19c2-3 4-4 6-4" stroke-dasharray="2 2"/>',
   tube: '<path d="M5 18c2-8 6-12 14-12"/><circle cx="5" cy="18" r="1.6"/><circle cx="19" cy="6" r="1.6"/>',
   curve: '<path d="M4 18C8 4 16 20 20 6"/>',
   gizmo: '<circle cx="12" cy="12" r="7"/><path d="M5 12h14M12 5v14" opacity="0.7"/>',

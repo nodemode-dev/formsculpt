@@ -1667,5 +1667,21 @@
  "Normalize Weights": "Normalisoi painot",
  "Skinning Mode": "Skinning-tila",
  "Reset Pose": "Palauta asento",
- "Joint Weights": "Nivelen painot"
+ "Joint Weights": "Nivelen painot",
+ "Weight": "Paino",
+ "Joint": "Nivel",
+ "No joints": "Ei niveliä",
+ "Skinning": "Skinnaus",
+ "Linear blend": "Lineaarinen sekoitus",
+ "Dual quaternion": "Kaksoiskvaternio",
+ "Weight mode": "Painotila",
+ "Replace": "Korvaa",
+ "Sharpen": "Terävöitä",
+ "Show skeleton": "Näytä luuranko",
+ "Weight heat": "Painojen lämpökartta",
+ "Pose axis": "Asennon akseli",
+ "Pose angle": "Asennon kulma",
+ "X": "X",
+ "Y": "Y",
+ "Z": "Z"
 }

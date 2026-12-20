@@ -329,6 +329,17 @@ interface Shell {
   floorGrid: HTMLInputElement;
   curveLine: SVGPolylineElement;
   curveHandles: SVGPathElement;
+  rigBones: SVGPathElement;
+  rigDots: SVGPathElement;
+  rigPicked: SVGPathElement;
+  rigJoint: HTMLSelectElement;
+  rigSkinning: HTMLSelectElement;
+  rigWeightMode: HTMLSelectElement;
+  rigSkeleton: HTMLInputElement;
+  rigHeat: HTMLInputElement;
+  rigAxis: HTMLSelectElement;
+  rigAngle: HTMLInputElement;
+  rigPose: HTMLButtonElement;
   paintLayer: HTMLSelectElement;
   paintBlend: HTMLSelectElement;
   paintOpacity: HTMLInputElement;
@@ -434,6 +445,7 @@ const BRUSHES: [string, string][] = [
   ['grab', 'Grab'],
   ['mask', 'Mask'],
   ['paint', 'Paint'],
+  ['weight', 'Weight'],
   ['tube', 'Tube'],
   ['relax', 'Relax'],
   ['planar', 'Planar'],
@@ -750,7 +762,13 @@ function buildShell(root: HTMLElement): Shell {
   const retopoWire = document.createElementNS(SVG, 'path');
   retopoWire.setAttribute('class', 'retopo-wire');
   retopoWire.setAttribute('visibility', 'hidden');
-  overlay.append(tubeLine, curveLine, curveHandles, ...gizmoAxes, gizmoUniform, latticeLines, latticePoints, brushRing, retopoWire, zmodelCreases, zmodelHover);
+  // The active object's skeleton while Show skeleton is on: its bones, its joints and the picked joint, one path each,
+  // reprojected each frame from the posed heads.
+  const rigBones = svgPath('rig-bones');
+  const rigDots = svgPath('rig-dots');
+  const rigPicked = svgPath('rig-picked');
+  for (const p of [rigBones, rigDots, rigPicked]) p.setAttribute('visibility', 'hidden');
+  overlay.append(tubeLine, curveLine, curveHandles, ...gizmoAxes, gizmoUniform, latticeLines, latticePoints, rigBones, rigDots, rigPicked, brushRing, retopoWire, zmodelCreases, zmodelHover);
   stage.append(overlay);
 
   const panel = el('aside', 'panel');
@@ -1461,6 +1479,20 @@ function buildShell(root: HTMLElement): Shell {
     rigGrid.append(b);
   }
   panel.append(rigGrid);
+  // The joint the weight brush paints, the heat view shows and Pose turns. Its options are written only when the rig's
+  // joints change, and one placeholder keeps its height while there is no rig.
+  const rigJoint = choices('Joint', [['', 'No joints']]);
+  const rigSkinning = choices('Skinning', [['lbs', 'Linear blend'], ['dqs', 'Dual quaternion']]);
+  const rigWeightMode = choices('Weight mode', [['add', 'Add'], ['subtract', 'Subtract'], ['replace', 'Replace'], ['smooth', 'Smooth'], ['scale', 'Scale'], ['sharpen', 'Sharpen']]);
+  const rigSkeleton = input('checkbox', { 'aria-label': 'Show skeleton' });
+  rigSkeleton.checked = true;
+  const rigHeat = input('checkbox', { 'aria-label': 'Weight heat' });
+  const rigAxis = choices('Pose axis', [['x', 'X'], ['y', 'Y'], ['z', 'Z']]);
+  rigAxis.value = 'z';
+  const rigAngle = input('number', { min: '-360', max: '360', step: '5', value: '15', 'aria-label': 'Pose angle' });
+  const rigPose = el('button', 'btn', 'Pose Joint');
+  rigPose.type = 'button';
+  panel.append(field('Joint', rigJoint), field('Skinning', rigSkinning), field('Weight mode', rigWeightMode), field('Show skeleton', rigSkeleton), field('Weight heat', rigHeat), field('Pose axis', rigAxis), field('Pose angle', rigAngle), rigPose);
 
   panel.append(el('h2', 'gap', 'View'));
   const fov = input('range', { min: '15', max: '100', value: '40', 'aria-label': 'Field of view' });
@@ -1839,7 +1871,7 @@ function buildShell(root: HTMLElement): Shell {
   primApply.dataset.cmd = 'add.apply_primitive';
   clearRail.dataset.cmd = 'view.clear_rail';
   layout.attachRail(rail, (text) => setText(message, text));
-  return { engineDot, engineText, engineVersion, canvas, addButtons, objectList, statVerts, statTris, statLevel, statRenderer, statFrame, message, brushButtons, radius, strength, paintStrength, sculptStrength, focalShift, invert, symX, symY, symZ, symLocal, radial, symLine, surfaceCursor, brushReach, mirrorCursors, actionButtons, dyntopo, dyntopoMode, dyntopoMethod, dyntopoProtect, detail, detailMode, topoButtons, resolution, quadTarget, decimatePaint, decimateGroups, decimateUvs, fieldHardAngle, fieldDensity, remeshGuide, fingerSmooths, oneTapMask, oneTapHide, threeVertical, threeHorizontal, wireframe, xray, wireScope, dimOthers, statsOverlay, statsReadout, flyBadge, tablet, thicken, voxelSharp, toolSwap, toolbars, gizmoPivot, gizmoMode, gizmoPin, pivotView, moveFields, turnFields, scaleFields, applyTransform, resetTransform, pickPivot, angleSnap, moveSnap, zmodelAction, zmodelAt, zmodelCrease, zmodelAmount, zmodelHover, zmodelCreases, retopoWire, patchKind, patchSize, patchColumns, patchRows, paintColor, paintRough, paintMetal, paintOpacityCh, paintEmissive, paintMaterial, paintTexture, materialPreset, shading, paintButtons, bakeSize, fileButtons, fileInput, exportFormat, fileScale, fileUp, exportTriangles, importMerge, gofTarget, realSize, realAxis, renderSize, nodemode, objectButtons, deformAxis, deformAngle, layerSelect, layerStrength, layerShape, layerPaint, layerMask, layerOffset, layerMaskedOnly, layerExtractMode, layerButtons, skeleton, lathe, tubeRadius, buildButtons, tubeLine, lazy, fov, viewButtons, historyList, historyMemory, historyReplay, replayRate, cameraPerStep, maxSteps, maxMemory, showGroups, uvChecker, trackball, insertKind, insertSize, arrayCount, layerHeight, spacing, evenDeposit, brushOffset, strokeJitter, snapRadius, constantRadius, sharedRadius, frontFacing, connectedOnly, sameGroup, keepSharp, accumulate, areaSample, depthMask, alphaStretch, alphaRotation, alphaTile, alphaMid, alphaInvert, toolPreset, presetButtons, brushRing, selectShape, selectAction, selectFlip, pathWidth, extractMode, arrayScaleEnd, arrayJitter, arraySeed, repeatStep, repeatResult, scatterCount, repeatList, reference, referenceInput, referenceOpacity, folderName, alpha, alphaAngle, strokeMode, alphaInput, alphaLoad, matcapInput, shadeActive, smoothPick, uvSeams, uvView, uvImage, uvEmpty, uvButtons, uvTile, uvPathLine, uvPinMarks, uvTileGrid, uvAllTiles, layout, panelLeft, uiSize, themePick, translucent, menubar, falloff, falloffCurve, falloffLine, falloffDots, pressureGamma, pressureStrength, pressureSize, curveButtons, curveInterp, curveClosed, curveRound, radiusMode, radiusEnd, pointRadius, pointTwist, curveOffset, curveGrid, curveChain, setPick, curveIntensity, curveLive, snakeTaper, tubeProfile, profileEditor, profileLine, profileDots, profileButtons, tubeCap, tubeHole, tubeSpiral, pathButtons, backdropMode, backdropTop, backdropBottom, backdropMid, backdropVignette, floorGrid, curveLine, curveHandles, paintLayer, paintBlend, paintOpacity, paintVisible, paintLayerButtons, envSelect, envRotate, exposure, fixedLights, tone, toneContrast, toneSaturation, toneTemperature, envBackground, envBlur, envInput, envLoad, postSsao, postSsr, postGi, postGiStrength, postBloom, postDof, postVignette, postGrain, gizmoAxes, gizmoUniform, latticeLines, latticePoints, primSize, primDetail, primHeight, primApply, noisePattern, noiseSize, noiseHeight, noiseOctaves, noiseGain, noiseStretch, keyAzimuth, keyElevation, keyIntensity, keyColor, keyFollows, lightKelvin, lightKind, lightDistance, lightCone, lightSoftness, shadows, groundShadow, lightPick, lightAdd, lightRemove, projectOpacity, projectInput, spotlightMode, spotlightApply, spotlightDepth, spotlightOpacity, spotlightFlip, spotlightInput, referencePlace, pluginPick, pluginParams, subsurface, transmission, pluginButtons, arrayLinked, vdmPick, textInput, fuseBlend, liveBoolean, materialType, objectSmooth, smoothShading, materialOpacity, zbrush };
+  return { engineDot, engineText, engineVersion, canvas, addButtons, objectList, statVerts, statTris, statLevel, statRenderer, statFrame, message, brushButtons, radius, strength, paintStrength, sculptStrength, focalShift, invert, symX, symY, symZ, symLocal, radial, symLine, surfaceCursor, brushReach, mirrorCursors, actionButtons, dyntopo, dyntopoMode, dyntopoMethod, dyntopoProtect, detail, detailMode, topoButtons, resolution, quadTarget, decimatePaint, decimateGroups, decimateUvs, fieldHardAngle, fieldDensity, remeshGuide, fingerSmooths, oneTapMask, oneTapHide, threeVertical, threeHorizontal, wireframe, xray, wireScope, dimOthers, statsOverlay, statsReadout, flyBadge, tablet, thicken, voxelSharp, toolSwap, toolbars, gizmoPivot, gizmoMode, gizmoPin, pivotView, moveFields, turnFields, scaleFields, applyTransform, resetTransform, pickPivot, angleSnap, moveSnap, zmodelAction, zmodelAt, zmodelCrease, zmodelAmount, zmodelHover, zmodelCreases, retopoWire, patchKind, patchSize, patchColumns, patchRows, paintColor, paintRough, paintMetal, paintOpacityCh, paintEmissive, paintMaterial, paintTexture, materialPreset, shading, paintButtons, bakeSize, fileButtons, fileInput, exportFormat, fileScale, fileUp, exportTriangles, importMerge, gofTarget, realSize, realAxis, renderSize, nodemode, objectButtons, deformAxis, deformAngle, layerSelect, layerStrength, layerShape, layerPaint, layerMask, layerOffset, layerMaskedOnly, layerExtractMode, layerButtons, skeleton, lathe, tubeRadius, buildButtons, tubeLine, lazy, fov, viewButtons, historyList, historyMemory, historyReplay, replayRate, cameraPerStep, maxSteps, maxMemory, showGroups, uvChecker, trackball, insertKind, insertSize, arrayCount, layerHeight, spacing, evenDeposit, brushOffset, strokeJitter, snapRadius, constantRadius, sharedRadius, frontFacing, connectedOnly, sameGroup, keepSharp, accumulate, areaSample, depthMask, alphaStretch, alphaRotation, alphaTile, alphaMid, alphaInvert, toolPreset, presetButtons, brushRing, selectShape, selectAction, selectFlip, pathWidth, extractMode, arrayScaleEnd, arrayJitter, arraySeed, repeatStep, repeatResult, scatterCount, repeatList, reference, referenceInput, referenceOpacity, folderName, alpha, alphaAngle, strokeMode, alphaInput, alphaLoad, matcapInput, shadeActive, smoothPick, uvSeams, uvView, uvImage, uvEmpty, uvButtons, uvTile, uvPathLine, uvPinMarks, uvTileGrid, uvAllTiles, layout, panelLeft, uiSize, themePick, translucent, menubar, falloff, falloffCurve, falloffLine, falloffDots, pressureGamma, pressureStrength, pressureSize, curveButtons, curveInterp, curveClosed, curveRound, radiusMode, radiusEnd, pointRadius, pointTwist, curveOffset, curveGrid, curveChain, setPick, curveIntensity, curveLive, snakeTaper, tubeProfile, profileEditor, profileLine, profileDots, profileButtons, tubeCap, tubeHole, tubeSpiral, pathButtons, backdropMode, backdropTop, backdropBottom, backdropMid, backdropVignette, floorGrid, curveLine, curveHandles, rigBones, rigDots, rigPicked, rigJoint, rigSkinning, rigWeightMode, rigSkeleton, rigHeat, rigAxis, rigAngle, rigPose, paintLayer, paintBlend, paintOpacity, paintVisible, paintLayerButtons, envSelect, envRotate, exposure, fixedLights, tone, toneContrast, toneSaturation, toneTemperature, envBackground, envBlur, envInput, envLoad, postSsao, postSsr, postGi, postGiStrength, postBloom, postDof, postVignette, postGrain, gizmoAxes, gizmoUniform, latticeLines, latticePoints, primSize, primDetail, primHeight, primApply, noisePattern, noiseSize, noiseHeight, noiseOctaves, noiseGain, noiseStretch, keyAzimuth, keyElevation, keyIntensity, keyColor, keyFollows, lightKelvin, lightKind, lightDistance, lightCone, lightSoftness, shadows, groundShadow, lightPick, lightAdd, lightRemove, projectOpacity, projectInput, spotlightMode, spotlightApply, spotlightDepth, spotlightOpacity, spotlightFlip, spotlightInput, referencePlace, pluginPick, pluginParams, subsurface, transmission, pluginButtons, arrayLinked, vdmPick, textInput, fuseBlend, liveBoolean, materialType, objectSmooth, smoothShading, materialOpacity, zbrush };
 }
 
 class SceneView {
@@ -2114,11 +2146,40 @@ class SceneView {
       this.strokeSeed += 1;
       // Under the preview the revision stays behind, so the refresh fetches the smoothed result; after a topology
       // stroke too, since the engine renumbers the mesh when the stroke ends.
-      if (r && !this.smoothPreview && !r.topology) this.viewport.renderer.setRevision(r.id, r.revision);
+      // A weight stroke moves a posed mesh through the rig, so its new positions are fetched.
+      if (r && !this.smoothPreview && !r.topology && !r.weights) this.viewport.renderer.setRevision(r.id, r.revision);
       if (r?.no_active_layer) this.note(t('Layer reset needs an active sculpt layer'));
       void this.refresh();
     };
     this.strokes.onError = (m) => this.note(m);
+    // A press on a drawn joint picks it and starts no stroke.
+    shell.canvas.addEventListener('pointerdown', (e) => {
+      const j = e.button === 0 ? this.jointAt(e.offsetX, e.offsetY) : -1;
+      if (j < 0) return;
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      this.pickJoint(j);
+    }, { capture: true });
+    shell.rigJoint.addEventListener('change', () => {
+      this.drawSkeleton();
+      void this.syncHeat();
+    });
+    shell.rigHeat.addEventListener('change', () => void this.syncHeat());
+    shell.rigSkeleton.addEventListener('change', () => {
+      this.drawSkeleton();
+      this.viewport.invalidate();
+    });
+    shell.rigSkinning.addEventListener('change', () => {
+      const id = this.scene.active;
+      if (id !== null) void this.run('set_skinning', { id, mode: shell.rigSkinning.value });
+    });
+    shell.rigPose.addEventListener('click', () => {
+      const id = this.scene.active;
+      const angle = Number(shell.rigAngle.value);
+      if (id === null || shell.rigJoint.value === '' || !Number.isFinite(angle)) return;
+      const axis = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }[shell.rigAxis.value] ?? [0, 0, 1];
+      void this.run('pose_joint', { id, joint: Number(shell.rigJoint.value), axis, angle: Math.max(-360, Math.min(360, angle)) });
+    });
     this.strokes.onTopology = (id, delta) => {
       if (this.smoothPreview || !delta || !this.viewport.patchTopology(delta)) this.refetch(id);
     };
@@ -3582,6 +3643,128 @@ class SceneView {
   private retopoWireSegs: { a: Vec3; b: Vec3; visible: boolean | null }[] = [];
   private retopoWireKey = '';
   private retopoWireTimer = 0;
+
+  /** The active object's rig as get_rig last gave it (fetched again when its revision moves), and the heat view's weights. */
+  private rigJoints: { name: string; parent: number | null; head: Vec3 }[] = [];
+  private rigFor = '';
+  private heatFor = '';
+  private heatWeights: Float32Array | null = null;
+  private heatId: number | null = null;
+
+  /** Follows the active object's rig after a refresh: the joint list (options rewritten only when the names change),
+   * the skinning mode, and the heat view of the picked joint, each only when what it shows changed. */
+  private async syncRig(): Promise<void> {
+    const s = this.shell;
+    const o = this.scene.objects.find((x) => x.id === this.scene.active);
+    const rig = o?.rig && !o.rig.stale ? o.rig : null;
+    const key = o && rig ? `${o.id}:${o.revision}` : '';
+    if (key !== this.rigFor) {
+      this.rigFor = key;
+      const reply = o && rig ? await dispatch<{ rig: { joints: { name: string; parent: number | null; head: Vec3 }[]; skinning: string } }>('get_rig', { id: o.id }) : null;
+      if (this.rigFor !== key) return;
+      this.rigJoints = reply?.ok ? reply.result.rig.joints : [];
+      const names = this.rigJoints.map((j) => j.name);
+      const shown = Array.from(s.rigJoint.options, (x) => (x.value === '' ? '' : x.textContent ?? ''));
+      if (names.join('\n') !== shown.join('\n')) {
+        const keep = s.rigJoint.value;
+        const options = names.length
+          ? names.map((n, i) => {
+              const option = el('option', '', n);
+              option.value = String(i);
+              return option;
+            })
+          : [Object.assign(el('option', '', t('No joints')), { value: '' })];
+        s.rigJoint.replaceChildren(...options);
+        s.rigJoint.value = names.length ? (keep !== '' && Number(keep) < names.length ? keep : '0') : '';
+      }
+      if (reply?.ok && s.rigSkinning.value !== reply.result.rig.skinning) s.rigSkinning.value = reply.result.rig.skinning;
+    }
+    s.rigPose.disabled = !rig?.weighted;
+    await this.syncHeat();
+  }
+
+  /** The heat view: joint_weights for the picked joint, fetched when the object, its revision or the joint changes. */
+  private async syncHeat(): Promise<void> {
+    const s = this.shell;
+    const o = this.scene.objects.find((x) => x.id === this.scene.active);
+    const on = s.rigHeat.checked && !!o?.rig?.weighted && !o.rig.stale && s.rigJoint.value !== '';
+    const key = on && o ? `${o.id}:${o.revision}:${s.rigJoint.value}` : '';
+    if (this.heatId !== null && (!on || this.heatId !== o?.id)) {
+      this.viewport.renderer.setHeat(this.heatId, null);
+      this.heatId = null;
+    }
+    if (!on || !o) {
+      this.heatFor = '';
+      this.viewport.invalidate();
+      return;
+    }
+    if (key !== this.heatFor) {
+      this.heatFor = key;
+      const reply = await dispatch<{ weights_u8_base64: string }>('joint_weights', { id: o.id, joint: Number(s.rigJoint.value) });
+      if (this.heatFor !== key || !reply.ok) return;
+      const raw = atob(reply.result.weights_u8_base64);
+      const w = new Float32Array(raw.length);
+      for (let i = 0; i < raw.length; i++) w[i] = raw.charCodeAt(i) / 255;
+      this.heatWeights = w;
+    }
+    if (this.heatWeights) {
+      this.viewport.renderer.setHeat(o.id, this.heatWeights);
+      this.heatId = o.id;
+    }
+    this.viewport.invalidate();
+  }
+
+  /** Draws the active object's skeleton over the view while Show skeleton is on: bones from each joint's head to its
+   * parent's, a dot per joint and the picked joint filled. Attributes only; nothing is added or removed. */
+  drawSkeleton(): void {
+    const s = this.shell;
+    const o = this.scene.objects.find((x) => x.id === this.scene.active && x.visible);
+    if (!s.rigSkeleton.checked || !o?.rig || this.rigJoints.length === 0) {
+      for (const p of [s.rigBones, s.rigDots, s.rigPicked]) setAttr(p, 'visibility', 'hidden');
+      return;
+    }
+    const project = this.projector();
+    const at = this.rigJoints.map((j) => project(j.head));
+    const dot = (q: [number, number], r: number): string => `M${(q[0] - r).toFixed(1)},${q[1].toFixed(1)}a${r},${r} 0 1,0 ${2 * r},0a${r},${r} 0 1,0 ${-2 * r},0`;
+    const bones = this.rigJoints
+      .map((j, i) => {
+        const a = at[i];
+        const b = j.parent === null ? null : at[j.parent];
+        return a && b ? `M${b[0].toFixed(1)},${b[1].toFixed(1)} L${a[0].toFixed(1)},${a[1].toFixed(1)}` : '';
+      })
+      .join('');
+    const picked = Number(s.rigJoint.value);
+    const own = at[picked];
+    setAttr(s.rigBones, 'd', bones);
+    setAttr(s.rigDots, 'd', at.map((q, i) => (q && i !== picked ? dot(q, 4) : '')).join(''));
+    setAttr(s.rigPicked, 'd', own ? dot(own, 6) : '');
+    for (const p of [s.rigBones, s.rigDots, s.rigPicked]) setAttr(p, 'visibility', 'visible');
+  }
+
+  /** The joint whose drawn dot is under a point of the view (within 8 pixels), or -1. */
+  private jointAt(x: number, y: number): number {
+    if (!this.shell.rigSkeleton.checked || !this.activeObject()?.rig) return -1;
+    const project = this.projector();
+    let best = -1;
+    let near = 8;
+    this.rigJoints.forEach((j, i) => {
+      const q = project(j.head);
+      const d = q ? Math.hypot(q[0] - x, q[1] - y) : Infinity;
+      if (d < near) {
+        near = d;
+        best = i;
+      }
+    });
+    return best;
+  }
+
+  /** Picks a joint: the list shows it, the skeleton fills it and the heat view follows, with no other change. */
+  private pickJoint(i: number): void {
+    if (String(i) === this.shell.rigJoint.value) return;
+    this.shell.rigJoint.value = String(i);
+    this.drawSkeleton();
+    void this.syncHeat();
+  }
 
   /** Called every frame and on a tool change: the retopology object's wire over the sculpt while a Retopo tool is on. */
   drawRetopoWire(): void {
@@ -5764,7 +5947,7 @@ class SceneView {
       stroke: s.strokeMode.value,
       pressure: { gamma: Math.max(0.2, Math.min(5, Number(s.pressureGamma.value) || 1)), strength: s.pressureStrength.checked, size: s.pressureSize.checked },
       layerHeight: Math.max(0.01, Math.min(1, Number(s.layerHeight.value) / 100)),
-      options: this.strokeOptions(),
+      options: this.brush === 'weight' ? { ...this.strokeOptions(), joint: Number(s.rigJoint.value) || 0, weight_mode: s.rigWeightMode.value } : this.strokeOptions(),
       worldRadius: s.constantRadius.checked ? this.worldRadius : null,
       lazy: Number(s.lazy.value) / 100,
       symmetry: { x: s.symX.checked, y: s.symY.checked, z: s.symZ.checked, radial: Math.max(1, Math.min(150, Number(s.radial.value) || 1)), ...(s.symLocal.checked ? { local: true } : {}) },
@@ -5823,6 +6006,7 @@ class SceneView {
       homeSceneEnded(this.scene.objects.length === 0 && history.result.steps[history.result.done - 1] === 'New Scene', history.result.steps.slice(0, history.result.done), history.result.steps[history.result.done] === 'New Scene');
     }
     await this.patchSets();
+    await this.syncRig();
     await this.spotlight.sync();
     const textured = this.scene.objects.some((x) => x.id === this.scene.active && (x.texture_size ?? null) !== null);
     if (this.shell.uvChecker.checked || this.checkerFor || textured) await this.syncChecker();
@@ -7554,6 +7738,7 @@ async function boot(shell: Shell): Promise<void> {
       setText(shell.statFrame, `${s.frameMs.toFixed(1)} ms`);
       shell.statsReadout.frameTime(s.frameMs);
       view.drawCurve();
+      view.drawSkeleton();
       view.drawTools();
       view.drawZmodel();
       view.drawRetopoWire();

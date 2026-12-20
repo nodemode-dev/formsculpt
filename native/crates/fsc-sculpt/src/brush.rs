@@ -32,16 +32,21 @@ pub enum BrushKind {
     LayerReset,
     /// Clay over a square footprint turned along the stroke, so it lays flat-edged strips.
     ClayStrips,
+    /// Moves nothing: gathers each vertex's largest falloff weight over the stroke for one rig joint's weights.
+    Weight,
 }
 
 impl BrushKind {
-    pub const NAMES: [&'static str; 23] = [
+    pub const NAMES: [&'static str; 24] = [
         "draw", "clay", "inflate", "pinch", "crease", "flatten", "smooth", "grab", "mask", "paint", "relax", "planar", "trim", "snake_hook", "noise", "smudge", "elastic", "polish", "layer", "nudge", "stamp",
-        "layer_reset", "clay_strips",
+        "layer_reset", "clay_strips", "weight",
     ];
 
+    /// The weight brush's modes, by `BrushSettings::weight_mode`.
+    pub const WEIGHT_MODES: [&'static str; 6] = ["add", "subtract", "replace", "smooth", "scale", "sharpen"];
+
     pub fn moves_vertices(&self) -> bool {
-        !matches!(self, BrushKind::Mask | BrushKind::Paint | BrushKind::Smudge)
+        !matches!(self, BrushKind::Mask | BrushKind::Paint | BrushKind::Smudge | BrushKind::Weight)
     }
 
     /// Whether the brush captures the vertices under the first point and drags them by the pointer's offset.
@@ -74,6 +79,7 @@ impl BrushKind {
             "stamp" => BrushKind::Stamp,
             "layer_reset" => BrushKind::LayerReset,
             "clay_strips" => BrushKind::ClayStrips,
+            "weight" => BrushKind::Weight,
             _ => return None,
         })
     }
@@ -297,6 +303,9 @@ pub struct BrushSettings {
     pub depth: f32,
     /// The paint brush paints the object's texture (per texel in UV space) instead of its vertex paint.
     pub texture: bool,
+    /// Weight brush: the rig joint painted, and the mode (an index into `BrushKind::WEIGHT_MODES`).
+    pub joint: u16,
+    pub weight_mode: u8,
 }
 
 /// Up to 16 face group ids.
@@ -361,6 +370,8 @@ impl Default for BrushSettings {
             area_sample: 1.0,
             depth: 0.0,
             texture: false,
+            joint: 0,
+            weight_mode: 0,
         }
     }
 }

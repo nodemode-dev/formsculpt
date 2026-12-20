@@ -1667,5 +1667,21 @@
  "Normalize Weights": "웨이트 정규화",
  "Skinning Mode": "스키닝 모드",
  "Reset Pose": "포즈 초기화",
- "Joint Weights": "조인트 웨이트"
+ "Joint Weights": "조인트 웨이트",
+ "Weight": "웨이트",
+ "Joint": "조인트",
+ "No joints": "조인트 없음",
+ "Skinning": "스키닝",
+ "Linear blend": "선형 블렌드",
+ "Dual quaternion": "듀얼 쿼터니언",
+ "Weight mode": "웨이트 모드",
+ "Replace": "바꾸기",
+ "Sharpen": "선명하게",
+ "Show skeleton": "골격 표시",
+ "Weight heat": "웨이트 히트맵",
+ "Pose axis": "포즈 축",
+ "Pose angle": "포즈 각도",
+ "X": "X",
+ "Y": "Y",
+ "Z": "Z"
 }

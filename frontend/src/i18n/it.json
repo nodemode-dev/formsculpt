@@ -1667,5 +1667,21 @@
  "Normalize Weights": "Normalizza pesi",
  "Skinning Mode": "Modalità skinning",
  "Reset Pose": "Ripristina posa",
- "Joint Weights": "Pesi del giunto"
+ "Joint Weights": "Pesi del giunto",
+ "Weight": "Peso",
+ "Joint": "Giunto",
+ "No joints": "Nessun giunto",
+ "Skinning": "Skinning",
+ "Linear blend": "Fusione lineare",
+ "Dual quaternion": "Quaternione duale",
+ "Weight mode": "Modalità pesi",
+ "Replace": "Sostituisci",
+ "Sharpen": "Accentua",
+ "Show skeleton": "Mostra scheletro",
+ "Weight heat": "Mappa di calore dei pesi",
+ "Pose axis": "Asse della posa",
+ "Pose angle": "Angolo della posa",
+ "X": "X",
+ "Y": "Y",
+ "Z": "Z"
 }

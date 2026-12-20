@@ -196,6 +196,8 @@ pub struct Stroke {
     uncapped: bool,
     /// Texture painting: each texel's paint before the stroke first touched it.
     tex_before: VertexMap<Paint>,
+    /// Weight brush: per vertex the largest weight any dab gave it.
+    weights: VertexMap<f32>,
 }
 
 pub enum StrokeEdit {
@@ -213,7 +215,7 @@ impl std::fmt::Debug for Stroke {
 
 impl Stroke {
     pub fn new(settings: BrushSettings) -> Stroke {
-        let transforms = settings.symmetry.transforms();
+        let transforms = if settings.kind == BrushKind::Weight { crate::Symmetry { x: false, ..settings.symmetry }.transforms() } else { settings.symmetry.transforms() };
         let planes = vec![None; transforms.len()];
         Stroke {
             settings,
@@ -243,6 +245,7 @@ impl Stroke {
             dab_max: VertexMap::default(),
             uncapped: false,
             tex_before: VertexMap::default(),
+            weights: VertexMap::default(),
             planes,
             snake_prev: None,
             transforms,
@@ -415,6 +418,11 @@ impl Stroke {
             } else {
                 c
             };
+            if self.settings.kind == BrushKind::Weight {
+                self.weight_dab(object, c, pressure.clamp(0.0, 1.0));
+                self.dabs += 1;
+                continue;
+            }
             if self.settings.kind == BrushKind::SnakeHook {
                 if let Some(prev) = self.snake_prev {
                     for k in 0..self.transforms.len() {
@@ -453,7 +461,7 @@ impl Stroke {
     }
 
     fn refine(&mut self, object: &mut Object, centers: &[Vec3], frac: f32) {
-        if matches!(self.settings.kind, BrushKind::Mask | BrushKind::Grab | BrushKind::Elastic | BrushKind::Paint | BrushKind::Smudge | BrushKind::LayerReset | BrushKind::Layer) {
+        if matches!(self.settings.kind, BrushKind::Mask | BrushKind::Grab | BrushKind::Elastic | BrushKind::Paint | BrushKind::Smudge | BrushKind::LayerReset | BrushKind::Layer | BrushKind::Weight) {
             return;
         }
         if self.snapshot.is_none() {
@@ -782,6 +790,35 @@ impl Stroke {
         let mut reach: Vec<(u32, f32)> = best.into_iter().collect();
         reach.sort_unstable_by_key(|e| e.0);
         (centres, reach)
+    }
+
+    /// A weight brush dab: each copy's falloff, mask, hidden faces and filters, scaled by pressure when it scales
+    /// strength, kept as each vertex's largest weight over the stroke. Nothing moves.
+    fn weight_dab(&mut self, object: &Object, point: Vec3, pressure: f32) {
+        let r = self.dab_radius(pressure);
+        let gain = if self.settings.pressure_strength { pressure } else { 1.0 } * self.dab_mul.1;
+        let hid = object.mesh.has_hidden();
+        for copy in 0..self.transforms.len() {
+            let c = self.settings.symmetry.place(self.transforms[copy], point);
+            let mut found = Vec::new();
+            object.bvh.vertices_in_sphere(&object.mesh, c, r, &mut found);
+            let (weights, ..) = weigh(object, &found, c, r, &self.settings);
+            let mult = self.filter(object, copy, &found, c, r);
+            for (k, &v) in found.iter().enumerate() {
+                let w = (weights[k] * free(object, v, hid) * mult.as_ref().map_or(1.0, |m| m[k]) * gain).min(1.0);
+                if w > 0.0 {
+                    let e = self.weights.entry(v).or_insert(0.0);
+                    *e = e.max(w);
+                }
+            }
+        }
+    }
+
+    /// The weight brush's vertices and their largest weight over the stroke, by vertex.
+    pub fn take_weights(&mut self) -> Vec<(u32, f32)> {
+        let mut out: Vec<(u32, f32)> = std::mem::take(&mut self.weights).into_iter().collect();
+        out.sort_unstable_by_key(|e| e.0);
+        out
     }
 
     /// One dab and its symmetry copies, each worked out from the same surface and the moves added, so the copies where
@@ -1148,7 +1185,7 @@ impl Stroke {
                         }
                     }
                     BrushKind::Noise => p + vn * (fbm(p / noise_scale) * w * r * 0.05 * sign),
-                    BrushKind::Smooth | BrushKind::Relax | BrushKind::Grab | BrushKind::Mask | BrushKind::Paint | BrushKind::SnakeHook | BrushKind::Smudge | BrushKind::Elastic | BrushKind::Polish | BrushKind::Nudge | BrushKind::LayerReset => p,
+                    BrushKind::Smooth | BrushKind::Relax | BrushKind::Grab | BrushKind::Mask | BrushKind::Paint | BrushKind::SnakeHook | BrushKind::Smudge | BrushKind::Elastic | BrushKind::Polish | BrushKind::Nudge | BrushKind::LayerReset | BrushKind::Weight => p,
                 };
                 let moved = self.cap_move(v, p, moved);
                 object.mesh.positions[v as usize] = moved.to_array();

@@ -35,7 +35,7 @@ The engine is one Cargo workspace in `native/`: crates for the mesh, sculpting, 
 3. Masked vertices stay put in proportion to the mask in every command that moves vertices.
 4. After changing the registry, run `./formsculpt agents sync` so the skill's tool reference and the manifest follow, and `./formsculpt agents check` passes.
 5. The Rust toolchain is pinned in `rust-toolchain.toml`; `./formsculpt engine check` runs the checks CI runs.
-6. Skinning, auto weights and weight editing come from the form3d crates (frg-core, frg-drive, frg-skin, frg-weights), linked unedited by path from `vendor/`. FormSculpt writes no skinning maths of its own; any change near skinning follows FormRig's deformer patent guardrails (form3d's `CLAUDE.md`, law 9 there, FormRig's law 13). A new form3d version arrives by replacing `native/form3d.json` with its record and the version in the workspace's paths, in one pull request.
+6. Skinning, auto weights and weight editing come from the form3d crates (frg-core, frg-drive, frg-skin, frg-weights), linked unedited by path from `vendor/`. FormSculpt's own skinning code is only the inverse that carries a stroke made while posed back to the rest shape (`carried` in `skin_cmds.rs`: the inverse of each vertex's linear map, which `form3d::linear_parts` reads from the pack's deformer); any change near skinning follows FormRig's deformer patent guardrails (form3d's `CLAUDE.md`, law 9 there, FormRig's law 13). A new form3d version arrives by replacing `native/form3d.json` with its record and the version in the workspace's paths, in one pull request.
 
 ## Gotchas
 

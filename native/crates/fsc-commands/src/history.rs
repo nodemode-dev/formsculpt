@@ -138,7 +138,7 @@ impl Edit {
         }
     }
 
-    fn apply(&mut self, scene: &mut Scene, forward: bool) -> Result<(), String> {
+    pub(crate) fn apply(&mut self, scene: &mut Scene, forward: bool) -> Result<(), String> {
         match self {
             Edit::Vertices { object, edit, .. } => {
                 let o = scene.get_mut(*object).ok_or("the edited object no longer exists")?;
@@ -329,6 +329,19 @@ impl History {
     pub fn push(&mut self, edit: Edit) {
         self.redo.clear();
         self.undo.push(Step { edit, camera: self.camera });
+        self.trim();
+    }
+
+    /// Makes the newest step one with steps done just before it and just after it (already done to the scene), undone
+    /// in reverse, under the newest step's label.
+    pub(crate) fn wrap_last(&mut self, before: Option<Edit>, after: Option<Edit>) {
+        if before.is_none() && after.is_none() {
+            return;
+        }
+        let Some(step) = self.undo.last_mut() else { return };
+        let inner = std::mem::replace(&mut step.edit, Edit::Many { label: String::new(), edits: Vec::new() });
+        let label = inner.label();
+        step.edit = Edit::Many { label, edits: before.into_iter().chain([inner]).chain(after).collect() };
         self.trim();
     }
 

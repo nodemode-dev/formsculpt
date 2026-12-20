@@ -121,6 +121,31 @@ impl Skin {
     pub fn most(&self) -> usize {
         self.offsets.windows(2).map(|w| (w[1] - w[0]) as usize).max().unwrap_or(0)
     }
+
+    /// The weights one subdivision level up: each vertex there blends its stencil sources' weights.
+    pub fn through(&self, stencil: &crate::Stencil) -> Skin {
+        let lists: Vec<Vec<(u16, f32)>> = (0..stencil.len())
+            .map(|i| {
+                let mut l: Vec<(u16, f32)> = Vec::new();
+                for (s, w) in stencil.row(i) {
+                    for (j, x) in self.influences(s) {
+                        match l.iter_mut().find(|e| e.0 == j) {
+                            Some(e) => e.1 += w * x,
+                            None => l.push((j, w * x)),
+                        }
+                    }
+                }
+                l
+            })
+            .collect();
+        Skin::from_lists(&lists)
+    }
+
+    /// The weights of the vertices one level down keeps: `evens` names each one's vertex here, or the first `n` when empty.
+    pub fn picked(&self, n: usize, evens: &[u32]) -> Skin {
+        let lists: Vec<Vec<(u16, f32)>> = (0..n).map(|k| self.influences(evens.get(k).map_or(k, |&h| h as usize)).collect()).collect();
+        Skin::from_lists(&lists)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -206,9 +231,69 @@ impl Rig {
         if self.pose.len() != n || self.pose.iter().any(|p| !p.finite()) {
             return Err("the pose does not match the joints".into());
         }
-        if !self.skin.valid(self.rest.len(), n) {
+        if !self.skin.valid(self.skin.vertex_count(), n) {
             return Err("the skin weights do not match the rig".into());
         }
         Ok(())
+    }
+}
+
+impl crate::scene::Object {
+    /// The vertex count of the lowest subdivision level, where a rig's weights live.
+    pub fn base_vertex_count(&self) -> usize {
+        self.multires.as_ref().map_or(self.mesh.vertex_count(), |m| m.levels[0].vertices)
+    }
+
+    /// Whether the rig's weights still belong to the lowest level and a posed rest to the shown level.
+    pub fn rig_fits(&self) -> bool {
+        self.rig.as_deref().is_some_and(|r| r.skin.vertex_count() == self.base_vertex_count() && (!r.posed() || r.rest.len() == self.mesh.vertex_count()))
+    }
+
+    /// The rig's weights carried up to the shown level through each level's subdivision stencil.
+    pub fn shown_skin(&self, rig: &Rig) -> Option<Arc<Skin>> {
+        let mut skin = rig.skin.clone();
+        if let Some(m) = &self.multires {
+            if skin.vertex_count() != m.levels[0].vertices {
+                return None;
+            }
+            for level in &m.levels[1..=m.current] {
+                skin = Arc::new(skin.through(&level.stencil));
+            }
+        }
+        (skin.vertex_count() == self.mesh.vertex_count()).then_some(skin)
+    }
+
+    /// The rig as it moves the shown mesh: the weights at the shown level and, unposed, the mesh as its rest.
+    pub fn shown_rig(&self) -> Option<Rig> {
+        let rig = self.rig.as_deref()?;
+        let skin = self.shown_skin(rig)?;
+        let rest = if rig.posed() {
+            if rig.rest.len() != self.mesh.vertex_count() {
+                return None;
+            }
+            rig.rest.clone()
+        } else if rig.rest.as_slice() == self.mesh.positions.as_slice() {
+            rig.rest.clone()
+        } else {
+            Arc::new(self.mesh.positions.clone())
+        };
+        Some(Rig { skin, rest, ..rig.clone() })
+    }
+
+    /// Shown vertices with a value each, as the lowest level's vertices they are; those not on that level drop out.
+    pub fn to_base(&self, shown: &[(u32, f32)]) -> Vec<(u32, f32)> {
+        let Some(m) = &self.multires else { return shown.to_vec() };
+        let mut out = shown.to_vec();
+        for i in (1..=m.current).rev() {
+            let evens = &m.levels[i].evens;
+            let below = m.levels[i - 1].vertices as u32;
+            if evens.is_empty() {
+                out.retain(|e| e.0 < below);
+            } else {
+                let back: std::collections::HashMap<u32, u32> = evens.iter().enumerate().map(|(k, &h)| (h, k as u32)).collect();
+                out = out.into_iter().filter_map(|(v, w)| back.get(&v).map(|&k| (k, w))).collect();
+            }
+        }
+        out
     }
 }

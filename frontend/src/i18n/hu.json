@@ -1667,5 +1667,21 @@
  "Normalize Weights": "Súlyok normalizálása",
  "Skinning Mode": "Skinning mód",
  "Reset Pose": "Póz visszaállítása",
- "Joint Weights": "Ízület súlyai"
+ "Joint Weights": "Ízület súlyai",
+ "Weight": "Súly",
+ "Joint": "Ízület",
+ "No joints": "Nincsenek ízületek",
+ "Skinning": "Skinning",
+ "Linear blend": "Lineáris keverés",
+ "Dual quaternion": "Duális kvaternió",
+ "Weight mode": "Súlymód",
+ "Replace": "Csere",
+ "Sharpen": "Élesítés",
+ "Show skeleton": "Csontváz megjelenítése",
+ "Weight heat": "Súlyhőtérkép",
+ "Pose axis": "Póztengely",
+ "Pose angle": "Pózszög",
+ "X": "X",
+ "Y": "Y",
+ "Z": "Z"
 }

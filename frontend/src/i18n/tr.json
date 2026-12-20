@@ -1667,5 +1667,21 @@
  "Normalize Weights": "Ağırlıkları normalleştir",
  "Skinning Mode": "Skinning modu",
  "Reset Pose": "Pozu sıfırla",
- "Joint Weights": "Eklem ağırlıkları"
+ "Joint Weights": "Eklem ağırlıkları",
+ "Weight": "Ağırlık",
+ "Joint": "Eklem",
+ "No joints": "Eklem yok",
+ "Skinning": "Skinning",
+ "Linear blend": "Doğrusal karışım",
+ "Dual quaternion": "Çift kuaterniyon",
+ "Weight mode": "Ağırlık modu",
+ "Replace": "Değiştir",
+ "Sharpen": "Keskinleştir",
+ "Show skeleton": "İskeleti göster",
+ "Weight heat": "Ağırlık ısı haritası",
+ "Pose axis": "Poz ekseni",
+ "Pose angle": "Poz açısı",
+ "X": "X",
+ "Y": "Y",
+ "Z": "Z"
 }

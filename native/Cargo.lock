@@ -195,7 +195,7 @@ dependencies = [
 
 [[package]]
 name = "fsc-commands"
-version = "1.43.0"
+version = "1.44.0"
 dependencies = [
  "base64",
  "frg-core",
@@ -214,7 +214,7 @@ dependencies = [
 
 [[package]]
 name = "fsc-core"
-version = "1.43.0"
+version = "1.44.0"
 dependencies = [
  "glam 0.34.1",
  "rayon",
@@ -222,7 +222,7 @@ dependencies = [
 
 [[package]]
 name = "fsc-io"
-version = "1.43.0"
+version = "1.44.0"
 dependencies = [
  "base64",
  "fsc-core",
@@ -235,7 +235,7 @@ dependencies = [
 
 [[package]]
 name = "fsc-paint"
-version = "1.43.0"
+version = "1.44.0"
 dependencies = [
  "fsc-core",
  "glam 0.34.1",
@@ -245,7 +245,7 @@ dependencies = [
 
 [[package]]
 name = "fsc-py"
-version = "1.43.0"
+version = "1.44.0"
 dependencies = [
  "fsc-commands",
  "fsc-core",
@@ -256,7 +256,7 @@ dependencies = [
 
 [[package]]
 name = "fsc-sculpt"
-version = "1.43.0"
+version = "1.44.0"
 dependencies = [
  "fsc-core",
  "fsc-topo",
@@ -265,7 +265,7 @@ dependencies = [
 
 [[package]]
 name = "fsc-topo"
-version = "1.43.0"
+version = "1.44.0"
 dependencies = [
  "boolmesh",
  "fsc-core",
@@ -275,7 +275,7 @@ dependencies = [
 
 [[package]]
 name = "fsc-wasm"
-version = "1.43.0"
+version = "1.44.0"
 dependencies = [
  "fsc-commands",
  "fsc-core",

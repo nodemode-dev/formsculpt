@@ -1667,5 +1667,21 @@
  "Normalize Weights": "ウェイトを正規化",
  "Skinning Mode": "スキニングモード",
  "Reset Pose": "ポーズをリセット",
- "Joint Weights": "ジョイントのウェイト"
+ "Joint Weights": "ジョイントのウェイト",
+ "Weight": "ウェイト",
+ "Joint": "ジョイント",
+ "No joints": "ジョイントなし",
+ "Skinning": "スキニング",
+ "Linear blend": "リニアブレンド",
+ "Dual quaternion": "デュアルクォータニオン",
+ "Weight mode": "ウェイトモード",
+ "Replace": "置き換え",
+ "Sharpen": "シャープ",
+ "Show skeleton": "スケルトンを表示",
+ "Weight heat": "ウェイトのヒートマップ",
+ "Pose axis": "ポーズの軸",
+ "Pose angle": "ポーズの角度",
+ "X": "X",
+ "Y": "Y",
+ "Z": "Z"
 }
