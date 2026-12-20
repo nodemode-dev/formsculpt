@@ -39,6 +39,8 @@ pub struct Object {
     /// The object or group this one hangs under in the scene hierarchy; moving a parent moves its children. An id that
     /// no longer names anything (the parent was deleted) counts as none, so undoing the delete hangs it back.
     pub parent: Option<ObjectId>,
+    /// The saved skeleton, skin weights, skinning mode and pose; the mesh shows the rest positions skinned by the pose.
+    pub rig: Option<Box<crate::Rig>>,
 }
 
 /// An empty node of the scene hierarchy: it has no mesh, only a name and a place, and exists to hold and move the
@@ -171,7 +173,7 @@ impl Object {
         let bvh = Bvh::build(&mesh);
         let topology = Topology::build(&mesh);
         let mask = vec![0.0; mesh.vertex_count()];
-        Object { id, name, mesh, bvh, topology, mask, visible: true, revision: 1, multires: None, layers: Layers::default(), maps: None, texture: None, tile_maps: Vec::new(), folder: String::new(), paint_layers: crate::PaintLayers::default(), primitive: None, instance: None, material: Material::default(), selection_sets: Vec::new(), parent: None }
+        Object { id, name, mesh, bvh, topology, mask, visible: true, revision: 1, multires: None, layers: Layers::default(), maps: None, texture: None, tile_maps: Vec::new(), folder: String::new(), paint_layers: crate::PaintLayers::default(), primitive: None, instance: None, material: Material::default(), selection_sets: Vec::new(), parent: None, rig: None }
     }
 
     /// Drops the baked maps, the single set and every UDIM tile's, and the texture, which every change of UVs ends.

@@ -9,6 +9,7 @@ pub mod mesh;
 pub mod multires;
 pub mod paint_layers;
 pub mod primitives;
+pub mod rig;
 pub mod scene;
 pub mod selection;
 pub mod sort;
@@ -25,6 +26,7 @@ pub use mesh::{mix_paint, paint_channel, paint_from5, Aabb, Mesh, Paint, DEFAULT
 pub use multires::{Level, Multires, Stencil};
 pub use paint_layers::{Blend, LayerPaint, PaintLayer, PaintLayers, COVER};
 pub use primitives::Primitive;
+pub use rig::{Rig, RigJoint, Skin, Skinning, Xform, MAX_INFLUENCES};
 pub use scene::{Group, Hierarchy, Instance, MaterialBlend, Maps, Material, Object, ObjectId, SavedView, Scene};
 pub use selection::{ChannelState, SelectionSet, SET_CHANNELS};
 pub use texture::{Texture, TextureEdit};

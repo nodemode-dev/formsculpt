@@ -60,6 +60,13 @@ pub(crate) fn object(o: &Object) -> usize {
         + texture(&o.texture)
         + o.tile_maps.iter().map(|(_, m)| maps(m)).sum::<usize>()
         + paint_layers(&o.paint_layers)
+        + rig(o.rig.as_deref())
+}
+
+/// A rig's joints, pose, weights and rest positions (the weights and rest are shared between steps that did not change
+/// them, so this counts them more than once).
+pub(crate) fn rig(r: Option<&fsc_core::Rig>) -> usize {
+    r.map_or(0, |r| r.joints.iter().map(|j| j.name.len() + size_of::<fsc_core::RigJoint>()).sum::<usize>() + len(&r.pose) + len(&r.skin.offsets) + len(&r.skin.joints) + len(&r.skin.weights) + len(&r.rest))
 }
 
 pub(crate) fn vertex_edit(e: &VertexEdit) -> usize {

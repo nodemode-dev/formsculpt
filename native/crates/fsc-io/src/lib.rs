@@ -3,6 +3,7 @@ mod fbx;
 mod formats;
 mod gltf;
 mod project;
+pub mod rig;
 mod usd;
 
 use fsc_core::Mesh;

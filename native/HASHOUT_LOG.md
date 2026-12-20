@@ -1117,3 +1117,29 @@ Removed from apply_grab: `let mut touched = Vec::new();`, the per-copy `object.m
 - logged: v1.41.0 · 2026-12-13
 1. Accumulate off: while `mirrored_dabs` runs the copies, `cap_move` only records each copy's move in `dab_max` (a max, so order-free) and returns the move uncapped; after the moves are summed the cap is applied once, `start + offset * (top / len)` for each vertex the turn touched. Checked with the python engine on a detail 6 sphere, Mirror X, 12 points beside the plane, radius 0.3: the largest distance from any vertex's mirror image to the nearest vertex after the stroke is 6e-8 (Draw), 5e-7 (Clay), 6e-8 (Inflate), 0 (Grab), with Accumulate off and on alike.
 2. `Stroke::preview(object, point)` returns each copy's centre and, per vertex, the largest weight any copy gives it: `weigh`'s falloff times `free` (mask and hidden faces) times `filter` (front faces, connected, groups, sharp edges, depth), clamped to 1; the alpha and the strength are left out, as the window shows where a dab reaches, not how far it moves. `brush_reach` (`sculpt.reach`, READ) takes sculpt_stroke's brush settings plus a world ray, raycasts the object, sets `view_dir` to the ray so front faces are judged as a stroke would judge them, applies Local symmetry, and answers with the hit, the centres, the symmetry centre, and the vertex ids with weights rounded to 3 places. On the same sphere a radius 0.8 dab near the silhouette reaches 6,499 vertices, 4,705 with front_facing; Mirror X with Radial 6 gives 12 centres. The backend's path-check test lists `brush_reach`'s `brush` and `stroke` as not file paths, as it does for sculpt_stroke.
+
+## formsculpt 1.43.0 · a saved rig on the form3d crates
+
+### Cargo.toml, fsc-commands/Cargo.toml · form3d 0.1.0 by path
+- refers-to: native/Cargo.toml :: [workspace] exclude, [workspace.dependencies] frg-core, frg-drive, frg-skin, frg-weights; native/form3d.json
+- kind: rationale
+- logged: v1.43.0 · 2026-12-20
+The rig, skin and weight maths are FormRig's crates as form3d publishes them (decision 1 of the character plan: no formbody, no new skinning code here). Only fsc-commands links them, and only frg-core, frg-drive (with frg-anim), frg-skin (with frg-analyze) and frg-weights; frg-facefit and its ICT data are not linked, and frg-io and frg-ai are not in the pack. The pack's own workspace turns on serde_json's `float_roundtrip`, and Cargo unifies features, so the engine now parses floats with the exact algorithm everywhere; the cost is a slower parse of large JSON, which the engine only reads for arguments. No crates.io version moved in `Cargo.lock`: the pack's glam 0.34, serde and serde_json resolve to the versions already locked.
+
+### fsc-core rig.rs, scene.rs Object.rig · the saved rig
+- refers-to: native/crates/fsc-core/src/rig.rs :: Rig, RigJoint, Skin, Skinning, Xform, MAX_INFLUENCES; native/crates/fsc-core/src/scene.rs :: Object.rig, Object::new
+- kind: rationale
+- logged: v1.43.0 · 2026-12-20
+FormSculpt keeps its own plain rig on the object and builds a form3d `Document` from it only for the length of a command (fsc-commands rig/adapter), as the addendum's adapter-not-refactor asks, so fsc-core and fsc-io stay free of the pack. Joints keep a name, a parent, a rest transform local to the parent and an inverse bind matrix; weights are CSR (offsets, joint, weight), up to eight a vertex, sorted heaviest first and summing to one; `pose` is each joint's local transform (equal to the rest when unposed); `rest` is the mesh the weights belong to. The weights and rest positions sit behind an `Arc`, so a pose step, which swaps the whole rig, shares them instead of copying them. The shown mesh is the rest skinned by the pose; while the rig is unposed the mesh is the truth and the rest is taken from it again when a pose begins, so sculpting at rest needs nothing new. A rig whose rest or weights no longer have the mesh's vertex count (a remesh, dyntopo, a boolean) is stale (`fits`): it is reported, and the pose commands refuse it until weights are made again.
+
+### fsc-io project.rs, rig.rs · objects/N/rig in the .fsc
+- refers-to: native/crates/fsc-io/src/project.rs :: save, open; native/crates/fsc-io/src/rig.rs :: skeleton_json, assemble, u16s, read_u16s
+- kind: rationale
+- logged: v1.43.0 · 2026-12-20
+An object with a rig writes `objects/N/rig/skeleton.json` (joints with rest and inverse bind, the skinning mode, the pose), `skin_offsets.u32`, `skin_joints.u16`, `skin_weights.f32` and `rest.f32`, named from an optional `rig` key in the object's manifest entry. Older projects have no key and open without a rig; older readers ignore the key and the files. On open the rest must have the mesh's vertex count and the whole rig must pass `Rig::valid` (parents in range, no loop, finite transforms, CSR in range with at most eight a vertex), or the project is refused with a message, as a broken layer already is.
+
+### fsc-commands history.rs, weigh.rs · Edit::Rig
+- refers-to: native/crates/fsc-commands/src/history.rs :: Edit::Rig, Edit::apply, Edit::bytes; native/crates/fsc-commands/src/weigh.rs :: rig, object
+- kind: rationale
+- logged: v1.43.0 · 2026-12-20
+One step kind for every rig change: the whole `Option<Box<Rig>>` swaps, and the shown positions swap with it when the step moved them (an empty list when it did not, as for a weight change at rest). Swapping the box is cheap since the weights and rest are shared. The existing `rig_cmds.rs` and `sim_cmds.rs` steps (Vertices for pose_joint and pose_rotate, Topology for skeleton_mesh, groom and fibres) are untouched, so their undo records keep working.
