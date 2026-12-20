@@ -10,6 +10,7 @@ members = [
     "crates/fsc-py",
     "crates/fsc-wasm",
 ]
+exclude = ["../vendor"]
 
 [workspace.package]
 version = "1.42.1"
@@ -28,6 +29,10 @@ fsc-topo = { path = "crates/fsc-topo", default-features = false }
 fsc-paint = { path = "crates/fsc-paint", default-features = false }
 fsc-io = { path = "crates/fsc-io" }
 fsc-commands = { path = "crates/fsc-commands", default-features = false }
+frg-core = { path = "../vendor/form3d-0.1.0/crates/frg-core" }
+frg-drive = { path = "../vendor/form3d-0.1.0/crates/frg-drive" }
+frg-skin = { path = "../vendor/form3d-0.1.0/crates/frg-skin" }
+frg-weights = { path = "../vendor/form3d-0.1.0/crates/frg-weights" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 

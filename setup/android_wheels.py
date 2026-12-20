@@ -121,6 +121,8 @@ def built_already(name: str, out: Path) -> Path | None:
 def build(name: str, ndk: Path, out: Path, work: Path, libs: Path) -> Path:
     version = pinned(name)
     source = LOCAL[name] if name in LOCAL else sdist(name, version, work)
+    if name in LOCAL:
+        subprocess.run([sys.executable, "-I", str(REPO / "setup" / "form3d.py")], check=True)
     work.mkdir(parents=True, exist_ok=True)
     tools = ndk / "toolchains" / "llvm" / "prebuilt" / ("darwin-x86_64" if sys.platform == "darwin" else "linux-x86_64") / "bin"
     clang = tools / f"{TRIPLE}{API}-clang"

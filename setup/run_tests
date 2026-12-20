@@ -7,6 +7,7 @@ source "$(dirname "$0")/lib.sh"
 which="${1:-all}"
 engine_tests() {
   command -v cargo >/dev/null 2>&1 || fs_die "cargo not found; install Rust from https://rustup.rs"
+  fs_form3d
   (cd "$FSC_ROOT/native" && cargo test --workspace)
   local wasm="$FSC_ROOT/frontend/public/engine/fsc_engine.wasm"
   if [ -f "$wasm" ] && command -v node >/dev/null 2>&1; then

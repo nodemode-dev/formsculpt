@@ -139,10 +139,69 @@ dependencies = [
 ]
 
 [[package]]
+name = "frg-analyze"
+version = "0.17.1"
+dependencies = [
+ "frg-core",
+ "glam 0.34.1",
+]
+
+[[package]]
+name = "frg-anim"
+version = "0.17.1"
+dependencies = [
+ "frg-core",
+ "glam 0.34.1",
+]
+
+[[package]]
+name = "frg-core"
+version = "0.17.1"
+dependencies = [
+ "glam 0.34.1",
+ "serde_json",
+]
+
+[[package]]
+name = "frg-drive"
+version = "0.17.1"
+dependencies = [
+ "frg-anim",
+ "frg-core",
+ "glam 0.34.1",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "frg-skin"
+version = "0.17.1"
+dependencies = [
+ "frg-analyze",
+ "frg-core",
+ "glam 0.34.1",
+]
+
+[[package]]
+name = "frg-weights"
+version = "0.17.1"
+dependencies = [
+ "frg-core",
+ "frg-drive",
+ "frg-skin",
+ "glam 0.34.1",
+ "serde_json",
+]
+
+[[package]]
 name = "fsc-commands"
 version = "1.42.1"
 dependencies = [
  "base64",
+ "frg-core",
+ "frg-drive",
+ "frg-skin",
+ "frg-weights",
  "fsc-core",
  "fsc-io",
  "fsc-paint",
