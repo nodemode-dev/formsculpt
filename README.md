@@ -89,7 +89,7 @@
     </td>
     <td width="33%" valign="top">
       <h4>Rig</h4>
-      Saved skeleton · Auto weights · Up to 8 weights a vertex · Linear blend and dual quaternion skinning · Weight smooth, mirror and paint · glTF and FBX skins
+      Saved skeleton · Auto weights · Up to 8 weights a vertex · Linear blend and dual quaternion skinning · Weight brush with falloff and symmetry · Skeleton overlay and weight heat view · Sculpt while posed · Weights on subdivision levels · glTF and FBX skins in and out
       <h4>Surface and render</h4>
       UV unwrap · UDIM tiles · Map baking · Vertex paint · Paint layers · Spotlight · Path render · Lights and HDRIs
     </td>

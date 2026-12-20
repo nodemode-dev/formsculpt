@@ -44,8 +44,12 @@ A rig is a skeleton saved with the object, with each vertex's weights (up to eig
 - **Smooth Weights**, **Mirror Weights** (left to right, by joint names), **Normalize Weights**.
 - **Reset Pose**: every joint back to rest and the mesh to its rest shape.
 - **Delete Rig**: removes the rig and keeps the posed shape.
-- Skinning mode (linear blend or dual quaternion), painting one joint's weights along a stroke and reading one joint's weights are commands for agents and scripts (`set_skinning`, `paint_weights`, `joint_weights`) in this release.
+- **Joint**: the joint the Weight brush paints, the heat view shows and Pose Joint turns. With **Show skeleton** on, the bones and joints are drawn over the viewport; press a joint there to pick it.
+- **Skinning**: linear blend, or dual quaternion, which keeps volume at bending and twisting joints.
+- **Weight heat**: the picked joint's weights on the surface, from blue (none) through green and yellow to red (all).
+- **Weight** (brush): paints the picked joint's weights with the brush's radius, strength, falloff, pressure and symmetry, in the **Weight mode** chosen (add, subtract, replace, smooth, scale, sharpen; invert swaps add and subtract). Mirror X paints the mirror joint (`_l` and `_r`, or left and right) on the other side. One stroke is one undo step.
+- **Pose axis**, **Pose angle** and **Pose Joint**: turn the picked joint about a world axis by the angle.
 
-Sculpting works while the rig is at rest. A change of vertex count (remesh, dynamic topology, booleans) makes the rig stale until Auto Weights runs again, and a stroke made while posed is replaced by the next pose change.
+Sculpting works at rest and while posed: a stroke made in a pose is carried back to the rest shape, so it stays through the next pose, Reset Pose and export. On an object with subdivision levels the weights belong to the lowest level and every level follows them, posed or not. A change of vertex count (remesh, dynamic topology, booleans) makes the rig stale until Auto Weights runs again. GLB, glTF and FBX files with a skin open with their rig at its bind pose.
 
 Related: [[User-Manual]] · [[Manual-Masks-Groups-and-Topology]] · [[Manual-Paint-UVs-and-Render]]
