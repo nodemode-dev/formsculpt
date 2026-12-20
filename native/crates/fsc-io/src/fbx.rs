@@ -157,13 +157,20 @@ pub fn write_fbx(objects: &[GltfObject]) -> Vec<u8> {
         next_id += 1;
         next_id
     };
-    let (mut models, mut geometries, mut deformers, mut materials) = (0, 0, 0, 0);
+    let (mut models, mut geometries, mut deformers, mut materials, mut attributes, mut poses) = (0, 0, 0, 0, 0, 0);
     for o in objects {
         let (gid, mid, matid) = (id(), id(), id());
         geometries += 1;
         models += 1;
         materials += 1;
-        objects_nodes.push(parent("Geometry", vec![P::I64(gid), named(o.name, "Geometry"), s("Mesh")], geometry_children(o.mesh)));
+        let skin = crate::gltf::skin_of(o);
+        let rest = skin.filter(|(r, _)| r.posed()).map(|(r, _)| {
+            let mut m = o.mesh.clone();
+            m.positions = r.rest.as_ref().clone();
+            m.recompute_normals();
+            m
+        });
+        objects_nodes.push(parent("Geometry", vec![P::I64(gid), named(o.name, "Geometry"), s("Mesh")], geometry_children(rest.as_ref().unwrap_or(o.mesh))));
         objects_nodes.push(parent(
             "Model",
             vec![P::I64(mid), named(o.name, "Model"), s("Mesh")],
@@ -211,11 +218,68 @@ pub fn write_fbx(objects: &[GltfObject]) -> Vec<u8> {
                 connections.push(node("C", vec![s("OO"), P::I64(shape), P::I64(channel)]));
             }
         }
+        if let Some((rig, _)) = skin {
+            let joint_ids: Vec<i64> = rig.joints.iter().map(|_| id()).collect();
+            let skin_id = id();
+            deformers += 1;
+            objects_nodes.push(parent("Deformer", vec![P::I64(skin_id), named(o.name, "Deformer"), s("Skin")], vec![node("Version", vec![P::I32(101)]), node("Link_DeformAcuracy", vec![P::F64(50.0)])]));
+            connections.push(node("C", vec![s("OO"), P::I64(skin_id), P::I64(gid)]));
+            let bind = rig.rest_world();
+            let mut pose_nodes = vec![parent("PoseNode", vec![], vec![node("Node", vec![P::I64(mid)]), node("Matrix", vec![P::F64s(Mat4::IDENTITY.to_cols_array().iter().map(|&x| x as f64).collect())])])];
+            for (j, joint) in rig.joints.iter().enumerate() {
+                let (attr, cluster) = (id(), id());
+                models += 1;
+                attributes += 1;
+                deformers += 1;
+                let p = rig.pose[j];
+                let (z, y, x) = Quat::from_array(p.r).normalize().to_euler(EulerRot::ZYX);
+                let lcl = vec![
+                    prop70("Lcl Translation", "Lcl Translation", "", "A", p.t.iter().map(|&v| P::F64(v as f64)).collect()),
+                    prop70("Lcl Rotation", "Lcl Rotation", "", "A", [x, y, z].iter().map(|&v| P::F64(v.to_degrees() as f64)).collect()),
+                    prop70("Lcl Scaling", "Lcl Scaling", "", "A", p.s.iter().map(|&v| P::F64(v as f64)).collect()),
+                ];
+                objects_nodes.push(parent("Model", vec![P::I64(joint_ids[j]), named(&joint.name, "Model"), s("LimbNode")], vec![node("Version", vec![P::I32(232)]), parent("Properties70", vec![], lcl)]));
+                objects_nodes.push(parent("NodeAttribute", vec![P::I64(attr), named(&joint.name, "NodeAttribute"), s("LimbNode")], vec![node("TypeFlags", vec![s("Skeleton")])]));
+                connections.push(node("C", vec![s("OO"), P::I64(attr), P::I64(joint_ids[j])]));
+                connections.push(node("C", vec![s("OO"), P::I64(joint_ids[j]), P::I64(joint.parent.map_or(0, |q| joint_ids[q as usize]))]));
+                let (indexes, weights): (Vec<i32>, Vec<f64>) = (0..rig.vertex_count()).filter_map(|v| {
+                    let w = rig.skin.weight(v, j as u16);
+                    (w > 0.0).then_some((v as i32, w as f64))
+                }).unzip();
+                let link: Vec<f64> = bind[j].to_cols_array().iter().map(|&x| x as f64).collect();
+                objects_nodes.push(parent(
+                    "Deformer",
+                    vec![P::I64(cluster), named(&joint.name, "SubDeformer"), s("Cluster")],
+                    vec![
+                        node("Version", vec![P::I32(100)]),
+                        node("Indexes", vec![P::I32s(indexes)]),
+                        node("Weights", vec![P::F64s(weights)]),
+                        node("Transform", vec![P::F64s(Mat4::IDENTITY.to_cols_array().iter().map(|&x| x as f64).collect())]),
+                        node("TransformLink", vec![P::F64s(link.clone())]),
+                    ],
+                ));
+                connections.push(node("C", vec![s("OO"), P::I64(cluster), P::I64(skin_id)]));
+                connections.push(node("C", vec![s("OO"), P::I64(joint_ids[j]), P::I64(cluster)]));
+                pose_nodes.push(parent("PoseNode", vec![], vec![node("Node", vec![P::I64(joint_ids[j])]), node("Matrix", vec![P::F64s(link)])]));
+            }
+            let pose = id();
+            poses += 1;
+            let count = pose_nodes.len() as i32;
+            let mut children = vec![node("Type", vec![s("BindPose")]), node("Version", vec![P::I32(100)]), node("NbPoseNodes", vec![P::I32(count)])];
+            children.extend(pose_nodes);
+            objects_nodes.push(parent("Pose", vec![P::I64(pose), named(o.name, "Pose"), s("BindPose")], children));
+        }
     }
     let definition = |kind: &str, count: i32| parent("ObjectType", vec![s(kind)], vec![node("Count", vec![P::I32(count)])]);
-    let mut defs = vec![node("Version", vec![P::I32(100)]), node("Count", vec![P::I32(1 + models + geometries + materials + deformers)]), definition("GlobalSettings", 1), definition("Model", models), definition("Geometry", geometries), definition("Material", materials)];
+    let mut defs = vec![node("Version", vec![P::I32(100)]), node("Count", vec![P::I32(1 + models + geometries + materials + deformers + attributes + poses)]), definition("GlobalSettings", 1), definition("Model", models), definition("Geometry", geometries), definition("Material", materials)];
     if deformers > 0 {
         defs.push(definition("Deformer", deformers));
+    }
+    if attributes > 0 {
+        defs.push(definition("NodeAttribute", attributes));
+    }
+    if poses > 0 {
+        defs.push(definition("Pose", poses));
     }
     let top = vec![
         parent(

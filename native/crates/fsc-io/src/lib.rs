@@ -65,6 +65,18 @@ pub fn import_with(format: Format, bytes: &[u8], resolve: gltf::Resolve) -> Resu
     Ok(meshes)
 }
 
+/// import_with, keeping the rig of each glTF mesh that has a skin.
+pub fn import_rigged(format: Format, bytes: &[u8], resolve: gltf::Resolve) -> Result<Vec<(String, Mesh, Option<fsc_core::Rig>)>, String> {
+    if !matches!(format, Format::Glb | Format::Gltf) {
+        return Ok(import_with(format, bytes, resolve)?.into_iter().map(|(n, m)| (n, m, None)).collect());
+    }
+    let meshes = gltf::read_gltf_rigged(bytes, resolve)?;
+    for (name, mesh, _) in &meshes {
+        mesh.validate().map_err(|e| format!("{name}: {e}"))?;
+    }
+    Ok(meshes)
+}
+
 pub fn export(format: Format, objects: &[GltfObject]) -> Result<Vec<u8>, String> {
     let plain: Vec<(&str, &Mesh)> = objects.iter().map(|o| (o.name, o.mesh)).collect();
     let merged = || -> Mesh {
