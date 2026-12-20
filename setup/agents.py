@@ -39,6 +39,7 @@ GROUP_TITLES = {
     "view": "Viewing",
     "file": "Files",
     "history": "History",
+    "rig": "Rigging",
 }
 
 

@@ -6,6 +6,7 @@ mod curve_cmds;
 mod cut_cmds;
 mod exchange;
 mod file_cmds;
+mod form3d;
 mod gof_cmds;
 mod group_cmds;
 mod hierarchy_cmds;
@@ -26,6 +27,7 @@ mod scene_cmds;
 mod sculpt_cmds;
 mod selection_cmds;
 mod sim_cmds;
+mod skin_cmds;
 pub mod spotlight_cmds;
 mod texture_cmds;
 mod topo_cmds;
@@ -65,6 +67,7 @@ pub enum Group {
     View,
     File,
     History,
+    Rig,
 }
 
 #[derive(Debug, Clone, Copy, Serialize)]
@@ -1036,11 +1039,132 @@ pub static COMMANDS: &[Command] = &[
         mcp: "pose_joint",
         group: Group::Object,
         label: "Pose Joint",
-        description: "Pose an object made by skeleton_mesh by its own skeleton: turn one joint (by index, or the joint nearest point) about an axis, and every bone beyond it follows with the mesh around it, weighted automatically by distance to each bone so the bend blends across the joint (softness). Works after sculpting; detail rides along. One undo step.",
+        description: "Turn one joint (by index or name, or the joint nearest point) about an axis by angle degrees; every joint beyond it follows. On an object with a rig (create_rig) the mesh follows through the rig's saved weights and skinning, and the pose is saved with the project. On an object skeleton_mesh made in this session with no rig, the mesh is bent by distance to each bone (softness), as before. One undo step.",
         keys: &[],
         hints: WRITE,
         schema: rig_cmds::pose_joint_schema,
         run: rig_cmds::pose_joint,
+    },
+    Command {
+        id: "rig.create",
+        mcp: "create_rig",
+        group: Group::Rig,
+        label: "Create Rig",
+        description: "Give an object a saved rig: one joint per sphere of the Armature Spheres skeleton skeleton_mesh built it from (from skeleton; mirrored spheres are named _l and _r), or the joints listed with a name, a parent and a head position (from joints). The mesh is weighted at once with auto weights (weights, max_influences up to 8) unless weights is none. The rig, its weights, skinning mode and pose are saved in the project and exported with glTF. One undo step.",
+        keys: &[],
+        hints: WRITE,
+        schema: skin_cmds::create_schema,
+        run: skin_cmds::create_rig,
+    },
+    Command {
+        id: "rig.get",
+        mcp: "get_rig",
+        group: Group::Rig,
+        label: "Rig Info",
+        description: "An object's rig: each joint's index, name, parent and head (as posed and at rest), the skinning mode, whether it is posed or weighted, the most joints any vertex follows, and stale when the mesh's vertex count changed since the weights were made (auto_weights weights it again). Read-only.",
+        keys: &[],
+        hints: READ,
+        schema: skin_cmds::get_schema,
+        run: skin_cmds::get_rig,
+    },
+    Command {
+        id: "rig.delete",
+        mcp: "delete_rig",
+        group: Group::Rig,
+        label: "Delete Rig",
+        description: "Remove an object's rig with its weights and pose. The mesh keeps its posed shape unless keep_pose is false, which returns it to its rest shape first. One undo step.",
+        keys: &[],
+        hints: DESTROY,
+        schema: skin_cmds::delete_schema,
+        run: skin_cmds::delete_rig,
+    },
+    Command {
+        id: "rig.auto_weights",
+        mcp: "auto_weights",
+        group: Group::Rig,
+        label: "Auto Weights",
+        description: "Weight the mesh to its rig again from scratch: voxel (by distance inside the body, the default), heat (diffusion over the surface), closest bone or hierarchy, with at most max_influences joints a vertex (up to 8). Also refreshes a stale rig after the mesh's vertex count changed. Needs the engine service; the browser engine refuses with needs_service. One undo step.",
+        keys: &[],
+        hints: WRITE,
+        schema: skin_cmds::auto_weights_schema,
+        run: skin_cmds::auto_weights,
+    },
+    Command {
+        id: "rig.paint_weights",
+        mcp: "paint_weights",
+        group: Group::Rig,
+        label: "Paint Weights",
+        description: "Paint one joint's weights along a stroke on the surface (points, radius): add, subtract, replace toward value, scale, smooth or sharpen, with a smooth falloff; the other joints give way so each vertex still sums to one. mirror paints the mirror joint on the other side too. One undo step.",
+        keys: &[],
+        hints: WRITE,
+        schema: skin_cmds::paint_schema,
+        run: skin_cmds::paint_weights,
+    },
+    Command {
+        id: "rig.smooth_weights",
+        mcp: "smooth_weights",
+        group: Group::Rig,
+        label: "Smooth Weights",
+        description: "Smooth the rig's weights across the surface, for one joint or all of them, iterations times at strength. One undo step.",
+        keys: &[],
+        hints: WRITE,
+        schema: skin_cmds::smooth_schema,
+        run: skin_cmds::smooth_weights,
+    },
+    Command {
+        id: "rig.mirror_weights",
+        mcp: "mirror_weights",
+        group: Group::Rig,
+        label: "Mirror Weights",
+        description: "Copy the weights of one side across to the other, swapping joints named left and right (or _l and _r). Refuses with no_mirror when the rig has no such pairs. One undo step.",
+        keys: &[],
+        hints: WRITE,
+        schema: skin_cmds::mirror_schema,
+        run: skin_cmds::mirror_weights,
+    },
+    Command {
+        id: "rig.normalize_weights",
+        mcp: "normalize_weights",
+        group: Group::Rig,
+        label: "Normalize Weights",
+        description: "Make every vertex's weights sum to one, after dropping weights below prune and keeping at most max_influences joints a vertex when those are given. One undo step.",
+        keys: &[],
+        hints: WRITE,
+        schema: skin_cmds::normalize_schema,
+        run: skin_cmds::normalize_weights,
+    },
+    Command {
+        id: "rig.skinning",
+        mcp: "set_skinning",
+        group: Group::Rig,
+        label: "Skinning Mode",
+        description: "How the rig moves the mesh: linear blend (lbs) or dual quaternion (dqs), which keeps volume at twisting and bending joints. A posed mesh is shown again at once. One undo step.",
+        keys: &[],
+        hints: WRITE,
+        schema: skin_cmds::skinning_schema,
+        run: skin_cmds::set_skinning,
+    },
+    Command {
+        id: "rig.reset_pose",
+        mcp: "reset_pose",
+        group: Group::Rig,
+        label: "Reset Pose",
+        description: "Return every joint of the rig to its rest pose and the mesh to its rest shape. Changes made to the mesh while it was posed are not kept. One undo step.",
+        keys: &[],
+        hints: WRITE,
+        schema: skin_cmds::reset_schema,
+        run: skin_cmds::reset_pose,
+    },
+    Command {
+        id: "rig.joint_weights",
+        mcp: "joint_weights",
+        group: Group::Rig,
+        label: "Joint Weights",
+        description: "One joint's weight on every vertex, 0 to 255 a vertex, base64 (weights_u8_base64), with the count of vertices it reaches and the object's revision, for showing the weights on the surface. Read-only.",
+        keys: &[],
+        hints: READ,
+        schema: skin_cmds::joint_weights_schema,
+        run: skin_cmds::joint_weights,
     },
     Command {
         id: "object.groom",

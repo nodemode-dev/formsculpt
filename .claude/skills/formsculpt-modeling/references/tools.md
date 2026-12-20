@@ -13,6 +13,7 @@ Generated from the engine's command registry (formsculpt 1.42.1) by `./formsculp
 - Topology: `bevel_edges`, `cut_shape`, `retopo_face`, `retopo_patch`, `get_wire`, `insert_edge_loop`, `delete_edge_loop`, `delete_faces`, `bridge`, `poly_pick`, `get_creases`, `zmodel_edge`, `zmodel_face`, `zmodel_point`, `clip_plane`, `bevel_edge`, `split_shape`, `subdivide`, `remesh_voxel`, `decimate`, `fill_holes`, `mesh_check`, `quad_remesh`, `field_remesh`, `project_detail`, `multires_divide`, `multires_set_level`, `multires_delete_higher`, `multires_delete_lower`, `multires_reconstruct`, `repair_mesh`
 - Sculpting: `sculpt_stroke`, `brush_reach`, `alpha_load`, `vdm_stamp`, `vdm_capture`
 - Files: `send_to_substance`, `substance_sync`, `save_project`, `open_project`, `import_mesh`, `export_mesh`, `bridge_send`, `bridge_sync`, `gof_send`, `link_pull`, `link_push`, `print_check`, `set_real_size`
+- Rigging: `create_rig`, `get_rig`, `delete_rig`, `auto_weights`, `paint_weights`, `smooth_weights`, `mirror_weights`, `normalize_weights`, `set_skinning`, `reset_pose`, `joint_weights`
 - Masking: `mask_invert`, `mask_clear`, `mask_blur`, `mask_sharpen`, `mask_cavity`, `mask_by_color`, `mask_grow`, `mask_topology`, `mask_shape`, `mask_by_group`, `extract_mask`, `extrude_mask`, `inset_mask`
 - Face groups: `group_from_mask`, `group_from_outline`, `group_paint`, `group_auto`, `group_clear`, `hide_faces`, `hide_shape`
 - Layers: `layer_add`, `surface_noise`, `layer_select`, `layer_set_strength`, `layer_delete`, `layer_apply`, `layer_set`, `layer_offset`, `layer_bake`, `layer_extract`
@@ -990,14 +991,109 @@ Note: removes or replaces (undoable).
 
 ## pose_joint
 
-Pose an object made by skeleton_mesh by its own skeleton: turn one joint (by index, or the joint nearest point) about an axis, and every bone beyond it follows with the mesh around it, weighted automatically by distance to each bone so the bend blends across the joint (softness). Works after sculpting; detail rides along. One undo step.
+Turn one joint (by index or name, or the joint nearest point) about an axis by angle degrees; every joint beyond it follows. On an object with a rig (create_rig) the mesh follows through the rig's saved weights and skinning, and the pose is saved with the project. On an object skeleton_mesh made in this session with no rig, the mesh is bent by distance to each bone (softness), as before. One undo step.
 
 - `angle`: number; required; range -360 to 360; Degrees to turn.
 - `axis`: array of number; default [0, 0, 1]; The hinge axis.
-- `id`: integer; range 1 to inf; An object made by skeleton_mesh (sculpted or not); the active object when omitted.
-- `joint`: integer; range 0 to inf; The joint (sphere index) to turn; everything beyond it in the skeleton follows.
+- `id`: integer; range 1 to inf; An object with a rig (create_rig), or one made by skeleton_mesh (sculpted or not); the active object when omitted.
+- `joint`: ['integer', 'string']; The joint to turn, by index (the sphere index for skeleton_mesh) or, on a rig, by name; everything beyond it follows.
 - `point`: array of number; Choose the joint nearest this point instead (a click).
-- `softness`: number; default 0.6; range 0.05 to 4; How widely the bend blends across the joint, as a fraction of the joint's radius.
+- `softness`: number; default 0.6; range 0.05 to 4; How widely the bend blends across the joint, as a fraction of the joint's radius (skeleton_mesh objects with no rig; a rig follows its weights).
+
+## create_rig
+
+Give an object a saved rig: one joint per sphere of the Armature Spheres skeleton skeleton_mesh built it from (from skeleton; mirrored spheres are named _l and _r), or the joints listed with a name, a parent and a head position (from joints). The mesh is weighted at once with auto weights (weights, max_influences up to 8) unless weights is none. The rig, its weights, skinning mode and pose are saved in the project and exported with glTF. One undo step.
+
+- `from`: string (skeleton | joints); skeleton: the Armature Spheres skeleton the object was built from in this session (skeleton_mesh), one joint per sphere; joints: the joints list. Default skeleton when the object has one, otherwise joints.
+- `id`: integer; range 1 to inf; The object; the active object when omitted.
+- `joints`: array of object; The joints for from joints.
+- `max_influences`: integer; default 4; range 1 to 8; The most joints one vertex follows.
+- `replace`: boolean; default false; Replace a rig the object already has.
+- `skinning`: string (lbs | dqs); default "lbs"; Linear blend (lbs) or dual quaternion (dqs) skinning.
+- `weights`: string (voxel | heat | closest | hierarchy | none); default "voxel"; Weight the mesh at once with this auto weights method, or none to leave it unweighted.
+
+## get_rig
+
+An object's rig: each joint's index, name, parent and head (as posed and at rest), the skinning mode, whether it is posed or weighted, the most joints any vertex follows, and stale when the mesh's vertex count changed since the weights were made (auto_weights weights it again). Read-only.
+
+- `id`: integer; range 1 to inf; The object; the active object when omitted.
+
+Note: read-only.
+
+## delete_rig
+
+Remove an object's rig with its weights and pose. The mesh keeps its posed shape unless keep_pose is false, which returns it to its rest shape first. One undo step.
+
+- `id`: integer; range 1 to inf; The object; the active object when omitted.
+- `keep_pose`: boolean; default true; Keep the mesh as posed; false returns it to its rest shape first.
+
+Note: removes or replaces (undoable).
+
+## auto_weights
+
+Weight the mesh to its rig again from scratch: voxel (by distance inside the body, the default), heat (diffusion over the surface), closest bone or hierarchy, with at most max_influences joints a vertex (up to 8). Also refreshes a stale rig after the mesh's vertex count changed. Needs the engine service; the browser engine refuses with needs_service. One undo step.
+
+- `id`: integer; range 1 to inf; The object; the active object when omitted.
+- `max_influences`: integer; default 4; range 1 to 8; The most joints one vertex follows.
+- `method`: string (voxel | heat | closest | hierarchy); default "voxel"; voxel: by distance inside the body, the default; heat: by heat diffusion over the surface; closest: the nearest bone; hierarchy: the nearest bone, blended along the chain.
+
+## paint_weights
+
+Paint one joint's weights along a stroke on the surface (points, radius): add, subtract, replace toward value, scale, smooth or sharpen, with a smooth falloff; the other joints give way so each vertex still sums to one. mirror paints the mirror joint on the other side too. One undo step.
+
+- `id`: integer; range 1 to inf; The object; the active object when omitted.
+- `joint`: ['integer', 'string']; required; A joint by index (get_rig lists them) or by name.
+- `mirror`: boolean; default false; Paint the mirror side's joint too (joints named with left and right, or _l and _r).
+- `mode`: string (replace | add | subtract | scale | smooth | sharpen); default "add"
+- `points`: array of array; required; The stroke's path on the surface, in scene units.
+- `radius`: number; required; range 0 to inf; The brush radius, in scene units.
+- `value`: number; default 0.5; range 0 to 2; The weight to paint toward (replace), add or take away, the factor for scale, or the strength for smooth and sharpen.
+
+## smooth_weights
+
+Smooth the rig's weights across the surface, for one joint or all of them, iterations times at strength. One undo step.
+
+- `id`: integer; range 1 to inf; The object; the active object when omitted.
+- `iterations`: integer; default 3; range 1 to 50
+- `joint`: ['integer', 'string', 'null']; Smooth only this joint's weights; every joint when omitted.
+- `strength`: number; default 0.5; range 0 to 1
+
+## mirror_weights
+
+Copy the weights of one side across to the other, swapping joints named left and right (or _l and _r). Refuses with no_mirror when the rig has no such pairs. One undo step.
+
+- `from`: string (left | right); default "left"; The side whose weights are copied across to the other, by joints named with left and right (or _l and _r).
+- `id`: integer; range 1 to inf; The object; the active object when omitted.
+
+## normalize_weights
+
+Make every vertex's weights sum to one, after dropping weights below prune and keeping at most max_influences joints a vertex when those are given. One undo step.
+
+- `id`: integer; range 1 to inf; The object; the active object when omitted.
+- `max_influences`: integer; range 1 to 8; Also keep only this many joints a vertex, the heaviest.
+- `prune`: number; range 0 to 0.5; Also drop weights below this.
+
+## set_skinning
+
+How the rig moves the mesh: linear blend (lbs) or dual quaternion (dqs), which keeps volume at twisting and bending joints. A posed mesh is shown again at once. One undo step.
+
+- `id`: integer; range 1 to inf; The object; the active object when omitted.
+- `mode`: string (lbs | dqs); required; Linear blend (lbs), or dual quaternion (dqs), which keeps volume at twisting and bending joints.
+
+## reset_pose
+
+Return every joint of the rig to its rest pose and the mesh to its rest shape. Changes made to the mesh while it was posed are not kept. One undo step.
+
+- `id`: integer; range 1 to inf; The object; the active object when omitted.
+
+## joint_weights
+
+One joint's weight on every vertex, 0 to 255 a vertex, base64 (weights_u8_base64), with the count of vertices it reaches and the object's revision, for showing the weights on the surface. Read-only.
+
+- `id`: integer; range 1 to inf; The object; the active object when omitted.
+- `joint`: ['integer', 'string']; required; A joint by index (get_rig lists them) or by name.
+
+Note: read-only.
 
 ## groom_fibers
 

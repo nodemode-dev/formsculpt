@@ -88,12 +88,12 @@ pub(crate) fn pose_joint_schema() -> Value {
     json!({
         "type": "object",
         "properties": {
-            "id": {"type": "integer", "minimum": 1, "description": "An object made by skeleton_mesh (sculpted or not); the active object when omitted."},
-            "joint": {"type": "integer", "minimum": 0, "description": "The joint (sphere index) to turn; everything beyond it in the skeleton follows."},
+            "id": {"type": "integer", "minimum": 1, "description": "An object with a rig (create_rig), or one made by skeleton_mesh (sculpted or not); the active object when omitted."},
+            "joint": {"type": ["integer", "string"], "description": "The joint to turn, by index (the sphere index for skeleton_mesh) or, on a rig, by name; everything beyond it follows."},
             "point": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3, "description": "Choose the joint nearest this point instead (a click)."},
             "axis": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3, "default": [0, 0, 1], "description": "The hinge axis."},
             "angle": {"type": "number", "minimum": -360, "maximum": 360, "description": "Degrees to turn."},
-            "softness": {"type": "number", "minimum": 0.05, "maximum": 4, "default": 0.6, "description": "How widely the bend blends across the joint, as a fraction of the joint's radius."}
+            "softness": {"type": "number", "minimum": 0.05, "maximum": 4, "default": 0.6, "description": "How widely the bend blends across the joint, as a fraction of the joint's radius (skeleton_mesh objects with no rig; a rig follows its weights)."}
         },
         "required": ["angle"],
         "additionalProperties": false
@@ -104,6 +104,9 @@ pub(crate) fn pose_joint_schema() -> Value {
 /// automatically by distance to each bone so the bend blends across the joint. Sculpted detail rides along.
 pub(crate) fn pose_joint(s: &mut Session, args: &Value) -> Result<Value, CommandError> {
     let id = target(s, args)?;
+    if s.scene.get(id).is_some_and(|o| o.rig.is_some()) {
+        return crate::skin_cmds::pose_rig_joint(s, id, args);
+    }
     let (start, records) = made(s, id, "skeleton")?;
     let before = fingerprint(&s.scene.get(id).expect("checked").mesh);
     let mut rig = start.clone();
@@ -112,7 +115,7 @@ pub(crate) fn pose_joint(s: &mut Session, args: &Value) -> Result<Value, Command
     if links.is_empty() {
         return Err(CommandError::new("no_rig", "the skeleton has no bones (links) to pose"));
     }
-    let joint = match (args.get("joint").and_then(Value::as_u64), arg_vec3(args, "point")?) {
+    let joint = match (args.get("joint").and_then(|v| v.as_u64().or_else(|| v.as_str()?.trim().parse().ok())), arg_vec3(args, "point")?) {
         (Some(j), _) => j as usize,
         (None, Some(p)) => spheres.iter().enumerate().min_by(|a, b| (a.1 .0.distance(p) - a.1 .1).total_cmp(&(b.1 .0.distance(p) - b.1 .1))).map(|(i, _)| i).unwrap_or(0),
         (None, None) => return Err(bad("give joint or point")),
