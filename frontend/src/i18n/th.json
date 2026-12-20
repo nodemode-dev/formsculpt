@@ -1667,5 +1667,21 @@
  "Normalize Weights": "ทำให้น้ำหนักเป็นมาตรฐาน",
  "Skinning Mode": "โหมดสกินนิง",
  "Reset Pose": "รีเซ็ตท่าทาง",
- "Joint Weights": "น้ำหนักของข้อต่อ"
+ "Joint Weights": "น้ำหนักของข้อต่อ",
+ "Weight": "น้ำหนัก",
+ "Joint": "ข้อต่อ",
+ "No joints": "ไม่มีข้อต่อ",
+ "Skinning": "สกินนิง",
+ "Linear blend": "ผสมแบบเชิงเส้น",
+ "Dual quaternion": "ควอเทอร์เนียนคู่",
+ "Weight mode": "โหมดน้ำหนัก",
+ "Replace": "แทนที่",
+ "Sharpen": "เพิ่มความคม",
+ "Show skeleton": "แสดงโครงกระดูก",
+ "Weight heat": "แผนที่ความร้อนของน้ำหนัก",
+ "Pose axis": "แกนท่าทาง",
+ "Pose angle": "มุมท่าทาง",
+ "X": "X",
+ "Y": "Y",
+ "Z": "Z"
 }

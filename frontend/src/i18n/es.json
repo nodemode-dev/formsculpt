@@ -1667,5 +1667,21 @@
  "Normalize Weights": "Normalizar pesos",
  "Skinning Mode": "Modo de skinning",
  "Reset Pose": "Restablecer pose",
- "Joint Weights": "Pesos de la articulación"
+ "Joint Weights": "Pesos de la articulación",
+ "Weight": "Peso",
+ "Joint": "Articulación",
+ "No joints": "Sin articulaciones",
+ "Skinning": "Skinning",
+ "Linear blend": "Mezcla lineal",
+ "Dual quaternion": "Cuaternión dual",
+ "Weight mode": "Modo de pesos",
+ "Replace": "Reemplazar",
+ "Sharpen": "Enfocar",
+ "Show skeleton": "Mostrar esqueleto",
+ "Weight heat": "Mapa de calor de pesos",
+ "Pose axis": "Eje de pose",
+ "Pose angle": "Ángulo de pose",
+ "X": "X",
+ "Y": "Y",
+ "Z": "Z"
 }

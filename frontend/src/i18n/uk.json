@@ -1667,5 +1667,21 @@
  "Normalize Weights": "Нормалізувати ваги",
  "Skinning Mode": "Режим скінінгу",
  "Reset Pose": "Скинути позу",
- "Joint Weights": "Ваги суглоба"
+ "Joint Weights": "Ваги суглоба",
+ "Weight": "Вага",
+ "Joint": "Суглоб",
+ "No joints": "Немає суглобів",
+ "Skinning": "Скінінг",
+ "Linear blend": "Лінійне змішування",
+ "Dual quaternion": "Подвійний кватерніон",
+ "Weight mode": "Режим ваг",
+ "Replace": "Замінити",
+ "Sharpen": "Посилити",
+ "Show skeleton": "Показати скелет",
+ "Weight heat": "Теплова карта ваг",
+ "Pose axis": "Вісь пози",
+ "Pose angle": "Кут пози",
+ "X": "X",
+ "Y": "Y",
+ "Z": "Z"
 }

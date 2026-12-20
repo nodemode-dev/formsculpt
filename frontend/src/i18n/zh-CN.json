@@ -1667,5 +1667,21 @@
  "Normalize Weights": "归一化权重",
  "Skinning Mode": "蒙皮模式",
  "Reset Pose": "重置姿势",
- "Joint Weights": "关节权重"
+ "Joint Weights": "关节权重",
+ "Weight": "权重",
+ "Joint": "关节",
+ "No joints": "没有关节",
+ "Skinning": "蒙皮",
+ "Linear blend": "线性混合",
+ "Dual quaternion": "对偶四元数",
+ "Weight mode": "权重模式",
+ "Replace": "替换",
+ "Sharpen": "锐化",
+ "Show skeleton": "显示骨架",
+ "Weight heat": "权重热图",
+ "Pose axis": "姿势轴",
+ "Pose angle": "姿势角度",
+ "X": "X",
+ "Y": "Y",
+ "Z": "Z"
 }

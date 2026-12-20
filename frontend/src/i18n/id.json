@@ -1667,5 +1667,21 @@
  "Normalize Weights": "Normalkan bobot",
  "Skinning Mode": "Mode skinning",
  "Reset Pose": "Atur ulang pose",
- "Joint Weights": "Bobot sendi"
+ "Joint Weights": "Bobot sendi",
+ "Weight": "Bobot",
+ "Joint": "Sendi",
+ "No joints": "Tidak ada sendi",
+ "Skinning": "Skinning",
+ "Linear blend": "Campuran linear",
+ "Dual quaternion": "Kuaternion ganda",
+ "Weight mode": "Mode bobot",
+ "Replace": "Ganti",
+ "Sharpen": "Pertajam",
+ "Show skeleton": "Tampilkan kerangka",
+ "Weight heat": "Peta panas bobot",
+ "Pose axis": "Sumbu pose",
+ "Pose angle": "Sudut pose",
+ "X": "X",
+ "Y": "Y",
+ "Z": "Z"
 }

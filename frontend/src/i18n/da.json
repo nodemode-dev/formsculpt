@@ -1667,5 +1667,21 @@
  "Normalize Weights": "Normalisér vægte",
  "Skinning Mode": "Skinning-tilstand",
  "Reset Pose": "Nulstil positur",
- "Joint Weights": "Ledvægte"
+ "Joint Weights": "Ledvægte",
+ "Weight": "Vægt",
+ "Joint": "Led",
+ "No joints": "Ingen led",
+ "Skinning": "Skinning",
+ "Linear blend": "Lineær blanding",
+ "Dual quaternion": "Dobbelt kvaternion",
+ "Weight mode": "Vægttilstand",
+ "Replace": "Erstat",
+ "Sharpen": "Skærp",
+ "Show skeleton": "Vis skelet",
+ "Weight heat": "Vægtvarmekort",
+ "Pose axis": "Positurakse",
+ "Pose angle": "Positurvinkel",
+ "X": "X",
+ "Y": "Y",
+ "Z": "Z"
 }

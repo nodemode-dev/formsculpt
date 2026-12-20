@@ -1667,5 +1667,21 @@
  "Normalize Weights": "Normalisera vikter",
  "Skinning Mode": "Skinning-läge",
  "Reset Pose": "Återställ pose",
- "Joint Weights": "Ledvikter"
+ "Joint Weights": "Ledvikter",
+ "Weight": "Vikt",
+ "Joint": "Led",
+ "No joints": "Inga leder",
+ "Skinning": "Skinning",
+ "Linear blend": "Linjär blandning",
+ "Dual quaternion": "Dubbelkvaternion",
+ "Weight mode": "Viktläge",
+ "Replace": "Ersätt",
+ "Sharpen": "Skärp",
+ "Show skeleton": "Visa skelett",
+ "Weight heat": "Värmekarta för vikter",
+ "Pose axis": "Poseaxel",
+ "Pose angle": "Posevinkel",
+ "X": "X",
+ "Y": "Y",
+ "Z": "Z"
 }

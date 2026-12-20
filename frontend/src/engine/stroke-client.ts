@@ -39,6 +39,8 @@ export interface StrokeResult {
   no_active_layer?: boolean;
   /** Set when the stroke changed the topology (the mesh was renumbered as it ended). */
   topology?: boolean;
+  /** Set when a weight brush stroke painted rig weights (engines from 1.44.0). */
+  weights?: boolean;
 }
 
 type Vec3 = [number, number, number];

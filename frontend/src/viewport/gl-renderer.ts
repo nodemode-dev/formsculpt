@@ -12,10 +12,12 @@ layout(location=3) in vec3 aCol;
 layout(location=4) in vec2 aMat;
 layout(location=5) in vec2 aFx;
 layout(location=6) in float aReach;
+layout(location=7) in float aHeat;
 uniform mat4 uViewProj;
 uniform mat4 uView;
 uniform mat4 uModel;
 out float vReach;
+out float vHeat;
 out vec3 vNrm;
 out vec3 vViewPos;
 out vec3 vWorld;
@@ -25,6 +27,7 @@ out vec2 vMat;
 out vec2 vFx;
 void main() {
   vReach = aReach;
+  vHeat = aHeat;
   vMask = aMask;
   vCol = aCol;
   vMat = aMat;
@@ -201,6 +204,8 @@ uniform float uGuideRing;
 uniform float uGuideCopies;
 uniform float uGuideReach;
 uniform float uReachAttr;
+uniform float uHeatOn;
+in float vHeat;
 uniform float uGuideFall[17];
 uniform vec3 uGuideColor;
 uniform vec3 uMirror;
@@ -403,6 +408,13 @@ void main() {
   // Emissive paint glows in its own colour whatever the light or matcap.
   if (uPainted > 0.5 && vFx.y > 0.0) col = mix(col, pow(albedo, vec3(1.0 / 2.2)) * 1.15, clamp(vFx.y, 0.0, 1.0));
   col = mix(col, col * vec3(0.32, 0.34, 0.4), clamp(vMask, 0.0, 1.0) * 0.85);
+  // The weight heat view: the picked joint's weight from deep blue (none) through green and yellow to red (all),
+  // over the shading so the form still reads.
+  if (uHeatOn > 0.5) {
+    float h = clamp(vHeat, 0.0, 1.0);
+    vec3 ramp = h < 0.5 ? mix(vec3(0.05, 0.1, 0.55), vec3(0.1, 0.8, 0.3), h * 2.0) : mix(vec3(0.95, 0.85, 0.1), vec3(0.9, 0.1, 0.08), h * 2.0 - 1.0);
+    col = mix(col, ramp * (0.45 + 0.55 * dot(col, vec3(0.333))), 0.75);
+  }
   if (uGuide > 0.5) col = guides(col);
   // An additive material is drawn with additive blending after everything else, scaled by its opacity.
   // With screen-space reflections on (drawing offscreen, never in X-ray), alpha carries the reflectivity instead; an
@@ -1113,6 +1125,7 @@ export class GlRenderer {
     this.dropChecker(m);
     this.dropExpanded(m);
     if (this.reach?.mesh === m) this.dropReach();
+    if (this.heat?.mesh === m) this.dropHeat();
     if (m.paintTexture) this.gl.deleteTexture(m.paintTexture);
     if (m.paintMr) this.gl.deleteTexture(m.paintMr);
     if (m.lines) {
@@ -1341,11 +1354,14 @@ export class GlRenderer {
     const reachAttr = gl.getUniformLocation(this.meshProgram, 'uReachAttr');
     // A mesh that grew since (dynamic topology) would read past the weights, and WebGL refuses such a draw.
     if (this.reach && this.reach.cpu.length < this.reach.mesh.vroom) this.dropReach();
+    if (this.heat && this.heat.count < this.heat.mesh.vroom) this.dropHeat();
+    const heatAt = gl.getUniformLocation(this.meshProgram, 'uHeatOn');
     let adding = false;
     for (const [id, m] of order) {
       gl.uniformMatrix4fv(model, false, this.previews.get(id) ?? IDENTITY);
       gl.uniform1f(guideAt, g && id === this.active ? 1 : 0);
       gl.uniform1f(reachAttr, this.reach?.mesh === m && this.reach.on ? 1 : 0);
+      gl.uniform1f(heatAt, this.heat?.mesh === m ? 1 : 0);
       const mat = this.materials.get(id);
       if (!adding && !this.xray && mat?.blend === 'additive') {
         adding = true;
@@ -1541,6 +1557,44 @@ export class GlRenderer {
     gl.bindVertexArray(null);
     gl.deleteBuffer(r.buf);
     this.reach = null;
+  }
+
+  /** One joint's weight on every vertex of one mesh (location 7) for the weight heat view, or none. */
+  private heat: { mesh: GpuMesh; buf: WebGLBuffer; count: number } | null = null;
+
+  /** Shows weights (one per vertex, 0 to 1) as the heat view on one object, or with null none. The buffer is kept
+   * and rewritten in place while the object and its vertex room stay the same. */
+  setHeat(id: number, weights: Float32Array | null): void {
+    const gl = this.gl;
+    const m = this.meshes.get(id);
+    if (this.heat && (!weights || this.heat.mesh !== m || this.heat.count < (m?.vroom ?? 0))) this.dropHeat();
+    if (!m || !weights) return;
+    const data = new Float32Array(m.vroom);
+    data.set(weights.subarray(0, Math.min(weights.length, m.vroom)));
+    if (!this.heat) {
+      const buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
+      gl.bindVertexArray(m.vao);
+      gl.enableVertexAttribArray(7);
+      gl.vertexAttribPointer(7, 1, gl.FLOAT, false, 0, 0);
+      gl.bindVertexArray(null);
+      this.heat = { mesh: m, buf, count: m.vroom };
+      return;
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.heat.buf);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, data);
+  }
+
+  private dropHeat(): void {
+    const h = this.heat;
+    if (!h) return;
+    const gl = this.gl;
+    gl.bindVertexArray(h.mesh.vao);
+    gl.disableVertexAttribArray(7);
+    gl.bindVertexArray(null);
+    gl.deleteBuffer(h.buf);
+    this.heat = null;
   }
 
   /** Draws every object see-through. */
