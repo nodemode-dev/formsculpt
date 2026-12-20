@@ -506,7 +506,7 @@ fn lcl(model: &Rec) -> Mat4 {
 
 /// Joins vertices at the same position (many exporters split them per corner for normals or UVs), keeping the first
 /// one's paint, so an imported mesh is one connected surface to sculpt.
-fn weld(mesh: Mesh) -> Mesh {
+fn weld(mesh: Mesh) -> (Mesh, Vec<u32>) {
     let mut index: std::collections::HashMap<[u32; 3], u32> = std::collections::HashMap::with_capacity(mesh.vertex_count());
     let mut remap = Vec::with_capacity(mesh.vertex_count());
     let mut positions = Vec::new();
@@ -523,17 +523,92 @@ fn weld(mesh: Mesh) -> Mesh {
         remap.push(i);
     }
     if positions.len() == mesh.vertex_count() {
-        return mesh;
+        return (mesh, remap);
     }
     let indices = mesh.indices.iter().map(|&i| remap[i as usize]).collect();
     let mut out = Mesh::new(positions, indices);
     out.paint = paint;
-    out
+    (out, remap)
+}
+
+/// A skin as read: the joints, and each control point's joints and weights.
+type ReadSkin = (Vec<fsc_core::RigJoint>, Vec<Vec<(u16, f32)>>);
+
+/// The skin on one geometry as joints and each control point's weights: the Skin deformer connected to it, its
+/// clusters with the limb node each one is linked to (and the limb nodes above those), each joint's bind from its
+/// cluster (the mesh's bind and the link's, carried into the space the mesh is read in) or, with no cluster, from where
+/// it stands. Joints keep their bind as rest and pose.
+fn read_skin(objects: &Rec, links: &[(i64, i64)], model_parent: &std::collections::HashMap<i64, i64>, world: &dyn Fn(i64) -> Mat4, geometry: i64, mesh_world: Mat4, count: usize) -> Option<ReadSkin> {
+    let linked = |child: i64, parent: i64| links.contains(&(child, parent));
+    let skin = objects.children.iter().find(|d| d.name == "Deformer" && d.text(2) == "Skin" && linked(d.id(), geometry))?;
+    let model = |id: i64| objects.children.iter().find(|n| n.name == "Model" && n.id() == id);
+    let clusters: Vec<(i64, &Rec)> = objects
+        .children
+        .iter()
+        .filter(|d| d.name == "Deformer" && d.text(2) == "Cluster" && linked(d.id(), skin.id()))
+        .filter_map(|c| links.iter().find(|l| l.1 == c.id() && model(l.0).is_some()).map(|l| (l.0, c)))
+        .collect();
+    if clusters.is_empty() {
+        return None;
+    }
+    let mut ids: Vec<i64> = Vec::new();
+    for &(limb, _) in &clusters {
+        let mut at = Some(limb);
+        while let Some(id) = at.filter(|id| !ids.contains(id)) {
+            ids.push(id);
+            at = model_parent.get(&id).copied().filter(|p| model(*p).is_some_and(|m| m.text(2) == "LimbNode"));
+        }
+    }
+    if ids.len() > u16::MAX as usize {
+        return None;
+    }
+    let matrix = |r: Option<&Rec>| -> Option<Mat4> {
+        let v = r?.floats();
+        (v.len() == 16).then(|| Mat4::from_cols_array(&std::array::from_fn(|i| v[i] as f32)))
+    };
+    let binds: Vec<Mat4> = ids
+        .iter()
+        .map(|&id| match clusters.iter().find(|c| c.0 == id) {
+            Some((_, c)) => {
+                let link = matrix(c.child("TransformLink")).unwrap_or_else(|| world(id));
+                let at = matrix(c.child("Transform")).unwrap_or(Mat4::IDENTITY);
+                mesh_world * at.inverse() * link
+            }
+            None => world(id),
+        })
+        .collect();
+    let parents: Vec<Option<u16>> = ids.iter().map(|id| model_parent.get(id).and_then(|p| ids.iter().position(|x| x == p)).map(|p| p as u16)).collect();
+    let joints = ids
+        .iter()
+        .enumerate()
+        .map(|(j, &id)| {
+            let local = parents[j].map_or(binds[j], |p| binds[p as usize].inverse() * binds[j]);
+            let name = model(id).map(|m| m.text(1)).unwrap_or_default();
+            let name = name.split('\u{0}').next().unwrap_or("").chars().take(120).collect::<String>();
+            fsc_core::RigJoint { name: if name.is_empty() { format!("joint{j}") } else { name }, parent: parents[j], rest: fsc_core::Xform::from_matrix(local), inverse_bind: binds[j].inverse().to_cols_array() }
+        })
+        .collect();
+    let mut lists: Vec<Vec<(u16, f32)>> = vec![Vec::new(); count];
+    for (limb, c) in &clusters {
+        let j = ids.iter().position(|x| x == limb)? as u16;
+        let (index, weight) = (c.child("Indexes").map(Rec::ints).unwrap_or_default(), c.child("Weights").map(Rec::floats).unwrap_or_default());
+        for (&v, &w) in index.iter().zip(&weight) {
+            if let Some(l) = usize::try_from(v).ok().and_then(|v| lists.get_mut(v)) {
+                l.push((j, w as f32));
+            }
+        }
+    }
+    Some((joints, lists))
 }
 
 /// Reads the meshes of a binary FBX 7.x file, each placed by its model's local transform and named after it, with
 /// vertex colours as paint. Polygons with more than three corners are split into fans.
 pub fn read_fbx(bytes: &[u8]) -> Result<Vec<Named>, String> {
+    Ok(read_fbx_rigged(bytes)?.into_iter().map(|(n, m, _)| (n, m)).collect())
+}
+
+/// read_fbx with each mesh's skin (clusters, limb nodes, bind) as a rig at its bind pose, when it makes a valid one.
+pub fn read_fbx_rigged(bytes: &[u8]) -> Result<Vec<(String, Mesh, Option<fsc_core::Rig>)>, String> {
     if bytes.starts_with(b"; FBX") {
         return Err("this is an ASCII FBX; export it as binary FBX, glTF or OBJ".into());
     }
@@ -555,10 +630,16 @@ pub fn read_fbx(bytes: &[u8]) -> Result<Vec<Named>, String> {
     let objects = top.iter().find(|n| n.name == "Objects").ok_or("the FBX has no Objects")?;
     let models: Vec<&Rec> = objects.children.iter().filter(|n| n.name == "Model").collect();
     let mut parent_of: std::collections::HashMap<i64, i64> = std::collections::HashMap::new();
+    let mut model_parent: std::collections::HashMap<i64, i64> = std::collections::HashMap::new();
+    let mut links: Vec<(i64, i64)> = Vec::new();
     if let Some(conns) = top.iter().find(|n| n.name == "Connections") {
         for c in conns.children.iter().filter(|c| c.name == "C" && c.text(0) == "OO") {
             if let (Some(V::Int(child)), Some(V::Int(par))) = (c.props.get(1), c.props.get(2)) {
                 parent_of.entry(*child).or_insert(*par);
+                links.push((*child, *par));
+                if models.iter().any(|m| m.id() == *child) && (*par == 0 || models.iter().any(|m| m.id() == *par)) {
+                    model_parent.entry(*child).or_insert(*par);
+                }
             }
         }
     }
@@ -567,7 +648,7 @@ pub fn read_fbx(bytes: &[u8]) -> Result<Vec<Named>, String> {
         for _ in 0..64 {
             let Some(model) = models.iter().find(|n| n.id() == id) else { break };
             m = lcl(model) * m;
-            match parent_of.get(&id) {
+            match model_parent.get(&id) {
                 Some(&p) if p != 0 => id = p,
                 _ => break,
             }
@@ -634,10 +715,20 @@ pub fn read_fbx(bytes: &[u8]) -> Result<Vec<Named>, String> {
                 mesh.paint = sum.iter().map(|s| if s[3] > 0.0 { fsc_core::paint_from5(&[s[0] / s[3], s[1] / s[3], s[2] / s[3], 0.5, 0.0]) } else { fsc_core::DEFAULT_PAINT }).collect();
             }
         }
-        let mesh = weld(mesh);
+        let skin = read_skin(objects, &links, &model_parent, &world, g.id(), m, mesh.vertex_count());
+        let (mesh, remap) = weld(mesh);
+        let rig = skin.and_then(|(joints, lists)| {
+            let mut welded: Vec<Option<Vec<(u16, f32)>>> = vec![None; mesh.vertex_count()];
+            for (v, list) in lists.into_iter().enumerate() {
+                welded[remap[v] as usize].get_or_insert(list);
+            }
+            let mut rig = fsc_core::Rig::new(joints, mesh.positions.clone());
+            rig.skin = std::sync::Arc::new(fsc_core::Skin::from_lists(&welded.into_iter().map(Option::unwrap_or_default).collect::<Vec<_>>()));
+            rig.valid().ok().map(|_| rig)
+        });
         let name = models.iter().find(|n| n.id() == model).map(|n| n.text(1)).unwrap_or_else(|| g.text(1));
         let name = name.split('\u{0}').next().unwrap_or("Imported").to_string();
-        out.push((if name.is_empty() { "Imported".into() } else { name }, mesh));
+        out.push((if name.is_empty() { "Imported".into() } else { name }, mesh, rig));
     }
     if out.is_empty() {
         return Err("the FBX has no meshes".into());
