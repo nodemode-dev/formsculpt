@@ -2006,5 +2006,15 @@
  "Trim Ends": "Couper les pointes",
  "Undercut, swept top": "Undercut, dessus balayé",
  "Undo Groom Edit": "Annuler la retouche",
- "Wavy lob": "Carré long ondulé"
+ "Wavy lob": "Carré long ondulé",
+ "Clear Dynamics": "Retirer la dynamique",
+ "Export .fgroom": "Exporter en .fgroom",
+ "Export Alembic": "Exporter en Alembic",
+ "Export Hair": "Exporter les cheveux",
+ "Hair damping": "Amortissement des cheveux",
+ "Hair Dynamics": "Dynamique des cheveux",
+ "Hair stiffness": "Raideur des cheveux",
+ "Settle Hair": "Laisser retomber",
+ "Shake Test": "Test de secousse",
+ "Wind": "Vent"
 }

@@ -2006,5 +2006,15 @@
  "Trim Ends": "Tỉa ngọn",
  "Undercut, swept top": "Undercut, phần trên vuốt lệch",
  "Undo Groom Edit": "Hoàn tác tạo kiểu",
- "Wavy lob": "Lob gợn sóng"
+ "Wavy lob": "Lob gợn sóng",
+ "Clear Dynamics": "Xóa động lực học",
+ "Export .fgroom": "Xuất .fgroom",
+ "Export Alembic": "Xuất Alembic",
+ "Export Hair": "Xuất tóc",
+ "Hair damping": "Độ giảm chấn tóc",
+ "Hair Dynamics": "Động lực học tóc",
+ "Hair stiffness": "Độ cứng tóc",
+ "Settle Hair": "Để tóc rơi tự nhiên",
+ "Shake Test": "Thử lắc",
+ "Wind": "Gió"
 }

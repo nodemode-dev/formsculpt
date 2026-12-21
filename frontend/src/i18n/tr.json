@@ -2006,5 +2006,15 @@
  "Trim Ends": "Uçları kes",
  "Undercut, swept top": "Undercut, üstü yana taranmış",
  "Undo Groom Edit": "Şekillendirmeyi geri al",
- "Wavy lob": "Dalgalı lob"
+ "Wavy lob": "Dalgalı lob",
+ "Clear Dynamics": "Dinamiği kaldır",
+ "Export .fgroom": ".fgroom dışa aktar",
+ "Export Alembic": "Alembic dışa aktar",
+ "Export Hair": "Saçı dışa aktar",
+ "Hair damping": "Saç sönümlemesi",
+ "Hair Dynamics": "Saç dinamiği",
+ "Hair stiffness": "Saç sertliği",
+ "Settle Hair": "Saçı oturt",
+ "Shake Test": "Sallama testi",
+ "Wind": "Rüzgâr"
 }

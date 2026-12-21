@@ -2006,5 +2006,15 @@
  "Trim Ends": "เล็มปลาย",
  "Undercut, swept top": "อันเดอร์คัต ด้านบนปัดข้าง",
  "Undo Groom Edit": "เลิกทำการจัดแต่ง",
- "Wavy lob": "ล็อบลอนคลื่น"
+ "Wavy lob": "ล็อบลอนคลื่น",
+ "Clear Dynamics": "ล้างไดนามิกส์",
+ "Export .fgroom": "ส่งออก .fgroom",
+ "Export Alembic": "ส่งออก Alembic",
+ "Export Hair": "ส่งออกผม",
+ "Hair damping": "การหน่วงของผม",
+ "Hair Dynamics": "ไดนามิกส์ของผม",
+ "Hair stiffness": "ความแข็งของผม",
+ "Settle Hair": "ปล่อยผมให้นิ่ง",
+ "Shake Test": "ทดสอบการเขย่า",
+ "Wind": "ลม"
 }

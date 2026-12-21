@@ -2006,5 +2006,15 @@
  "Trim Ends": "Hajvégek vágása",
  "Undercut, swept top": "Undercut oldalra fésült tetővel",
  "Undo Groom Edit": "Formázás visszavonása",
- "Wavy lob": "Hullámos lob"
+ "Wavy lob": "Hullámos lob",
+ "Clear Dynamics": "Dinamika törlése",
+ "Export .fgroom": ".fgroom exportálása",
+ "Export Alembic": "Alembic exportálása",
+ "Export Hair": "Haj exportálása",
+ "Hair damping": "Haj csillapítása",
+ "Hair Dynamics": "Hajdinamika",
+ "Hair stiffness": "Haj merevsége",
+ "Settle Hair": "Haj leülepítése",
+ "Shake Test": "Rázáspróba",
+ "Wind": "Szél"
 }

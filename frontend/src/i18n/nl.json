@@ -2006,5 +2006,15 @@
  "Trim Ends": "Punten bijknippen",
  "Undercut, swept top": "Undercut met opzij gekamde bovenkant",
  "Undo Groom Edit": "Styling ongedaan maken",
- "Wavy lob": "Golvende lob"
+ "Wavy lob": "Golvende lob",
+ "Clear Dynamics": "Dynamica wissen",
+ "Export .fgroom": ".fgroom exporteren",
+ "Export Alembic": "Alembic exporteren",
+ "Export Hair": "Haar exporteren",
+ "Hair damping": "Haardemping",
+ "Hair Dynamics": "Haardynamica",
+ "Hair stiffness": "Haarstijfheid",
+ "Settle Hair": "Haar laten vallen",
+ "Shake Test": "Schudtest",
+ "Wind": "Wind"
 }

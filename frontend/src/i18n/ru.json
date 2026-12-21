@@ -2006,5 +2006,15 @@
  "Trim Ends": "Подстричь кончики",
  "Undercut, swept top": "Андеркат, зачёсанный верх",
  "Undo Groom Edit": "Отменить укладку",
- "Wavy lob": "Волнистое удлинённое каре"
+ "Wavy lob": "Волнистое удлинённое каре",
+ "Clear Dynamics": "Убрать динамику",
+ "Export .fgroom": "Экспорт .fgroom",
+ "Export Alembic": "Экспорт Alembic",
+ "Export Hair": "Экспорт волос",
+ "Hair damping": "Затухание волос",
+ "Hair Dynamics": "Динамика волос",
+ "Hair stiffness": "Жёсткость волос",
+ "Settle Hair": "Уложить под весом",
+ "Shake Test": "Тест встряхивания",
+ "Wind": "Ветер"
 }

@@ -2006,5 +2006,15 @@
  "Trim Ends": "Rapikan Ujung",
  "Undercut, swept top": "Undercut, atas disisir samping",
  "Undo Groom Edit": "Urungkan Penataan",
- "Wavy lob": "Lob bergelombang"
+ "Wavy lob": "Lob bergelombang",
+ "Clear Dynamics": "Hapus Dinamika",
+ "Export .fgroom": "Ekspor .fgroom",
+ "Export Alembic": "Ekspor Alembic",
+ "Export Hair": "Ekspor Rambut",
+ "Hair damping": "Redaman rambut",
+ "Hair Dynamics": "Dinamika Rambut",
+ "Hair stiffness": "Kekakuan rambut",
+ "Settle Hair": "Endapkan Rambut",
+ "Shake Test": "Uji Guncang",
+ "Wind": "Angin"
 }

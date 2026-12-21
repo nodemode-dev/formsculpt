@@ -2006,5 +2006,15 @@
  "Trim Ends": "毛先をカット",
  "Undercut, swept top": "アンダーカット、流したトップ",
  "Undo Groom Edit": "整髪を取り消す",
- "Wavy lob": "ウェーブロブ"
+ "Wavy lob": "ウェーブロブ",
+ "Clear Dynamics": "ダイナミクスを解除",
+ "Export .fgroom": ".fgroom を書き出し",
+ "Export Alembic": "Alembic を書き出し",
+ "Export Hair": "髪を書き出し",
+ "Hair damping": "髪の減衰",
+ "Hair Dynamics": "髪のダイナミクス",
+ "Hair stiffness": "髪の硬さ",
+ "Settle Hair": "髪を落ち着かせる",
+ "Shake Test": "揺れテスト",
+ "Wind": "風"
 }

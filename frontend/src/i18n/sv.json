@@ -2006,5 +2006,15 @@
  "Trim Ends": "Toppa topparna",
  "Undercut, swept top": "Undercut med sidkammad topp",
  "Undo Groom Edit": "Ångra frisering",
- "Wavy lob": "Vågig lob"
+ "Wavy lob": "Vågig lob",
+ "Clear Dynamics": "Ta bort dynamik",
+ "Export .fgroom": "Exportera .fgroom",
+ "Export Alembic": "Exportera Alembic",
+ "Export Hair": "Exportera hår",
+ "Hair damping": "Hårdämpning",
+ "Hair Dynamics": "Hårdynamik",
+ "Hair stiffness": "Hårstyvhet",
+ "Settle Hair": "Låt håret falla på plats",
+ "Shake Test": "Skaktest",
+ "Wind": "Vind"
 }

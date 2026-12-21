@@ -2006,5 +2006,15 @@
  "Trim Ends": "修剪发梢",
  "Undercut, swept top": "两侧铲青，顶部侧梳",
  "Undo Groom Edit": "撤销整理",
- "Wavy lob": "波浪锁骨发"
+ "Wavy lob": "波浪锁骨发",
+ "Clear Dynamics": "清除动力学",
+ "Export .fgroom": "导出 .fgroom",
+ "Export Alembic": "导出 Alembic",
+ "Export Hair": "导出头发",
+ "Hair damping": "头发阻尼",
+ "Hair Dynamics": "头发动力学",
+ "Hair stiffness": "头发硬度",
+ "Settle Hair": "让头发自然垂落",
+ "Shake Test": "摇晃测试",
+ "Wind": "风"
 }

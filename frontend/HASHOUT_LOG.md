@@ -1921,3 +1921,11 @@ Skin preset applies a preset once and then reads Custom, since the sliders after
 - logged: v1.52.0 · 2026-12-20
 The 26 hairstyles are a table of the library's ids with English names, translated like every string; None removes the hair. Hair colour and Hair density send set_hairstyle on release; Curl size and Trim amount only set what the Curl and Trim Ends buttons send. Each tool button sends one groom_hair record, so every tool is one undo step and a reshape replays it; Undo Groom Edit is enabled only while there is an edit to take back. The rows sit after Brows and Lashes and stay disabled until the groom library is on the computer.
 
+## formsculpt 1.53.0 · hair dynamics and exports in the Hair rows
+
+### ui/character-hair.ts RUNS, runKey · settle, shake, clear and the two exports
+- refers-to: frontend/src/ui/character-hair.ts :: SLIDERS, RUNS, runKey, HairHost
+- kind: rationale
+- logged: v1.53.0 · 2026-12-20
+Hair stiffness, Hair damping and Wind only set what Settle Hair and Shake Test send (one simulate_hair each, one undo step); Clear Dynamics returns the groomed shape. Export Alembic and Export .fgroom ask the engine for the file as base64 and save it through the window's own save, so the browser engine and the service behave the same; the host now carries note and save for these rows.
+

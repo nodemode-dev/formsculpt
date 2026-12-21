@@ -1,5 +1,5 @@
 import { el, setText } from './dom';
-import type { ObjectSummary } from '../engine/service';
+import { dispatch, type ObjectSummary } from '../engine/service';
 
 /** The groom library's hairstyles by id, with their English names. */
 const STYLES: [string, string][] = [
@@ -37,6 +37,18 @@ const SLIDERS: [string, string, number, number, number][] = [
   ['density', 'Hair density', 5, 100, 35],
   ['curl', 'Curl size', 2, 40, 10],
   ['trim', 'Trim amount', 5, 100, 30],
+  ['stiffness', 'Hair stiffness', 0, 100, 50],
+  ['damping', 'Hair damping', 1, 30, 8],
+  ['wind', 'Wind', 0, 150, 0],
+];
+
+/** Dynamics and export buttons: [key, label]. */
+const RUNS: [string, string][] = [
+  ['settle', 'Settle Hair'],
+  ['shake', 'Shake Test'],
+  ['still', 'Clear Dynamics'],
+  ['abc', 'Export Alembic'],
+  ['fgroom', 'Export .fgroom'],
 ];
 
 /** Grooming tools: [key, label]. */
@@ -55,13 +67,15 @@ type Json = Record<string, any>;
 export interface HairHost {
   run(name: string, args: Record<string, unknown>): Promise<void>;
   active(): ObjectSummary | undefined;
+  note(text: string): void;
+  save(blob: Blob, name: string): void;
 }
 
 /** The Hair rows of the Character section: the hairstyle library, colour and density, and grooming tools that add
  * edit records (curl, trim, gather, soften, lighten tips) or take the last one back. Fixed rows, patched in place. */
 export class HairPanel {
   readonly nodes: HTMLElement[] = [];
-  private host: HairHost = { run: async () => undefined, active: () => undefined };
+  private host: HairHost = { run: async () => undefined, active: () => undefined, note: () => undefined, save: () => undefined };
   private readonly style: HTMLSelectElement;
   private readonly sliders = new Map<string, { range: HTMLInputElement; value: HTMLSpanElement }>();
   private readonly tools = new Map<string, HTMLButtonElement>();
@@ -104,6 +118,31 @@ export class HairPanel {
       grid.append(b);
     }
     this.nodes.push(grid);
+    const runs = el('div', 'add-grid two');
+    for (const [key, label] of RUNS) {
+      const b = el('button', 'btn', label);
+      b.type = 'button';
+      b.disabled = true;
+      b.addEventListener('click', () => void this.runKey(key));
+      this.tools.set(key, b);
+      runs.append(b);
+    }
+    this.nodes.push(runs);
+  }
+
+  private async runKey(key: string): Promise<void> {
+    const o = this.host.active();
+    if (!o?.character || this.busy) return;
+    if (key === 'abc' || key === 'fgroom') {
+      const reply = await dispatch<{ base64: string }>('export_hair', { id: o.id, format: key });
+      if (!reply.ok) return this.host.note(reply.error.message);
+      const bytes = Uint8Array.from(atob(reply.result.base64), (c) => c.charCodeAt(0));
+      this.host.save(new Blob([bytes], { type: 'application/octet-stream' }), `${o.name.replace(/[^A-Za-z0-9_-]+/g, '_') || 'character'}_hair.${key}`);
+      return;
+    }
+    if (key === 'still') return this.send('simulate_hair', { clear: true });
+    const params = { stiffness: this.value('stiffness') / 100, damping: this.value('damping') / 100, wind: this.value('wind') / 100 };
+    this.send('simulate_hair', { test: key, params });
   }
 
   private value(key: string): number {

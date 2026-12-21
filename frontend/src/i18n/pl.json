@@ -2006,5 +2006,15 @@
  "Trim Ends": "Podetnij końce",
  "Undercut, swept top": "Undercut z zaczesaną górą",
  "Undo Groom Edit": "Cofnij ułożenie",
- "Wavy lob": "Falowany lob"
+ "Wavy lob": "Falowany lob",
+ "Clear Dynamics": "Usuń dynamikę",
+ "Export .fgroom": "Eksportuj .fgroom",
+ "Export Alembic": "Eksportuj Alembic",
+ "Export Hair": "Eksportuj włosy",
+ "Hair damping": "Tłumienie włosów",
+ "Hair Dynamics": "Dynamika włosów",
+ "Hair stiffness": "Sztywność włosów",
+ "Settle Hair": "Opuść włosy",
+ "Shake Test": "Test potrząsania",
+ "Wind": "Wiatr"
 }

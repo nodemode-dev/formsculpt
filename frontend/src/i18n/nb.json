@@ -2006,5 +2006,15 @@
  "Trim Ends": "Stuss tuppene",
  "Undercut, swept top": "Undercut med sidekjemmet topp",
  "Undo Groom Edit": "Angre frisering",
- "Wavy lob": "Bølget lob"
+ "Wavy lob": "Bølget lob",
+ "Clear Dynamics": "Fjern dynamikk",
+ "Export .fgroom": "Eksporter .fgroom",
+ "Export Alembic": "Eksporter Alembic",
+ "Export Hair": "Eksporter hår",
+ "Hair damping": "Hårdemping",
+ "Hair Dynamics": "Hårdynamikk",
+ "Hair stiffness": "Hårstivhet",
+ "Settle Hair": "La håret legge seg",
+ "Shake Test": "Ristetest",
+ "Wind": "Vind"
 }

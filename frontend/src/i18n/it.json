@@ -2006,5 +2006,15 @@
  "Trim Ends": "Spunta le punte",
  "Undercut, swept top": "Undercut, sopra laterale",
  "Undo Groom Edit": "Annulla acconciatura",
- "Wavy lob": "Lob mosso"
+ "Wavy lob": "Lob mosso",
+ "Clear Dynamics": "Rimuovi dinamica",
+ "Export .fgroom": "Esporta .fgroom",
+ "Export Alembic": "Esporta Alembic",
+ "Export Hair": "Esporta capelli",
+ "Hair damping": "Smorzamento capelli",
+ "Hair Dynamics": "Dinamica capelli",
+ "Hair stiffness": "Rigidità capelli",
+ "Settle Hair": "Assesta capelli",
+ "Shake Test": "Test di scuotimento",
+ "Wind": "Vento"
 }

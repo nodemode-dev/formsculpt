@@ -2006,5 +2006,15 @@
  "Trim Ends": "끝 다듬기",
  "Undercut, swept top": "언더컷, 넘긴 윗머리",
  "Undo Groom Edit": "손질 되돌리기",
- "Wavy lob": "웨이브 롭"
+ "Wavy lob": "웨이브 롭",
+ "Clear Dynamics": "다이내믹스 해제",
+ "Export .fgroom": ".fgroom 내보내기",
+ "Export Alembic": "Alembic 내보내기",
+ "Export Hair": "머리 내보내기",
+ "Hair damping": "머리 감쇠",
+ "Hair Dynamics": "머리 다이내믹스",
+ "Hair stiffness": "머리 강성",
+ "Settle Hair": "머리 가라앉히기",
+ "Shake Test": "흔들기 테스트",
+ "Wind": "바람"
 }

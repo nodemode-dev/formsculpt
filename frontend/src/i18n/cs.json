@@ -2006,5 +2006,15 @@
  "Trim Ends": "Zastřihnout konečky",
  "Undercut, swept top": "Undercut s přehozeným vrškem",
  "Undo Groom Edit": "Vrátit úpravu vlasů",
- "Wavy lob": "Vlnitý lob"
+ "Wavy lob": "Vlnitý lob",
+ "Clear Dynamics": "Zrušit dynamiku",
+ "Export .fgroom": "Exportovat .fgroom",
+ "Export Alembic": "Exportovat Alembic",
+ "Export Hair": "Exportovat vlasy",
+ "Hair damping": "Tlumení vlasů",
+ "Hair Dynamics": "Dynamika vlasů",
+ "Hair stiffness": "Tuhost vlasů",
+ "Settle Hair": "Usadit vlasy",
+ "Shake Test": "Test zatřesení",
+ "Wind": "Vítr"
 }

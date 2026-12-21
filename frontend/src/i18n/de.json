@@ -2006,5 +2006,15 @@
  "Trim Ends": "Spitzen schneiden",
  "Undercut, swept top": "Undercut mit seitlichem Deckhaar",
  "Undo Groom Edit": "Styling-Schritt zurücknehmen",
- "Wavy lob": "Welliger Lob"
+ "Wavy lob": "Welliger Lob",
+ "Clear Dynamics": "Dynamik entfernen",
+ "Export .fgroom": ".fgroom exportieren",
+ "Export Alembic": "Alembic exportieren",
+ "Export Hair": "Haare exportieren",
+ "Hair damping": "Haardämpfung",
+ "Hair Dynamics": "Haardynamik",
+ "Hair stiffness": "Haarsteifigkeit",
+ "Settle Hair": "Haare fallen lassen",
+ "Shake Test": "Schütteltest",
+ "Wind": "Wind"
 }

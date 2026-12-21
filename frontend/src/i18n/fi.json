@@ -2006,5 +2006,15 @@
  "Trim Ends": "Tasoita latvat",
  "Undercut, swept top": "Undercut, sivulle kammattu päällinen",
  "Undo Groom Edit": "Kumoa muotoilu",
- "Wavy lob": "Laineikas lob"
+ "Wavy lob": "Laineikas lob",
+ "Clear Dynamics": "Poista dynamiikka",
+ "Export .fgroom": "Vie .fgroom",
+ "Export Alembic": "Vie Alembic",
+ "Export Hair": "Vie hiukset",
+ "Hair damping": "Hiusten vaimennus",
+ "Hair Dynamics": "Hiusten dynamiikka",
+ "Hair stiffness": "Hiusten jäykkyys",
+ "Settle Hair": "Asettele hiukset",
+ "Shake Test": "Ravistustesti",
+ "Wind": "Tuuli"
 }
