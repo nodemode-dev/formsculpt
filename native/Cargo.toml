@@ -41,6 +41,9 @@ frg-layers = { path = "../vendor/form3d-0.14.0/crates/frg-layers" }
 frg-look = { path = "../vendor/form3d-0.14.0/crates/frg-look" }
 frg-measure = { path = "../vendor/form3d-0.14.0/crates/frg-measure" }
 frg-mouth = { path = "../vendor/form3d-0.14.0/crates/frg-mouth" }
+frg-photofit = { path = "../vendor/form3d-0.14.0/crates/frg-photofit" }
+frg-tissue = { path = "../vendor/form3d-0.14.0/crates/frg-tissue" }
+frg-toon = { path = "../vendor/form3d-0.14.0/crates/frg-toon" }
 frg-skin = { path = "../vendor/form3d-0.14.0/crates/frg-skin" }
 frg-weights = { path = "../vendor/form3d-0.14.0/crates/frg-weights" }
 serde = { version = "1", features = ["derive"] }

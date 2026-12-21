@@ -14,6 +14,7 @@ This file is the human list: what each component is and why it is there. The ful
 | formvis command registry, menus, palette and interface languages (nodemode-ai) | Apache-2.0 | `frontend/src/ui/{commands,menu,command-palette,i18n}.ts`, `frontend/src/ui/i18n/langs.ts` (adapted) |
 | form3d 0.14.0 pack record (nodemode-ai, from formai-binaries) | Apache-2.0 | `native/form3d.json`, copied unchanged; `setup/form3d.py` fetches the archive it names |
 | form3d-bodies 0.3.0 pack record (nodemode-ai, from formai-binaries) | Apache-2.0 | `native/form3d-bodies.json`, copied unchanged; the engine carries it, `backend/app/services/packs.py` and `setup/form3d_data.py` fetch the archive it names |
+| form3d-anatomy 0.1.0 and form3d-vision 0.1.0 pack records (nodemode-ai, from formai-binaries) | Apache-2.0 | `native/form3d-anatomy.json`, `native/form3d-vision.json`, copied unchanged; the engine carries them and the service fetches the archives they name |
 | form3d-groom 0.1.0 pack record (nodemode-ai, from formai-binaries) | Apache-2.0 | `native/form3d-groom.json`, copied unchanged; the engine carries it, `backend/app/services/packs.py` and `setup/form3d_data.py` fetch the archive it names |
 
 ## Built from the form3d pack
@@ -30,6 +31,9 @@ The rig, skin, body, look, hair and export crates come from form3d 0.14.0 (Apach
 | frg-groom 0.10.0 | Apache-2.0 | hairstyles grown from recipes on the head with their followers and every grooming edit as a replayable record, brows as hair ribbons and lashes as cards with coverage maps, from the form3d-groom styles, and the `.fgroom` reader |
 | frg-hairsim 0.10.0 | Apache-2.0 | hair dynamics: implicit mass-spring guides at 1/120 s with head, body and capsule contact, hair-to-hair contact, wind, balance pins and the shake test (not position-based dynamics; the crate's HASHOUT log holds its patent record) |
 | form3d-export 0.14.0 (with frg-pose and frg-motion, which it links) | Apache-2.0 | the Alembic (Ogawa) writer and hair curves from fibres and guides, written with form3d's own code; the Alembic layout was learned from ogawa-rs (MIT OR Apache-2.0) and the Alembic library's source (BSD-3-Clause) read as format documentation, and neither is copied or linked |
+| frg-photofit 0.12.0 | Apache-2.0 | photo fitting: its own TensorFlow Lite reader runs the form3d-vision face models; the head pose and face basis fit to their landmarks |
+| frg-tissue 0.12.0 | Apache-2.0 | facial tissue (a two-layer cage between the skin and the registered form3d-anatomy skull, driven by muscle cables) and body tissue (soft tissue of nine regions by an implicit Neo-Hookean solve) |
+| frg-toon 0.11.0 | Apache-2.0 | the stylised head: proportions in head heights, eye apertures with eyeballs, nose, ears, neck and a painted mouth |
 | frg-layers 0.6.0 | Apache-2.0 | edit layers on a body (proportions, contours, arm section, shin, back, foot, breasts, glutes) and the moved joints they imply |
 | frg-measure 0.5.0 | Apache-2.0 | the fourteen tape measures, the staged solve to pinned measurements and the fat adjustment with tapes held |
 | frg-core 0.17.1 | Apache-2.0 | the skeleton, joint and skin set types the rig adapter builds |
@@ -59,6 +63,8 @@ The brow, lash and hairstyle library is downloaded the same way when the person 
 
 | Work | License | What it is |
 | --- | --- | --- |
+| BodyParts3D 4.0 skull, © The Database Center for Life Science, converted by NodeAgentc, Inc. | CC-BY-4.0 | `anatomy/skull.f3anat` of form3d-anatomy 0.1.0 (downloaded with Download Skull, `character_pack` library anatomy, or `./formsculpt packs anatomy`): the skull facial tissue is built on. Credit line, shown in Help, About while the pack is on the computer: "BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International". The pack's `NOTICE.md` lists the changes; its landmarks, depths and cables are NodeAgentc, Inc.'s (Apache-2.0) |
+| MediaPipe 0.10.21 face detection (short range) and face landmark models, Copyright Google LLC | Apache-2.0 | `models/*.tflite` of form3d-vision 0.1.0 (downloaded with Download Face Models, `character_pack` library vision, or `./formsculpt packs vision`), unchanged; run by frg-photofit's own reader, which contains no TensorFlow or MediaPipe code. The licence travels in the pack's `licences/MediaPipe-LICENSE` |
 | form3d-groom styles (NodeAgentc, Inc.) | Apache-2.0 | 26 hairstyles, 12 brow and 8 lash styles as `.fgroom` recipes, `library.json`, `groom.json`, `README.md`, `NOTICE.md`; every style is the publisher's own |
 
 ## Distributed with the app

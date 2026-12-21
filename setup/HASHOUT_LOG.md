@@ -77,3 +77,11 @@ Brows and lashes (and, from 1.52.0, hairstyles) are styles in form3d-groom, a 10
 - kind: rationale
 - logged: v1.53.0 · 2026-12-20
 The hair exports of 1.53.0 need form3d-export's Alembic (Ogawa) writer and its hair curves, which arrived in form3d 0.14.0, now packed; it is also the pin the round ends on, so the pin moves here rather than at 1.55.0 (the 1.49.0 entry expected 1.55.0). The record is the packed one byte for byte (`cmp`; it differs from 0.13.0's only in version, archive, form3d-export and form3d-view versions, source commit and the pack's NOTICE hash), and every crate already linked keeps its version. frg-hairsim and form3d-export are added; form3d-export brings frg-pose and frg-motion, so frg-pose's MHR joint limits are now compiled in and NOTICE.md carries their notice and change list as form3d's notice asks. No crates.io dependency is new (the lock adds only the four path crates), so `THIRD-PARTY-NOTICES.txt` is unchanged and `setup/notices.py --check` passes.
+
+## formsculpt 1.54.0 · the anatomy and vision packs
+
+### form3d_data.py RECORDS, character_cmds.rs record_of, read_pack · two more data packs on request
+- refers-to: native/form3d-anatomy.json; native/form3d-vision.json; setup/form3d_data.py :: RECORDS; native/crates/fsc-commands/src/character_cmds.rs :: record_of, read_pack, pack_schema, pack; formsculpt; formsculpt.bat; frontend/src/ui/app-dialogs.ts :: AboutDialog
+- kind: rationale
+- logged: v1.54.0 · 2026-12-20
+Facial tissue needs the form3d-anatomy skull (BodyParts3D, CC BY 4.0, 620 KB) and photo fitting the form3d-vision models (MediaPipe, Apache-2.0, 1.5 MB). Both are fetched exactly like the bodies and the groom library: records copied byte for byte (`cmp`), carried by the engine, downloaded by the service only when the person asks (or `./formsculpt packs anatomy vision`, or `FORM3D_ANATOMY_ARCHIVE` and `FORM3D_VISION_ARCHIVE`), unpacked into the data folder's `packs/`. The skull's licence asks for its credit wherever it is used, so About shows the BodyParts3D credit line while the pack is on the computer; the dialog opens once that is known, so nothing moves after it shows.

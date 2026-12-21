@@ -294,6 +294,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "frg-photofit"
+version = "0.12.0"
+dependencies = [
+ "frg-body",
+ "frg-facesolve",
+ "frg-mouth",
+ "glam 0.34.1",
+ "serde",
+]
+
+[[package]]
 name = "frg-pose"
 version = "0.7.0"
 dependencies = [
@@ -310,6 +321,25 @@ dependencies = [
  "frg-analyze",
  "frg-core",
  "glam 0.34.1",
+]
+
+[[package]]
+name = "frg-tissue"
+version = "0.12.0"
+dependencies = [
+ "frg-body",
+ "frg-facesolve",
+ "glam 0.34.1",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "frg-toon"
+version = "0.11.0"
+dependencies = [
+ "glam 0.34.1",
+ "serde",
 ]
 
 [[package]]
@@ -340,7 +370,10 @@ dependencies = [
  "frg-look",
  "frg-measure",
  "frg-mouth",
+ "frg-photofit",
  "frg-skin",
+ "frg-tissue",
+ "frg-toon",
  "frg-weights",
  "fsc-core",
  "fsc-io",
