@@ -1,6 +1,6 @@
 # formsculpt tools
 
-Generated from the engine's command registry (formsculpt 1.52.0) by `./formsculpt agents sync`; do not edit by hand.
+Generated from the engine's command registry (formsculpt 1.53.0) by `./formsculpt agents sync`; do not edit by hand.
 
 ## Contents
 
@@ -14,7 +14,7 @@ Generated from the engine's command registry (formsculpt 1.52.0) by `./formsculp
 - Sculpting: `sculpt_stroke`, `brush_reach`, `alpha_load`, `vdm_stamp`, `vdm_capture`
 - Files: `send_to_substance`, `substance_sync`, `save_project`, `open_project`, `import_mesh`, `export_mesh`, `bridge_send`, `bridge_sync`, `gof_send`, `link_pull`, `link_push`, `print_check`, `set_real_size`
 - Rigging: `create_rig`, `get_rig`, `delete_rig`, `auto_weights`, `paint_weights`, `smooth_weights`, `mirror_weights`, `normalize_weights`, `set_skinning`, `reset_pose`, `joint_weights`
-- Characters: `character_pack`, `list_body_controls`, `add_character`, `set_body_shape`, `get_character`, `detach_character`, `body_measurements`, `pin_measurement`, `adjust_fat`, `export_measurements`, `edit_body_layers`, `blend_bodies`, `list_face_markers`, `drag_face_marker`, `face_precision`, `fair_face`, `set_expression`, `edit_jaw`, `reset_face`, `add_eyes`, `set_eye_material`, `iris_palette`, `set_gaze`, `generate_eye_motion`, `set_mouth`, `set_lips`, `export_lip_maps`, `set_brows`, `set_lashes`, `list_groom_styles`, `set_hairstyle`, `groom_hair`, `set_skin`, `set_makeup`, `export_look`
+- Characters: `character_pack`, `list_body_controls`, `add_character`, `set_body_shape`, `get_character`, `detach_character`, `body_measurements`, `pin_measurement`, `adjust_fat`, `export_measurements`, `edit_body_layers`, `blend_bodies`, `list_face_markers`, `drag_face_marker`, `face_precision`, `fair_face`, `set_expression`, `edit_jaw`, `reset_face`, `add_eyes`, `set_eye_material`, `iris_palette`, `set_gaze`, `generate_eye_motion`, `set_mouth`, `set_lips`, `export_lip_maps`, `set_brows`, `set_lashes`, `list_groom_styles`, `set_hairstyle`, `groom_hair`, `simulate_hair`, `export_hair`, `set_skin`, `set_makeup`, `export_look`
 - Masking: `mask_invert`, `mask_clear`, `mask_blur`, `mask_sharpen`, `mask_cavity`, `mask_by_color`, `mask_grow`, `mask_topology`, `mask_shape`, `mask_by_group`, `extract_mask`, `extrude_mask`, `inset_mask`
 - Face groups: `group_from_mask`, `group_from_outline`, `group_paint`, `group_auto`, `group_clear`, `hide_faces`, `hide_shape`
 - Layers: `layer_add`, `surface_noise`, `layer_select`, `layer_set_strength`, `layer_delete`, `layer_apply`, `layer_set`, `layer_offset`, `layer_bake`, `layer_extract`
@@ -1401,6 +1401,28 @@ Apply one grooming edit to a Character's hair (sculpt, part, shape, cut, scissor
 - `edit`: object; One frg-groom edit record, tagged by op: sculpt, part, shape, cut (a sweep path and radius in the head frame, metres), scissors, trim {amount 0 to 1}, curl {curl: {radius, frequency, phase, ramp}, variance, seed}, tint {zone: root|mid|tip|accent|all, colour, amount}, untint, pin, hold, root_length, refine {thickness, gather, soften, stagger}, blend, fit, group, followers, colour {pigment, tip_lighten, grey}. Each takes an optional select (brush, group, section, guides, invert).
 - `id`: integer; range 1 to inf; Character object id; the active object when omitted.
 - `undo_last`: boolean; default false; Take back the last grooming edit instead.
+
+## simulate_hair
+
+Run hair dynamics on a Character's groomed hair (frg-hairsim: implicit mass-spring guides at 1/120 s with head, body and capsule contact, hair-to-hair contact, wind and balance pins): settle under gravity or the shake test, keeping the end state; or clear it. One undo step, with the last step's stretch, penetration and tip measures.
+
+- `clear`: boolean; default false; Take the dynamics away: the hair goes back to its groomed shape.
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `params`: object; frg-hairsim settings: inertia (0 to 2.5), stiffness (0 to 1), damping (0.01 to 0.3), wind (0 to 1.5), wind_direction, wind_frequency (Hz), gravity, balance (0 to 1), friction, contact (0 to 1).
+- `seconds`: number; default 2; range 0.1 to 10
+- `shake`: object; The shake test: amplitude (degrees), frequency (Hz), duration, axis, sway (m), settle (s).
+- `test`: string (settle | shake); default "settle"; settle: the hair falls and comes to rest under gravity (and wind) for seconds; shake: the scripted shake test (the head turns back and forth, then holds), ending at rest.
+
+## export_hair
+
+Export a Character's hair as it stands: an Alembic (.abc) archive of curves (every strand or the guides) with width, colour, lock and root UV, or a .fgroom file with the recipe, every grooming edit and the solved guides.
+
+- `curves`: string (fibres | guides); default "fibres"; For abc: every drawn strand, or the guides only.
+- `format`: string (abc | fgroom); default "abc"; abc: an Alembic (Ogawa) archive of linear curves with width, colour, lock and root UV, for other DCC tools and renderers; fgroom: form3d's own groom file with the recipe, every grooming edit and the solved guides.
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `path`: string; Write the file here (.abc or .fgroom); returned as base64 when omitted.
+
+Note: safe to repeat.
 
 ## set_skin
 

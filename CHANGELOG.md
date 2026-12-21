@@ -2,6 +2,20 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.53.0 · 2026-12-21
+
+Hair dynamics, and hair to Alembic and .fgroom.
+
+### Added
+
+- Hair dynamics: Settle Hair lets the groomed hair fall into place under gravity and wind, touching the head, shoulders and back instead of passing through them; Shake Test shakes the head and lets the hair come to rest. Hair stiffness, damping and wind set it; the result is kept and worked out again after a reshape or a grooming step, and Clear Dynamics returns the groomed shape.
+- Export Alembic writes every strand (or the guides) as curves with width, colour, lock and root coordinates; Export .fgroom writes the whole groom with its style, every step and the solved guides.
+- For agents and scripts: `simulate_hair` (with its stretch, penetration and tip measures) and `export_hair`.
+
+### Changed
+
+- form3d is pinned at 0.14.0; the engine links frg-hairsim and form3d-export from it, and carries the Momentum Human Rig joint limits notice that comes with form3d-export.
+
 ## 1.52.0 · 2026-12-21
 
 Hair: the 26 hairstyles of the groom library grown on every Character's own head, and grooming tools.
