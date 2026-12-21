@@ -1,6 +1,6 @@
 # formsculpt tools
 
-Generated from the engine's command registry (formsculpt 1.55.1) by `./formsculpt agents sync`; do not edit by hand.
+Generated from the engine's command registry (formsculpt 1.56.0) by `./formsculpt agents sync`; do not edit by hand.
 
 ## Contents
 
@@ -44,8 +44,10 @@ Render the scene to a PNG and return it, so you can see the model: drawn on the 
 - `bounces`: integer; default 4; range 1 to 8; Path render: how many times light may bounce.
 - `contrast`: number; default 1; range 0.25 to 2.5; Path render grade: contrast about mid grey (1 as rendered).
 - `denoise`: boolean; default false; Path render: smooth the noise with an edge-aware filter guided by the surfaces' normals, depth and colour, keeping edges and painted detail sharp; away from edges 32 samples denoised are about as clean as 128 without it. The beauty pass only.
+- `distance`: number; range 0 to inf; With target: the eye's distance from it.
 - `exposure`: number; default 1; range 0 to 16; Path render grade: a multiplier on the light (2 is a stop brighter).
 - `focus`: number; range 0 to inf; Path render: distance from the camera that stays sharp, in world units; the framed centre when omitted.
+- `fov_deg`: number; default 40; range 5 to 120; With target: the window's vertical field of view; the picture shows what that view shows at that distance.
 - `frame`: string (all | active); default "all"; Fit the camera to all drawn objects or to the active one (others still drawn).
 - `height`: integer; default 640; range 64 to 4096
 - `ids`: array of integer; Only these objects; every visible object when omitted.
@@ -60,6 +62,7 @@ Render the scene to a PNG and return it, so you can see the model: drawn on the 
 - `smooth`: integer; default 0; range 0 to 3; Dynamic subdivision: draw each object Loop-subdivided this many levels (the window's Smooth preview); the meshes are not changed.
 - `smooth_shading`: boolean; default true; Shade smooth (normals blended across faces) or, when false, faceted, so the topology shows; an object's own smooth_shading (set_material) wins over this unless it is auto.
 - `sun`: boolean; default true; Path render: keep the window's key light.
+- `target`: array of number; With distance: look at this point from yaw and pitch, as the window's camera does, instead of fitting a frame.
 - `temperature`: number; default 0; range -1 to 1; Path render grade: white balance, negative cooler, positive warmer.
 - `tone`: string (reinhard | aces | none | agx | neutral); default "reinhard"; Path render: how light is brought to the screen. reinhard is soft; aces filmic and contrasty; agx keeps hot colours from skewing, fading them toward white as film does; neutral keeps base colours almost exact and only compresses highlights; none clips.
 - `view`: string (three_quarter | front | back | right | left | top | bottom); default "three_quarter"; Camera direction; three_quarter is front-right and a little above, as the window opens. Front looks along -z.
@@ -1309,11 +1312,11 @@ Turn a Character's eyes by yaw and pitch, each eye on its own, or toward a scene
 
 - `id`: integer; range 1 to inf; Character object id (or one of its eyes); the active object when omitted.
 - `left`: array of number
-- `pitch`: number; range -35 to 35; Degrees up, both eyes.
+- `pitch`: number; range -25 to 25; Degrees up, both eyes; within 25.
 - `preview`: boolean; default false; Move the eyes for a preview only: no undo step and the kept gaze stays, so a later preview call with it puts them back.
 - `right`: array of number
 - `target`: array of number; A scene point both eyes turn to (each eye on its own line, so near points converge).
-- `yaw`: number; range -45 to 45; Degrees toward the character's left, both eyes.
+- `yaw`: number; range -30 to 30; Degrees toward the character's left, both eyes; the cornea stays behind the lids within 30.
 
 ## generate_eye_motion
 

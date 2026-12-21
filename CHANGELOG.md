@@ -2,6 +2,29 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.56.0 · 2026-12-21
+
+Fixes from the character round's review.
+
+### Fixed
+
+- Eyes show their iris, pupil and glossy cornea in the viewport whichever object is selected, in the preview render and in the path render; the lash cards show as lashes instead of dark wedges, and the stylised head's painted mouth shows in renders. Every object with a painted texture now draws it everywhere.
+- Eyes on the Momentum Human Rig look through the middle of the lids' opening, with an iris and cornea of an eye's own size; Look left and Look up turn up to 30 and 25 degrees, where the cornea stays behind the lids (it passed over the lid at 40). At the inner corner that body's own closed surface still shows beside the eyeball.
+- Path render renders what the window shows, from its own camera.
+- Preview Eye Motion no longer freezes the window: each pose sends only the eyes that moved, their textures stay on the GPU, and the next pose waits until the last is drawn, so a slow computer plays fewer poses.
+- Add Character and Add Stylised Head frame what they add; the stylised head stands beside the scene instead of inside a Character.
+- Show tapes draws the tapes at once; precision handles are drawn as small squares with the face markers.
+- Labels and button names in the Character section fit their rows and buttons in every language, the MetaHuman DNA buttons no longer cover the DNA mesh row, the face hint shows whole, the blank band under the lashes is gone, and the panel no longer scrolls sideways in German.
+- A grooming step pressed while another runs waits its turn, and its button shows it is busy.
+- Fit Photo says how well the face fitted, or why it could not; a refused MetaHuman DNA file is reported next to the DNA rows, in the window's language.
+- The face muscle list shows the muscles' anatomical names and sides.
+- The lip colour fades out at the lip border instead of stopping at the mesh's edges.
+- The README and manual call the body blend's pad a triangle, as it is.
+
+### Changed
+
+- `get_view` takes `target`, `distance` and `fov_deg` to render from a camera; `set_gaze` takes yaw up to 30 and pitch up to 25; `list_face_markers` lists the precision handles; the scene summary gives `texture_revision`.
+
 ## 1.55.1 · 2026-12-21
 
 A fix release for the character round's checks.
