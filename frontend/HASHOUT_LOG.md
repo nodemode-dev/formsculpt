@@ -1897,3 +1897,11 @@ The engine's eleven rig commands reach the window through the catalogue like eve
 2. The palette pad is the engine's own palette (iris_palette, fetched once as a PNG, sRGB encoded from frg-look's linear colours) drawn as an SVG image with two ring markers; a click sets the iris's main colour at that place, a Shift-click the second, so the window never recomputes the palette. Pattern, colour spread, seven sliders (shown as whole numbers, scaled back to the schema's units) and the seed each send one set_eye_material.
 3. Preview Eye Motion asks generate_eye_motion for six seconds at 12 frames a second with the iris seed, then turns the eyes frame by frame with preview gaze calls on their timestamps and puts the kept gaze back at the end, so the undo history is untouched; the button reads Playing... meanwhile and the rows stay disabled.
 
+## formsculpt 1.50.0 · mouth, lips, brows and lashes in the Character section
+
+### ui/character-parts.ts PartsPanel · four groups of fixed rows
+- refers-to: frontend/src/ui/character-parts.ts :: PartsPanel, BROWS, LASHES, SLIDERS, PICKS, paint, fetchGroom; frontend/src/ui/character-panel.ts :: parts, partsState, sync
+- kind: rationale
+- logged: v1.50.0 · 2026-12-20
+The rows sit in their own class after the Eyes rows and read the parts part of the get_character reply the panel already fetches. Brow and lash styles are listed from tables of the library's ids with English names, so their names go through the translation tables (the library's own names are data); choosing None removes the part. Download Groom Library stays disabled once the library is on the computer; the style lists stay disabled until it is. Sliders and the lip colour send one command each (the colour input shows sRGB, converted to the linear colour the engine keeps), and a slider of a part that does not exist yet stays disabled at its default.
+

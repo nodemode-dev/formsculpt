@@ -2,6 +2,7 @@ import { el, setAttr, setText } from './dom';
 import { dispatch, type ObjectSummary } from '../engine/service';
 import { t } from './i18n';
 import { EyesPanel } from './character-eyes';
+import { PartsPanel } from './character-parts';
 
 /** The body sliders' English names by lowercased id (the pack's own names, Frame said as Skeletal frame because
  * the window already uses Frame for the view), shown and translated here. */
@@ -303,11 +304,14 @@ export class CharacterPanel {
   private measured: Measured | null = null;
   private readonly eyes = new EyesPanel();
   private eyesState: Json | null = null;
+  private readonly parts = new PartsPanel();
+  private partsState: Json | null = null;
 
   /** The scene view the section acts through, given once it exists (the shell is built first). */
   attach(host: CharacterHost): void {
     this.host = host;
     this.eyes.attach(host);
+    this.parts.attach(host);
   }
 
   constructor(private readonly tapeLines: SVGPathElement, private readonly markerDots: SVGPathElement) {
@@ -573,7 +577,7 @@ export class CharacterPanel {
     this.needCharacter.push(resetFace);
     faceGrid.append(resetFace);
     this.nodes.push(faceGrid);
-    this.nodes.push(...this.eyes.nodes);
+    this.nodes.push(...this.eyes.nodes, ...this.parts.nodes);
   }
 
   /** With Edit face on: a press within 8 pixels of a marker drags it (Shift: in depth), and a Ctrl-press on the
@@ -886,10 +890,11 @@ export class CharacterPanel {
       this.layers = {};
       this.pad = {};
       if (on && o) {
-        const reply = await dispatch<{ sliders: Record<string, number> | null; layers: Json | null; blend: { self: Json; donors: { weights: Json }[] } | null; face: Partial<FaceState> | null; eyes: Json | null }>('get_character', { id: o.id });
+        const reply = await dispatch<{ sliders: Record<string, number> | null; layers: Json | null; blend: { self: Json; donors: { weights: Json }[] } | null; face: Partial<FaceState> | null; eyes: Json | null; parts: Json | null }>('get_character', { id: o.id });
         if (this.shownFor !== key) return;
         values = (reply.ok && reply.result.sliders) || {};
         this.eyesState = reply.ok ? reply.result.eyes : null;
+        this.partsState = reply.ok ? reply.result.parts : null;
         this.layers = (reply.ok && reply.result.layers) || {};
         const face = reply.ok ? reply.result.face : null;
         this.face = { expression: face?.expression ?? {}, jaw: face?.jaw ?? {}, fair: face?.fair ?? 0 };
@@ -905,6 +910,7 @@ export class CharacterPanel {
       if (!on) {
         this.face = { expression: {}, jaw: {}, fair: 0 };
         this.eyesState = null;
+        this.partsState = null;
       }
       this.paintLayers();
       this.paintPad();
@@ -920,6 +926,7 @@ export class CharacterPanel {
     await this.syncMeasures(o, on);
     await this.syncMarkers(o, on);
     await this.eyes.sync(o, on, this.eyesState as Parameters<EyesPanel['sync']>[2]);
+    await this.parts.sync(o, on, this.partsState);
     this.paintStatus();
   }
 }
