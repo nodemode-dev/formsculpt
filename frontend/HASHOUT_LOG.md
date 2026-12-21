@@ -1905,3 +1905,11 @@ The engine's eleven rig commands reach the window through the catalogue like eve
 - logged: v1.50.0 · 2026-12-20
 The rows sit in their own class after the Eyes rows and read the parts part of the get_character reply the panel already fetches. Brow and lash styles are listed from tables of the library's ids with English names, so their names go through the translation tables (the library's own names are data); choosing None removes the part. Download Groom Library stays disabled once the library is on the computer; the style lists stay disabled until it is. Sliders and the lip colour send one command each (the colour input shows sRGB, converted to the linear colour the engine keeps), and a slider of a part that does not exist yet stays disabled at its default.
 
+## formsculpt 1.51.0 · Skin and Makeup rows
+
+### ui/character-look.ts LookPanel · preset, skin sliders, makeup layers and the look record
+- refers-to: frontend/src/ui/character-look.ts :: LookPanel, PRESETS, KINDS, SKIN, LABELS, exportLook, sync; frontend/src/ui/character-panel.ts :: look, lookState
+- kind: rationale
+- logged: v1.51.0 · 2026-12-20
+Skin preset applies a preset once and then reads Custom, since the sliders after it change the pigment away from it. Seven sliders cover what a person reaches for (melanin, blood, flush, sun, freckles, skin oil, subsurface); agents reach every frg-look field through set_skin. A makeup layer is built from the kind, colour (shown sRGB, sent linear) and opacity rows and added on top with Add Layer; the layers in order show as one translated line under the buttons. Export Look saves the look record as JSON through the window's own save, for FormShot.
+
