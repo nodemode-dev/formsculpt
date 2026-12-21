@@ -2,6 +2,21 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.47.0 · 2026-12-21
+
+Body layers and body blend: edits on top of the sliders that survive posing, and bodies mixed by region on a radial pad.
+
+### Added
+
+- Body layers on a Character: segment length, width and depth (a longer segment moves its joints), landmark shifts, contours, arm section, shin relief, back surface, foot profile, and breasts and glutes, all in bind space so they survive posing and moving the sliders, with Keep height. The Character section has the common ones; `edit_body_layers` reaches all of them.
+- Body blend: mix up to two other Characters on the same base into one by region (head, torso, arms, legs) on a radial pad; the mix is projected back onto the body's own values, and the character's own sliders keep working on its share.
+- For agents and scripts: `edit_body_layers` and `blend_bodies`; `get_character` now also gives pins, fat, layers and the blend.
+
+### Changed
+
+- A Character's skeleton now comes from its own evaluation (moved by any layers), so joints and body always agree.
+- The engine links frg-layers from form3d 0.9.0.
+
 ## 1.46.0 · 2026-12-21
 
 Measurements: tape measures on every Character, pins that hold while you shape, a fat adjustment and CSV.
