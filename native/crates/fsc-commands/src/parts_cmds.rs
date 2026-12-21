@@ -98,12 +98,60 @@ pub(crate) struct Hair {
     pub density: f32,
     pub edits: Vec<frg_groom::Edit>,
     pub object: ObjectId,
+    pub dynamics: Option<Dynamics>,
 }
 
 impl Default for Hair {
     fn default() -> Self {
-        Hair { style: String::new(), melanin: None, density: density_default(), edits: Vec::new(), object: 0 }
+        Hair { style: String::new(), melanin: None, density: density_default(), edits: Vec::new(), object: 0, dynamics: None }
     }
+}
+
+/// A run of frg-hairsim on the groomed guides: its settings and the test, settling under gravity for `seconds`
+/// (with wind if set) or the scripted shake test, whose end state the hair takes.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Dynamics {
+    pub params: frg_hairsim::Params,
+    pub test: String,
+    pub seconds: f32,
+    #[serde(default)]
+    pub shake: frg_hairsim::Shake,
+}
+
+/// Runs the dynamics on a groom against the head's fields and body capsules; the guides take the end state, and
+/// the reports of the last step come back.
+fn simulate(groom: &frg_groom::Groom, head: &Head, d: &Dynamics) -> (frg_groom::Groom, frg_hairsim::Report) {
+    // The last run is kept by what went into it (the groom, the head's anchors and the settings), so the command,
+    // the regrow it triggers and an export right after share one simulation.
+    static LAST: std::sync::Mutex<Option<(String, frg_groom::Groom, frg_hairsim::Report)>> = std::sync::Mutex::new(None);
+    let key = format!("{}|{:?}|{}", serde_json::to_string(groom).unwrap_or_default(), head.anchors, serde_json::to_string(d).unwrap_or_default());
+    if let Some((k, g, r)) = LAST.lock().ok().and_then(|l| l.clone()) {
+        if k == key {
+            return (g, r);
+        }
+    }
+    let out = run_dynamics(groom, head, d);
+    if let Ok(mut l) = LAST.lock() {
+        *l = Some((key, out.0.clone(), out.1));
+    }
+    out
+}
+
+fn run_dynamics(groom: &frg_groom::Groom, head: &Head, d: &Dynamics) -> (frg_groom::Groom, frg_hairsim::Report) {
+    let colliders = frg_hairsim::Colliders { head: Some(&head.field), body: Some(&head.body), capsules: &head.capsules };
+    let mut sim = frg_hairsim::Sim::new(groom, d.params.clamped());
+    let base = frg_hairsim::HeadPose::default();
+    let report = if d.test == "shake" {
+        d.shake.run(&mut sim, &base, &colliders).last().copied().unwrap_or_default()
+    } else {
+        let steps = (d.seconds.clamp(0.1, 10.0) / frg_hairsim::DT).ceil() as usize;
+        let mut last = frg_hairsim::Report::default();
+        for _ in 0..steps {
+            last = sim.step(base, &colliders, Vec3::ZERO);
+        }
+        last
+    };
+    (sim.posed(groom), report)
 }
 
 /// The groom a character's hair state makes on `head`: the style's recipe grown, its own edits and ours replayed,
@@ -118,7 +166,22 @@ pub(crate) fn groom_of(hair: &Hair, head: &Head) -> Result<frg_groom::Groom, Com
     if let Some(m) = hair.melanin {
         groom.pigment.melanin = m.clamp(0.0, 1.0);
     }
+    if let Some(d) = &hair.dynamics {
+        groom = simulate(&groom, head, d).0;
+    }
     Ok(groom)
+}
+
+/// The head a character's hair grows on, and the head joint's rest world position (scene units) it is placed by.
+fn hair_head(s: &mut Session, id: ObjectId) -> Result<(Head, f32), CommandError> {
+    let c = character_of(s.scene.get(id).expect("checked"))?.clone();
+    let m = model(s, &c.base)?;
+    let t = table(s)?;
+    let k = units(s);
+    let sh = shaped(&m, &t, &c)?;
+    let kit = if c.face.is_empty() { None } else { Some(crate::face_cmds::kit(s, &c.base, &m)?) };
+    let made = make(&m, &sh, k, kit.as_deref())?;
+    Ok((Head::from_body(&m, &made.evaluated).map_err(failed)?, k))
 }
 
 /// The groom's fibres as thin ribbons facing out from the head, in scene units on the rest body.
@@ -547,6 +610,104 @@ pub(crate) fn groom_hair(s: &mut Session, args: &Value) -> Result<Value, Command
     edits.push(keep(s, id, "Groom Hair", &parts));
     s.history.push(Edit::Many { label: "Groom Hair".into(), edits });
     Ok(json!({"id": id, "edits": hair.edits.len()}))
+}
+
+pub(crate) fn dynamics_schema() -> Value {
+    id_schema(json!({
+        "test": {"type": "string", "enum": ["settle", "shake"], "default": "settle", "description": "settle: the hair falls and comes to rest under gravity (and wind) for seconds; shake: the scripted shake test (the head turns back and forth, then holds), ending at rest."},
+        "seconds": {"type": "number", "minimum": 0.1, "maximum": 10, "default": 2},
+        "params": {"type": "object", "description": "frg-hairsim settings: inertia (0 to 2.5), stiffness (0 to 1), damping (0.01 to 0.3), wind (0 to 1.5), wind_direction, wind_frequency (Hz), gravity, balance (0 to 1), friction, contact (0 to 1)."},
+        "shake": {"type": "object", "description": "The shake test: amplitude (degrees), frequency (Hz), duration, axis, sway (m), settle (s)."},
+        "clear": {"type": "boolean", "default": false, "description": "Take the dynamics away: the hair goes back to its groomed shape."}
+    }))
+}
+
+/// Runs hair dynamics (frg-hairsim: implicit mass-spring guides with head, body and capsule contact, hair-to-hair
+/// contact, wind and balance pins) on a Character's groomed hair and keeps the end state; the run is kept with the
+/// hair, so a reshape simulates again. One undo step, with the last step's measures.
+pub(crate) fn simulate_hair(s: &mut Session, args: &Value) -> Result<Value, CommandError> {
+    let started = std::time::Instant::now();
+    let id = target(s, args)?;
+    let mut parts = parts_of(character_of(s.scene.get(id).expect("checked"))?);
+    let mut hair = parts.hair.clone().ok_or_else(|| CommandError::new("no_hair", format!("Character {id} has no hair; set_hairstyle grows a style")))?;
+    let mut report = Value::Null;
+    if args.get("clear").and_then(Value::as_bool).unwrap_or(false) {
+        hair.dynamics = None;
+    } else {
+        let mut d = hair.dynamics.clone().unwrap_or(Dynamics { params: frg_hairsim::Params::default(), test: "settle".into(), seconds: 2.0, shake: frg_hairsim::Shake::default() });
+        d.params = merged(&d.params, args.get("params"), "dynamics")?.clamped();
+        d.shake = merged(&d.shake, args.get("shake"), "shake")?;
+        if let Some(t) = args.get("test").and_then(Value::as_str) {
+            if t != "settle" && t != "shake" {
+                return Err(bad("test is settle or shake"));
+            }
+            d.test = t.to_string();
+        }
+        if let Some(x) = args.get("seconds").and_then(Value::as_f64) {
+            d.seconds = (x as f32).clamp(0.1, 10.0);
+        }
+        let (head, _) = hair_head(s, id)?;
+        let mut still = hair.clone();
+        still.dynamics = None;
+        let groomed = groom_of(&still, &head)?;
+        let (_, r) = simulate(&groomed, &head, &d);
+        report = json!(r);
+        hair.dynamics = Some(d);
+    }
+    parts.hair = Some(hair);
+    let mut edits = Vec::new();
+    let grown = grow(s, id, &parts, &[5])?;
+    install(s, id, grown, &mut parts, &mut edits)?;
+    edits.push(keep(s, id, "Hair Dynamics", &parts));
+    s.history.push(Edit::Many { label: "Hair Dynamics".into(), edits });
+    Ok(json!({"id": id, "report": report, "dynamics": parts.hair.as_ref().and_then(|h| h.dynamics.as_ref()).map(|d| json!({"test": d.test, "seconds": d.seconds, "params": d.params})), "ms": started.elapsed().as_millis()}))
+}
+
+pub(crate) fn export_hair_schema() -> Value {
+    id_schema(json!({
+        "format": {"type": "string", "enum": ["abc", "fgroom"], "default": "abc", "description": "abc: an Alembic (Ogawa) archive of linear curves with width, colour, lock and root UV, for other DCC tools and renderers; fgroom: form3d's own groom file with the recipe, every grooming edit and the solved guides."},
+        "curves": {"type": "string", "enum": ["fibres", "guides"], "default": "fibres", "description": "For abc: every drawn strand, or the guides only."},
+        "path": {"type": "string", "description": "Write the file here (.abc or .fgroom); returned as base64 when omitted."}
+    }))
+}
+
+/// Exports a Character's hair as it stands (groomed, and simulated if it is): Alembic curves or a .fgroom file.
+pub(crate) fn export_hair(s: &mut Session, args: &Value) -> Result<Value, CommandError> {
+    let id = target(s, args)?;
+    let parts = parts_of(character_of(s.scene.get(id).expect("checked"))?);
+    let hair = parts.hair.clone().ok_or_else(|| CommandError::new("no_hair", format!("Character {id} has no hair; set_hairstyle grows a style")))?;
+    let format = args.get("format").and_then(Value::as_str).unwrap_or("abc");
+    let (head, _) = hair_head(s, id)?;
+    let groom = groom_of(&hair, &head)?;
+    let name = s.scene.get(object_of(&parts, 5)).map_or_else(|| "Hair".to_string(), |o| o.name.clone());
+    let (bytes, ext, count) = match format {
+        "abc" => {
+            let curves = if args.get("curves").and_then(Value::as_str) == Some("guides") {
+                form3d_export::curves_from_guides(&groom, head.origin)
+            } else {
+                let f = frg_groom::fibres(&groom, Some(&head.scalp), &frg_groom::FibreOptions { samples: 16, lod: hair.density.clamp(0.05, 1.0), guides: false });
+                form3d_export::curves_from_fibres(&name, &f, head.origin)
+            };
+            let n = curves.curves.len();
+            (form3d_export::alembic(&curves).map_err(failed)?, "abc", n)
+        }
+        "fgroom" => {
+            let file = style_file("hair", &hair.style)?;
+            let mut edits = file.edits.clone();
+            edits.extend(hair.edits.iter().cloned());
+            let out = GroomFile { name: name.clone(), description: format!("{} groomed in FormSculpt", file.name), kind: frg_groom::Kind::Hair, recipe: file.recipe, edits, groom: Some(groom.clone()), ..Default::default() };
+            (out.to_bytes().map_err(failed)?, "fgroom", groom.guides.len())
+        }
+        _ => return Err(bad("format is abc or fgroom")),
+    };
+    if let Some(path) = args.get("path").and_then(Value::as_str) {
+        if !path.to_ascii_lowercase().ends_with(&format!(".{ext}")) {
+            return Err(bad(format!("this export is written as a .{ext} file")));
+        }
+        std::fs::write(path, &bytes).map_err(|e| CommandError::new("io_failed", format!("could not write {path}: {e}")))?;
+        return Ok(json!({"id": id, "path": path, "bytes": bytes.len(), "curves": count, "format": format}));
+    }
+    Ok(json!({"id": id, "format": format, "curves": count, "bytes": bytes.len(), "base64": base64::Engine::encode(&base64::engine::general_purpose::STANDARD, &bytes)}))
 }
 
 fn merge(into: &mut Value, from: &Value) {
