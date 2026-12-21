@@ -308,8 +308,10 @@ pub(crate) fn markers(s: &mut Session, args: &Value) -> Result<Value, CommandErr
     let marks: Vec<Value> = k.face.landmarks.iter().map(|l| json!({"name": l.name, "vertex": l.vertex, "position": o.mesh.positions.get(l.vertex as usize)})).collect();
     let controls: Vec<Value> = k.rig.as_ref().map(|r| r.controls().iter().map(|c| json!({"id": c.id, "group": c.group, "side": c.side})).collect()).unwrap_or_default();
     let jaw: Vec<Value> = JAW_LIMITS.iter().map(|(n, lo, hi)| json!({"name": n, "min": lo, "max": hi})).collect();
+    let state = state_of(&c.face)?;
+    let handles: Vec<Value> = state.handles.iter().enumerate().map(|(i, h)| json!({"handle": i, "vertex": h.vertex, "position": o.mesh.positions.get(h.vertex as usize), "radius_mm": h.radius_mm, "offset_mm": h.offset_mm})).collect();
     Ok(json!({
-        "id": id, "markers": marks, "basis": k.face.basis.source, "basis_columns": k.face.basis.columns.len(),
+        "id": id, "markers": marks, "handles": handles, "basis": k.face.basis.source, "basis_columns": k.face.basis.columns.len(),
         "controls": controls, "poses": frg_facesolve::pose_names(), "jaw": jaw, "face": summary(&state_of(&c.face)?)
     }))
 }

@@ -713,7 +713,7 @@ fn region_arg(v: Option<&Value>, default: f32) -> Result<[f32; 4], CommandError>
     }
 }
 
-/// Mixes other Characters' bodies into this one by region (the three corners of the window's radial pad are the
+/// Mixes other Characters' bodies into this one by region (the three corners of the window's triangle pad are the
 /// character and two donors). One undo step.
 pub(crate) fn blend(s: &mut Session, args: &Value) -> Result<Value, CommandError> {
     let id = target(s, args)?;

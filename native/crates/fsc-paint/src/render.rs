@@ -12,6 +12,17 @@ pub struct RenderObject<'a> {
     pub active: bool,
     /// Blend, opacity, transmission and ior, which the path render follows (the preview draws every object opaque).
     pub material: fsc_core::Material,
+    /// The object's painted texture, drawn through the mesh's per-corner UVs in place of its vertex paint.
+    pub texture: Option<&'a fsc_core::Texture>,
+}
+
+impl RenderObject<'_> {
+    /// The paint at barycentric weights `w` on triangle `t`: the texture through the corner UVs when there is one.
+    fn textured(&self, t: usize, w: [f32; 3]) -> Option<fsc_core::Paint> {
+        let tex = self.texture?;
+        let uv = self.mesh.uvs.get(3 * t..3 * t + 3)?;
+        Some(tex.sample([0, 1].map(|c| uv[0][c] * w[0] + uv[1][c] * w[1] + uv[2][c] * w[2])))
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -88,6 +99,16 @@ struct Camera {
     fwd: Vec3,
     tan: f32,
     aspect: f32,
+}
+
+/// The frame that puts the camera on `target` showing what a camera `distance` away with vertical field of view
+/// `fov` shows, for a picture of `aspect` (width over height): the window's own view in a render.
+pub fn frame_for(target: Vec3, distance: f32, fov: f32, aspect: f32) -> Aabb {
+    let tan = (FOV * 0.5).tan();
+    let fit = if aspect < 1.0 { (tan * aspect).atan() } else { FOV * 0.5 };
+    let ours = distance * (fov * 0.5).tan() / tan;
+    let half = ours * fit.sin() / 1.05 / 3f32.sqrt();
+    Aabb { min: target - Vec3::splat(half), max: target + Vec3::splat(half) }
 }
 
 impl Camera {
@@ -210,7 +231,11 @@ fn shade(cam: &Camera, s: &Sample, objects: &[RenderObject], shading_in: Shading
     if n.dot(v) < 0.0 {
         n = -n;
     }
-    let painted = !o.mesh.paint.is_empty();
+    let textured = o.textured(s.triangle as usize, s.bary);
+    if let Some(t) = textured {
+        paint = t;
+    }
+    let painted = textured.is_some() || !o.mesh.paint.is_empty();
     let shading = match shading_in {
         Shading::Groups => Shading::named("clay").expect("clay exists"),
         other => other,
@@ -396,7 +421,9 @@ fn surface(o: &RenderObject, h: &fsc_core::Hit) -> (Vec3, Vec3, [f32; fsc_core::
     let [a, b, c] = o.mesh.triangle(h.triangle as usize);
     let w = [1.0 - h.u - h.v, h.u, h.v];
     let n: Vec3 = if o.material.smooth == Some(false) { face_normal(o.mesh, a, b, c) } else { [a, b, c].iter().zip(w).map(|(&v, w)| Vec3::from(o.mesh.normals[v as usize]) * w).sum() };
-    let paint = if o.mesh.has_paint() {
+    let paint = if let Some(t) = o.textured(h.triangle as usize, w) {
+        t
+    } else if o.mesh.has_paint() {
         std::array::from_fn(|k| o.mesh.paint[a as usize][k] * w[0] + o.mesh.paint[b as usize][k] * w[1] + o.mesh.paint[c as usize][k] * w[2])
     } else {
         let mut p = fsc_core::DEFAULT_PAINT;

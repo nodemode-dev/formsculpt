@@ -1370,3 +1370,40 @@ A blend keeps each donor's slider values as they were when it was taken (with it
 - kind: fix
 - logged: v1.55.1 · 2026-12-21
 1. `character_pack` was declared `hints(false, false, true, true)`, open world, and the registry test `every_command_has_a_title_and_consistent_hints` refuses any open-world command: an engine command never reaches outside this computer. That holds here: the engine has no network and answers `download` with `needs_service` when the pack is missing; the service's `engine.dispatch` does the download (backend log, 1.45.0) before it hands the call on, only when the person or an agent asks for `download`, and as a changing call an agent's download is asked about in the window. The command is now `hints(false, false, true, false)`, like the round's other non-read-only, non-destructive, idempotent commands. The round's other commands were checked against the same rule: all have their own title, none is read-only and destructive, none is open world.
+
+## formsculpt 1.56.0 · the round 4 fixes
+
+### fsc-paint render.rs RenderObject, frame_for; fsc-commands view_cmds.rs render_pixels; scene_cmds.rs summary · textures in renders and the window's camera
+- refers-to: native/crates/fsc-paint/src/render.rs :: RenderObject, RenderObject::textured, shade, surface, frame_for; native/crates/fsc-commands/src/view_cmds.rs :: view_schema, render_pixels; native/crates/fsc-commands/src/scene_cmds.rs :: summary
+- kind: fix
+- logged: v1.56.0 · 2026-12-21
+1. S-formsculpt-010 was ours, not form3d's: the engine lane drew frg-look's eye texture with an iris, pupil and cornea in form3d-view (/home/claude/shots5/engine/S-formsculpt-010-engine-check.png). Our renderers never read an object's painted texture: `RenderObject` carried the mesh, mask and material, and both the preview and the path tracer took colour, roughness and metalness from vertex paint only. The eyes keep their iris in a texture (1024 texels on a 1,922-vertex ball), so every render showed a plain ball. `RenderObject` now carries the object's texture when its per-corner UVs match its triangles, and both renderers sample it bilinearly at the hit's barycentric UV in place of vertex paint. The lash cards, the stylised head's painted mouth and any painted texture render the same way.
+2. S-formsculpt-012: get_view framed a box (all objects or the active one), so the window's Path render showed the default three-quarter of the whole scene. get_view takes `target`, `distance` and `fov_deg`; `frame_for` turns them into the box whose framing puts our camera on that target and shows what the window's camera shows at that distance, its vertical field of view matched through our fixed 40 degrees (the picture's width follows its own aspect). yaw and pitch already came through.
+3. The scene summary gives `texture_revision` (the texture's own revision), so the window can keep a textured object's pictures while only its mesh moves.
+
+### fsc-commands eye_cmds.rs opening, sockets, eyeball, GAZE_LIMITS · eyes in the openings
+- refers-to: native/crates/fsc-commands/src/eye_cmds.rs :: Sockets, opening, sockets, eyeball, place, local, rest_frame, move_eye, follow, add, material, toward, gaze, gaze_schema, GAZE_LIMITS
+- kind: fix
+- logged: v1.56.0 · 2026-12-21
+1. S-formsculpt-011, measured on MHR before changing anything: the lids close over a surface standing for the eyeball, 15.4 to 16.1 mm from the eye joint, so `seat` grows the eyeball to 16.1 mm to hold it (the 12 mm ball hid behind the lids). The ball looked straight down +Z from the joint, but the opening's middle is about 1 mm toward the nose and 2.5 to 3 mm below the joint, and on a 16 mm ball the iris and cornea, sized as shares of the ball, came out a third too large (19 mm across in a close render); that is the off-centre, oversized cornea of shots 22 and 23.
+2. `opening` finds the middle of the lids' opening from a front depth map of the rest body (half-millimetre cells, 36 by 24 mm round the joint): per column the upper lid's margin is the steepest drop of at least 1 mm going down and the lower lid's ridge the highest point below it; the run of such columns round the joint gives the middle across, the mean of the margins the middle up and down. The eye is turned (`aim`) so its line of sight passes through that point at gaze 0; gaze and `target` act from the aim. The lower lid on MHR rises only 0.7 mm above the closed surface, too little for a symmetric trough test, which is why the upper margin's drop and the lower ridge are found separately.
+3. `eyeball` takes the share of an eye's own size the iris and cornea take (the asked radius over the fitted one): the limbus keeps its width on the larger ball (its angle from asin of the nominal sine times the share), the cornea sphere shrinks by the same share, and the UVs are stretched so frg-look's limbus lands on it. `move_eye` now carries UVs with positions, so eyes made before this release take the new mapping on their next move.
+4. The gaze limit: a measured test was tried first (cornea points over lid skin seen from the front, compared with gaze 0, both eyes scaled together). It refused nasal gaze beyond a few degrees because MHR's closed surface reaches in front of the ball at the inner corner, where the cornea passing in front of it looks right, so it could not tell lid from that surface and was dropped. Renders on MHR and MPFB2 at 20, 30 and 40 degrees each way and 25 up and down (front, close) showed the cornea over the upper lid at the outer corner at 40 and behind the lids at 30 and 25, so the limits are 30 degrees of yaw and 25 of pitch, in the schema and the window's sliders.
+
+### fsc-commands tissue_cmds.rs add_toon_head · the stylised head beside the scene
+- refers-to: native/crates/fsc-commands/src/tissue_cmds.rs :: add_toon_head
+- kind: fix
+- logged: v1.56.0 · 2026-12-21
+1. S-formsculpt-023: the head was made at the origin, inside a Character's legs. It now stands to the +x of everything visible, a tenth of its height clear, with its eyes moved with it; the window frames it. Its painted mouth and its eyes' irises now render through the textures (above). The eye gap of shot 46 did not show in a front render after the change (the shots are at /home/claude/shots5/formsculpt/S-formsculpt-023*.png); FormCharacter's join on frg-toon's apertures stands for depth fighting there.
+
+### fsc-commands face_cmds.rs markers · precision handles listed
+- refers-to: native/crates/fsc-commands/src/face_cmds.rs :: markers
+- kind: fix
+- logged: v1.56.0 · 2026-12-21
+1. S-formsculpt-009: list_face_markers also gives the precision handles with their place on the shown mesh, radius and offset, so the window draws them with the markers.
+
+### fsc-commands parts_cmds.rs paint_lips · a soft lip border
+- refers-to: native/crates/fsc-commands/src/parts_cmds.rs :: paint_lips
+- kind: fix
+- logged: v1.56.0 · 2026-12-21
+1. S-formsculpt-015: the lip colour stopped at the contour, and with vertices 2 to 3 mm apart that drew the mesh's edges. Vertices within 3 mm above or below the contour now take the colour of the nearest rim at up to 45 percent, falling off with distance, and inside it rises from 45 percent at the rim to full over the outer 30 percent. Lip lines and wetness are finer than the vertices and stay unseen until the skin is painted into a texture (BUILD_NOTES).

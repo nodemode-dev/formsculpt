@@ -127,7 +127,16 @@ pub(crate) fn add_toon_head(s: &mut Session, args: &Value) -> Result<Value, Comm
     };
     let head = generate(&params);
     let k = units(s);
-    let positions: Vec<[f32; 3]> = head.mesh.positions.iter().map(|p| (Vec3::from(*p) * k).to_array()).collect();
+    // The head stands beside what is already in the scene (to its +x, a tenth of a head apart), not inside it.
+    let mut taken = fsc_core::Aabb::EMPTY;
+    for o in s.scene.objects.iter().filter(|o| o.visible) {
+        let b = o.mesh.bounds();
+        taken.grow(b.min);
+        taken.grow(b.max);
+    }
+    let lowest = head.mesh.positions.iter().map(|p| p[0]).fold(f32::INFINITY, f32::min) * k;
+    let shift = if taken.min.x <= taken.max.x { Vec3::X * (taken.max.x - lowest + 0.1 * params.height_m * k) } else { Vec3::ZERO };
+    let positions: Vec<[f32; 3]> = head.mesh.positions.iter().map(|p| (Vec3::from(*p) * k + shift).to_array()).collect();
     let mut mesh = Mesh::new(positions, head.mesh.indices.clone());
     mesh.uvs = head.mesh.indices.iter().map(|&i| head.mesh.uvs.get(i as usize).copied().unwrap_or([0.0; 2])).collect();
     mesh.recompute_normals();
@@ -162,8 +171,8 @@ pub(crate) fn add_toon_head(s: &mut Session, args: &Value) -> Result<Value, Comm
     if args.get("eyes").and_then(Value::as_bool).unwrap_or(true) {
         let look = EyeLook::default();
         for (e, base) in head.eyes.iter().zip(["Left Eye", "Right Eye"]) {
-            let local = crate::eye_cmds::eyeball(&look, e.radius * k);
-            let m = Mat4::from_translation(Vec3::from(e.center) * k);
+            let local = crate::eye_cmds::eyeball(&look, e.radius * k, 1.0);
+            let m = Mat4::from_translation(Vec3::from(e.center) * k + shift);
             let mut mesh = local.clone();
             mesh.positions = local.positions.iter().map(|p| m.transform_point3(Vec3::from(*p)).to_array()).collect();
             mesh.recompute_normals();

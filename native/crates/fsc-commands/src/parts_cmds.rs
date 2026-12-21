@@ -915,13 +915,20 @@ pub(crate) fn paint_lips(s: &mut Session, c: &Character, lips: &Lips, body: &[[f
         if q.z.abs() > 8.0 {
             continue;
         }
-        let Some((strip, u, w)) = place.lips.strip_coords([q.x, q.y]).filter(|(_, u, w)| (0.0..=1.0).contains(u) && (0.0..=1.0).contains(w)) else { continue };
+        let inside = |x: f32, y: f32| place.lips.strip_coords([x, y]).filter(|(_, u, w)| (0.0..=1.0).contains(u) && (0.0..=1.0).contains(w));
+        // A vertex just outside the lip contour (within 3 mm above or below it) takes the colour of the rim it is
+        // nearest at a share that falls off with the distance, so the border is soft rather than the mesh's edges.
+        let (found, outside) = match inside(q.x, q.y) {
+            Some(x) => (Some(x), 0.0),
+            None => (1..=3).find_map(|mm| [mm as f32, -(mm as f32)].into_iter().find_map(|dy| inside(q.x, q.y + dy)).map(|x| (x, mm as f32))).map_or((None, 0.0), |(x, mm)| (Some(x), mm)),
+        };
+        let Some((strip, u, w)) = found else { continue };
         let px = maps.sample(strip, u, w);
         let edge = match strip {
             Strip::Upper => w,
             Strip::Lower => 1.0 - w,
         };
-        let blend = (edge / 0.15).clamp(0.0, 1.0);
+        let blend = if outside > 0.0 { 0.45 * (1.0 - outside / 4.0) * (1.0 - edge / 0.3).clamp(0.0, 1.0) } else { 0.45 + 0.55 * (edge / 0.3).clamp(0.0, 1.0) };
         let g = px[1] as f32 / 128.0;
         let rough = (px[2] as f32 / 255.0) * (1.0 - 0.6 * px[3] as f32 / 255.0);
         let target = [lips.color[0] * (0.8 + 0.2 * g), lips.color[1] * (0.8 + 0.2 * g), lips.color[2] * (0.8 + 0.2 * g), rough];

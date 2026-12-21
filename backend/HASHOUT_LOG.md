@@ -858,3 +858,11 @@ The engine knows the bodies record and where it reads the pack but has no networ
            raise PathRefused(BASE64_ONLY[tool])
    ```
 2. `fit_photo.png_base64`, `inspect_dna.dna_base64` and `import_dna.dna_base64` carry the picture or the DNA's bytes, not a path; their paths (`fit_photo.path`, `inspect_dna.path`, `import_dna.path`) are already in `PATH_ARGS`. They are listed in the test's `NOT_FILE_PATHS`, the documented way to declare an argument that is not a file path (this log's agent-surface entry: "neither in PATH_ARGS nor listed as not a file path"), exactly as `alpha_load`, `spotlight_add` and `paint_project`'s `png_base64` were in 0bd3718 and `brush_reach`'s arguments in 1.41.0. `export_hair.format` is a closed choice of format names; its description said "groom file", so the engine's description now says "groom format" instead of listing it.
+
+## formsculpt 1.56.0 · the window's camera in renders
+
+### app/routers/engine.py view_image
+- refers-to: backend/app/routers/engine.py :: view_image
+- kind: fix
+- logged: v1.56.0 · 2026-12-21
+1. S-formsculpt-012: `/api/engine/view` passes `yaw`, `pitch`, `distance`, `fov_deg` and `target` ("x,y,z", read into three numbers or refused with 400) on to get_view when given, so the window's Path render renders the window's own camera. Without them the route behaves as before.

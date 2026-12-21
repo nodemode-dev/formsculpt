@@ -42,6 +42,9 @@ pub(crate) fn view_schema() -> Value {
             "shading": {"type": "string", "enum": Shading::NAMES, "default": "clay", "description": "The window's matcaps, or pbr for painted roughness and metalness under three lights."},
             "ids": {"type": "array", "items": {"type": "integer", "minimum": 1}, "description": "Only these objects; every visible object when omitted."},
             "frame": {"type": "string", "enum": ["all", "active"], "default": "all", "description": "Fit the camera to all drawn objects or to the active one (others still drawn)."},
+            "target": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3, "description": "With distance: look at this point from yaw and pitch, as the window's camera does, instead of fitting a frame."},
+            "distance": {"type": "number", "exclusiveMinimum": 0, "description": "With target: the eye's distance from it."},
+            "fov_deg": {"type": "number", "minimum": 5, "maximum": 120, "default": 40, "description": "With target: the window's vertical field of view; the picture shows what that view shows at that distance."},
             "background": {"type": "string", "enum": ["dark", "light", "transparent"], "default": "dark"},
             "render": {"type": "string", "enum": ["preview", "path"], "default": "preview", "description": "preview draws as the window does (fast); path is a path-traced production render: sky and sun light with soft shadows, light bouncing between surfaces, glossy metal and smooth paint, glowing and see-through paint (seconds to minutes; samples and bounces trade time for noise)."},
             "samples": {"type": "integer", "minimum": 1, "maximum": 1024, "default": 32, "description": "Path render: paths per pixel; 32 is a quick look, 256 a clean final image."},
@@ -463,7 +466,18 @@ fn render_pixels(s: &mut Session, args: &Value) -> Result<(Vec<[u8; 4]>, Value),
     };
     // zoom (the animation recorder's camera distance) frames a box shrunk or grown about the framed one's centre.
     let zoom = args.get("zoom").and_then(Value::as_f64).unwrap_or(1.0).clamp(0.1, 20.0) as f32;
-    let frame = if (zoom - 1.0).abs() > 1e-4 {
+    let looked = match (args.get("target").and_then(Value::as_array).filter(|a| a.len() == 3), args.get("distance").and_then(Value::as_f64).filter(|d| d.is_finite() && *d > 0.0)) {
+        (Some(t), Some(d)) => {
+            let t: Vec<f32> = t.iter().filter_map(Value::as_f64).map(|x| x as f32).filter(|x| x.is_finite()).collect();
+            let t = Vec3::from_slice(t.get(..3).ok_or_else(|| bad("target is [x, y, z]"))?);
+            let fov = args.get("fov_deg").and_then(Value::as_f64).unwrap_or(40.0).clamp(5.0, 120.0) as f32;
+            Some(fsc_paint::frame_for(t, d as f32, fov.to_radians(), width as f32 / height as f32))
+        }
+        _ => None,
+    };
+    let frame = if looked.is_some() {
+        looked
+    } else if (zoom - 1.0).abs() > 1e-4 {
         let b = frame.unwrap_or_else(|| {
             let mut b = Aabb::EMPTY;
             for o in &drawn {
@@ -496,9 +510,9 @@ fn render_pixels(s: &mut Session, args: &Value) -> Result<(Vec<[u8; 4]>, Value),
     let view_smooth = args.get("smooth_shading").and_then(Value::as_bool).unwrap_or(true);
     let resolved = |m: fsc_core::Material| fsc_core::Material { smooth: Some(m.smooth.unwrap_or(view_smooth)), ..m };
     let objects: Vec<RenderObject> = if smooth > 0 {
-        drawn.iter().zip(&smoothed).map(|(o, (m, mask))| RenderObject { mesh: m, mask, active: Some(o.id) == active, material: resolved(o.material) }).collect()
+        drawn.iter().zip(&smoothed).map(|(o, (m, mask))| RenderObject { mesh: m, mask, active: Some(o.id) == active, material: resolved(o.material), texture: o.texture.as_ref().filter(|_| m.uvs.len() == m.indices.len()) }).collect()
     } else {
-        drawn.iter().map(|o| RenderObject { mesh: &o.mesh, mask: &o.mask, active: Some(o.id) == active, material: resolved(o.material) }).collect()
+        drawn.iter().map(|o| RenderObject { mesh: &o.mesh, mask: &o.mask, active: Some(o.id) == active, material: resolved(o.material), texture: o.texture.as_ref().filter(|_| o.mesh.uvs.len() == o.mesh.indices.len()) }).collect()
     };
     let view = View { yaw: yaw.to_radians(), pitch: pitch.to_radians(), width, height, shading, background, frame, supersample: if width.max(height) <= 1024 { 2 } else { 1 } };
     let out = match args.get("render").and_then(Value::as_str).unwrap_or("preview") {
