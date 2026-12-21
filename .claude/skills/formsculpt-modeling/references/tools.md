@@ -14,7 +14,7 @@ Generated from the engine's command registry (formsculpt 1.47.0) by `./formsculp
 - Sculpting: `sculpt_stroke`, `brush_reach`, `alpha_load`, `vdm_stamp`, `vdm_capture`
 - Files: `send_to_substance`, `substance_sync`, `save_project`, `open_project`, `import_mesh`, `export_mesh`, `bridge_send`, `bridge_sync`, `gof_send`, `link_pull`, `link_push`, `print_check`, `set_real_size`
 - Rigging: `create_rig`, `get_rig`, `delete_rig`, `auto_weights`, `paint_weights`, `smooth_weights`, `mirror_weights`, `normalize_weights`, `set_skinning`, `reset_pose`, `joint_weights`
-- Characters: `character_pack`, `list_body_controls`, `add_character`, `set_body_shape`, `get_character`, `detach_character`, `body_measurements`, `pin_measurement`, `adjust_fat`, `export_measurements`, `edit_body_layers`, `blend_bodies`
+- Characters: `character_pack`, `list_body_controls`, `add_character`, `set_body_shape`, `get_character`, `detach_character`, `body_measurements`, `pin_measurement`, `adjust_fat`, `export_measurements`, `edit_body_layers`, `blend_bodies`, `list_face_markers`, `drag_face_marker`, `face_precision`, `fair_face`, `set_expression`, `edit_jaw`, `reset_face`
 - Masking: `mask_invert`, `mask_clear`, `mask_blur`, `mask_sharpen`, `mask_cavity`, `mask_by_color`, `mask_grow`, `mask_topology`, `mask_shape`, `mask_by_group`, `extract_mask`, `extrude_mask`, `inset_mask`
 - Face groups: `group_from_mask`, `group_from_outline`, `group_paint`, `group_auto`, `group_clear`, `hide_faces`, `hide_shape`
 - Layers: `layer_add`, `surface_noise`, `layer_select`, `layer_set_strength`, `layer_delete`, `layer_apply`, `layer_set`, `layer_offset`, `layer_bake`, `layer_extract`
@@ -1197,6 +1197,78 @@ Mix other Characters of the same base into this one by region (head, torso, arms
 - `donors`: array of object; Other Characters on the same base to mix in, each with a weight (one number, or per region: head, torso, arms, legs). Their slider values are taken now; later changes to them do not follow.
 - `id`: integer; range 1 to inf; Character object id; the active object when omitted.
 - `self`: value
+
+## list_face_markers
+
+A Character's 23 face markers (head top, forehead, nose bridge, tip and base, upper and lower lip, mouth line and corners, chin, eyes, brows, cheeks, nostrils, jaw angles and ears) with their vertex and position on the shown mesh, the face basis (the Momentum Human Rig's identity components on the head, or MPFB2's face targets), the face controls and built-in expressions the base can drive, the jaw edit ranges, and the face as it stands. Read-only.
+
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+
+Note: read-only.
+
+## drag_face_marker
+
+Sculpt a Character's face by moving one marker by a delta in scene units (depth_only keeps only the front-back part): the face basis is solved so the marker moves, pinned markers hold exactly, and the rest of the face stays as still as the basis allows (lambda weighs that). The result is kept on the face and survives re-shaping, expressions and posing. One undo step.
+
+- `delta`: array of number; How far to move it, in scene units.
+- `depth_only`: boolean; default false; Move it only in depth (towards or away from the face front), by the delta's front-back part.
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `lambda`: number; range -inf to 10; How strongly the solve keeps the whole head's change small (0.03 by default): higher moves less around the marker.
+- `marker`: string; The marker dragged, by name (list_face_markers names the 23: head_top, forehead, nose_bridge, nose_tip, chin, eye_l, brow_r, mouth_l, jaw_l, ear_r and the others).
+- `pinned`: array of string; Markers held exactly where they are.
+
+## face_precision
+
+Precision handles on a Character's head: add one at a vertex, a marker or the head vertex nearest a point, with a reach (radius_mm, 4 to 90) and an offset in scene units (up to 20 mm a direction); move, remove or clear them; or set the layer's strength. Up to 256 handles are solved together so each lands exactly on its offset. One undo step.
+
+- `action`: string (add | move | remove | clear | strength); default "add"; add a handle at a head vertex, a marker or the head vertex nearest point; move a handle's offset; remove one; clear all; or set the layer's strength.
+- `handle`: integer; range 0 to inf; The handle moved or removed.
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `marker`: string
+- `offset`: array of number; Where the handle should move the surface, in scene units (at most 20 mm a direction).
+- `point`: array of number; A point in scene units; the nearest head vertex takes the handle.
+- `radius_mm`: number; default 22; range 4 to 90; The handle's reach.
+- `strength`: number; range 0 to 2; The whole precision layer's strength (with action strength).
+- `vertex`: integer; range 0 to inf
+
+## fair_face
+
+Smooth the sculpted face (the marker sculpt and precision handles) by strength 0 to 1, with creases at the lids, lips and nostrils smoothed along themselves and never across, by an operator built once from the body's rest mesh. 0 turns it off. One undo step.
+
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `strength`: number; range 0 to 1; How much of the faired face to use: 0 leaves the sculpted face as it is, 1 fairs it fully (creases at the lids, lips and nostrils are smoothed along themselves, never across).
+
+## set_expression
+
+Give a Character an expression: a built-in pose (smile, frown, surprise and 15 more) at an amount, and face controls 0 to 1 by id merged over it, through the face rig's 72 controls on the Momentum Human Rig's expression shapes (MPFB2 has none). reset goes back to neutral. Expressions act on the sculpted face and the edited jaw. One undo step.
+
+- `amount`: number; default 1; range 0 to 1; How much of the pose.
+- `controls`: object; Face controls 0 to 1 by id (list_face_markers lists the 72: brow_inner_up_l, lid_close_r, mouth_corner_up_l, jaw_open and the others), merged over the pose.
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `pose`: string; A built-in expression: smile, grin, frown, surprise, fear, anger, disgust, sadness, contempt, kiss, blow, wide_open, squint, blink, wink_left, wink_right, pout, sneer_left.
+- `reset`: boolean; default false; Back to a neutral face first.
+
+## edit_jaw
+
+Edit a Character's jaw on the neutral face, merged over its current edit (reset starts from none): open_deg, forward_mm and side_mm about the jaw pivot, width_mm at the angles, angle_height_mm, and chin_forward_mm, chin_height_mm and chin_width_mm, each within its range. Expressions act on the edited jaw. One undo step.
+
+- `angle_height_mm`: number; range -10.0 to 10.0
+- `chin_forward_mm`: number; range -10.0 to 10.0
+- `chin_height_mm`: number; range -10.0 to 10.0
+- `chin_width_mm`: number; range -10.0 to 10.0
+- `forward_mm`: number; range -6.0 to 6.0
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `open_deg`: number; range -2.0 to 20.0
+- `reset`: boolean; default false; Back to the body's own jaw first.
+- `side_mm`: number; range -5.0 to 5.0
+- `width_mm`: number; range -16.0 to 16.0
+
+## reset_face
+
+Take a Character's face back to the body's own, all of it or one part (sculpt, precision, expression, jaw or fair). One undo step.
+
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `part`: string (all | sculpt | precision | expression | jaw | fair); default "all"
 
 ## groom_fibers
 

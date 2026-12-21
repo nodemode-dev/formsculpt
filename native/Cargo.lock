@@ -185,6 +185,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "frg-face"
+version = "0.17.1"
+dependencies = [
+ "frg-core",
+ "frg-drive",
+ "glam 0.34.1",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "frg-facesolve"
+version = "0.8.0"
+dependencies = [
+ "frg-body",
+ "frg-core",
+ "frg-face",
+ "glam 0.34.1",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "frg-layers"
 version = "0.6.0"
 dependencies = [
@@ -232,6 +255,7 @@ dependencies = [
  "frg-body",
  "frg-core",
  "frg-drive",
+ "frg-facesolve",
  "frg-layers",
  "frg-measure",
  "frg-skin",

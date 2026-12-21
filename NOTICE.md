@@ -22,6 +22,7 @@ The rig, skin and body crates come from form3d 0.9.0 (Apache-2.0, Copyright 2026
 | Crate | License | Why it is there |
 | --- | --- | --- |
 | frg-body 0.5.0 | Apache-2.0 | the parametric body: MHR and MPFB2 evaluated from the 30 body sliders, the height pin, the skeleton and skin weights a character starts with |
+| frg-facesolve 0.8.0 (with frg-face 0.17.1) | Apache-2.0 | face markers, marker sculpting over the base's face basis, the precision layer, fairing, and the face rig's expressions and jaw edits |
 | frg-layers 0.6.0 | Apache-2.0 | edit layers on a body (proportions, contours, arm section, shin, back, foot, breasts, glutes) and the moved joints they imply |
 | frg-measure 0.5.0 | Apache-2.0 | the fourteen tape measures, the staged solve to pinned measurements and the fat adjustment with tapes held |
 | frg-core 0.17.1 | Apache-2.0 | the skeleton, joint and skin set types the rig adapter builds |

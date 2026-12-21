@@ -25,6 +25,7 @@ const RECORD: &str = include_str!("../../../form3d-bodies.json");
 pub struct Bodies {
     models: HashMap<String, Arc<BodyModel>>,
     table: Option<Arc<SliderTable>>,
+    pub(crate) faces: HashMap<String, Arc<crate::face_cmds::FaceKit>>,
 }
 
 impl std::fmt::Debug for Bodies {
@@ -114,7 +115,7 @@ fn read(name: &str) -> Result<Vec<u8>, CommandError> {
     std::fs::read(&path).map_err(|e| CommandError::new("io_failed", format!("could not read {}: {e}", path.display())))
 }
 
-fn model(s: &mut Session, base: &str) -> Result<Arc<BodyModel>, CommandError> {
+pub(crate) fn model(s: &mut Session, base: &str) -> Result<Arc<BodyModel>, CommandError> {
     let file = fsc_core::character::BASES.iter().find(|(b, _)| *b == base).map(|(_, f)| *f).ok_or_else(|| bad(format!("base is {}", base_names())))?;
     if let Some(m) = s.bodies.models.get(file) {
         return Ok(m.clone());
@@ -125,7 +126,7 @@ fn model(s: &mut Session, base: &str) -> Result<Arc<BodyModel>, CommandError> {
     Ok(m)
 }
 
-fn table(s: &mut Session) -> Result<Arc<SliderTable>, CommandError> {
+pub(crate) fn table(s: &mut Session) -> Result<Arc<SliderTable>, CommandError> {
     if let Some(t) = &s.bodies.table {
         return Ok(t.clone());
     }
@@ -139,7 +140,7 @@ fn base_names() -> String {
 }
 
 /// Scene units per metre: a character is made in metres, and a scene with no real size takes a metre per unit.
-fn units(s: &mut Session) -> f32 {
+pub(crate) fn units(s: &mut Session) -> f32 {
     let mm = *s.scene.mm_per_unit.get_or_insert(1000.0);
     1000.0 / mm
 }
@@ -155,6 +156,8 @@ pub(crate) struct Made {
     pub height_m: f32,
     pub age_years: f32,
     pub limited: BTreeMap<String, f32>,
+    /// Metres per model unit on this body (the height pin's scale).
+    pub metres_per_unit: f32,
 }
 
 /// What a Character's state makes before it is evaluated: the sliders' shape and height, fitted to the pinned tapes
@@ -169,6 +172,7 @@ pub(crate) struct Shaped {
     /// The sliders' shape the tapes are resolved on.
     pub prior: Shape,
     pub layers: String,
+    pub face: String,
 }
 
 fn region_weights(w: [f32; 4]) -> RegionWeights {
@@ -225,18 +229,30 @@ pub(crate) fn shaped(m: &BodyModel, t: &SliderTable, c: &Character) -> Result<Sh
         shape = adjusted.shape;
         height_m = adjusted.height_m;
     }
-    Ok(Shaped { shape, height_m, age_years: body.age_years, limited: body.limited, fit, prior: body.shape, layers: c.layers.clone() })
+    Ok(Shaped { shape, height_m, age_years: body.age_years, limited: body.limited, fit, prior: body.shape, layers: c.layers.clone(), face: c.face.clone() })
 }
 
-pub(crate) fn make(m: &BodyModel, sh: &Shaped, k: f32) -> Result<Made, CommandError> {
+pub(crate) fn make(m: &BodyModel, sh: &Shaped, k: f32, kit: Option<&crate::face_cmds::FaceKit>) -> Result<Made, CommandError> {
     let opts = Options { height_m: Some(sh.height_m), ..Default::default() };
-    let ev = match layers_of(&sh.layers)? {
-        Some(layers) => {
-            let applied = layers.apply(m, &sh.shape, &opts).map_err(failed)?;
-            m.evaluate_layered(&sh.shape, &Pose::default(), &opts, &applied.offsets, &applied.joints).map_err(failed)?
-        }
-        None => m.evaluate(&sh.shape, &Pose::default(), &opts).map_err(failed)?,
+    // The face is offsets on the neutral head (marker sculpt, precision handles, fairing, then the jaw edit and the
+    // expression carried through it), added to the edit layers' offsets; the layers move the joints.
+    let (shape, mut offsets, pose) = match kit {
+        Some(kit) => crate::face_cmds::face_offsets(m, kit, &sh.shape, &sh.face)?,
+        None => (sh.shape.clone(), Vec::new(), Pose::default()),
     };
+    let mut joints = Vec::new();
+    if let Some(layers) = layers_of(&sh.layers)? {
+        let applied = layers.apply(m, &shape, &opts).map_err(failed)?;
+        if offsets.is_empty() {
+            offsets = applied.offsets;
+        } else {
+            for (o, a) in offsets.iter_mut().zip(&applied.offsets) {
+                *o += *a;
+            }
+        }
+        joints = applied.joints;
+    }
+    let ev = if offsets.is_empty() && joints.is_empty() { m.evaluate(&shape, &pose, &opts) } else { m.evaluate_layered(&shape, &pose, &opts, &offsets, &joints) }.map_err(failed)?;
     let positions: Vec<[f32; 3]> = ev.positions.iter().map(|p| [p[0] * k, p[1] * k, p[2] * k]).collect();
     let rm = m.render_mesh(&ev);
     let uvs = if rm.indices.len() == ev.indices.len() { rm.indices.iter().map(|&i| rm.uvs[i as usize]).collect() } else { Vec::new() };
@@ -259,7 +275,7 @@ pub(crate) fn make(m: &BodyModel, sh: &Shaped, k: f32) -> Result<Made, CommandEr
         j.inverse_bind = w.inverse().to_cols_array();
     }
     let lists: Vec<Vec<(u16, f32)>> = (0..positions.len()).map(|v| m.influences_of(v).into_iter().map(|(j, w)| (j as u16, w)).collect()).collect();
-    Ok(Made { positions, indices: ev.indices, uvs, joints, skin: Skin::from_lists(&lists), height_m: ev.height_m, age_years: sh.age_years, limited: sh.limited.clone() })
+    Ok(Made { positions, indices: ev.indices, uvs, joints, skin: Skin::from_lists(&lists), height_m: ev.height_m, age_years: sh.age_years, limited: sh.limited.clone(), metres_per_unit: ev.scale })
 }
 
 /// Slider values given as the person sees them (most -100 to 100, height in centimetres, age in years), checked
@@ -303,7 +319,7 @@ pub(crate) fn character_state(o: &Object) -> Value {
     }
 }
 
-fn character_of(o: &Object) -> Result<&Character, CommandError> {
+pub(crate) fn character_of(o: &Object) -> Result<&Character, CommandError> {
     let c = o.character.as_deref().ok_or_else(|| CommandError::new("no_character", format!("object {} is not a Character; add_character makes one", o.id)))?;
     if !o.character_fits() {
         return Err(CommandError::new("character_stale", format!("object {}'s vertices no longer match its body; detach_character keeps it as a mesh", o.id)));
@@ -333,7 +349,8 @@ pub(crate) fn reshape(s: &mut Session, id: ObjectId, label: &str, change: impl F
     let t = table(s)?;
     let k = units(s);
     let sh = shaped(&m, &t, &next)?;
-    let made = make(&m, &sh, k)?;
+    let kit = if next.face.is_empty() { None } else { Some(crate::face_cmds::kit(s, &next.base, &m)?) };
+    let made = make(&m, &sh, k, kit.as_deref())?;
     let o = s.scene.get(id).expect("checked");
     if made.positions.len() != old_body.len() {
         return Err(failed("the body pack's vertex count differs from the one this character was made with"));
@@ -429,7 +446,7 @@ pub(crate) fn add(s: &mut Session, args: &Value) -> Result<Value, CommandError> 
     sliders_arg(&t, args.get("sliders"), &mut sliders)?;
     let k = units(s);
     let state = Character { base, sliders, ..Default::default() };
-    let made = make(&m, &shaped(&m, &t, &state)?, k)?;
+    let made = make(&m, &shaped(&m, &t, &state)?, k, None)?;
     let mut mesh = Mesh::new(made.positions.clone(), made.indices);
     mesh.uvs = made.uvs;
     let mut rig = Rig::new(made.joints, made.positions.clone());
@@ -720,6 +737,7 @@ pub(crate) fn get(s: &mut Session, args: &Value) -> Result<Value, CommandError> 
         "id": id, "base": c.base, "file": c.file(), "fits": fits, "stored": c.sliders, "sliders": t.map(|t| slider_state(&t, &c)),
         "pins": c.pins, "fat": (c.fat * 1000.0).round() / 10.0,
         "layers": serde_json::from_str::<Value>(&c.layers).unwrap_or(Value::Null),
+        "face": serde_json::from_str::<Value>(&c.face).unwrap_or(Value::Null),
         "blend": if blend.is_empty() { Value::Null } else { json!({"self": {"head": own[0], "torso": own[1], "arms": own[2], "legs": own[3]}, "donors": blend}) }
     }))
 }

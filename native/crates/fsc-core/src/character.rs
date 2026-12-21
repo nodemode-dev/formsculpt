@@ -26,6 +26,9 @@ pub struct Character {
     /// body is not blended. The character's own sliders are the first donor, with `blend_self` as its weights.
     pub blend: Vec<Donor>,
     pub blend_self: [f32; 4],
+    /// The face as JSON: the marker sculpt's coefficients, the precision handles, the expression controls, the jaw
+    /// edits and the fairing; empty when the face is the body's own.
+    pub face: String,
     /// The body the character evaluated to last, at rest, in scene units. What the rig's rest differs from it by is
     /// sculpted detail, carried onto the next evaluation.
     pub body: Arc<Vec<[f32; 3]>>,

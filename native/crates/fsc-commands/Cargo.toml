@@ -17,6 +17,7 @@ fsc-topo.workspace = true
 frg-body.workspace = true
 frg-core.workspace = true
 frg-drive.workspace = true
+frg-facesolve.workspace = true
 frg-layers.workspace = true
 frg-measure.workspace = true
 frg-skin.workspace = true
