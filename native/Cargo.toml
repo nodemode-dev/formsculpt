@@ -32,6 +32,7 @@ fsc-commands = { path = "crates/fsc-commands", default-features = false }
 form3d-export = { path = "../vendor/form3d-0.14.0/crates/form3d-export" }
 frg-body = { path = "../vendor/form3d-0.14.0/crates/frg-body" }
 frg-core = { path = "../vendor/form3d-0.14.0/crates/frg-core" }
+frg-dna = { path = "../vendor/form3d-0.14.0/crates/frg-dna" }
 frg-drive = { path = "../vendor/form3d-0.14.0/crates/frg-drive" }
 frg-face = { path = "../vendor/form3d-0.14.0/crates/frg-face" }
 frg-facesolve = { path = "../vendor/form3d-0.14.0/crates/frg-facesolve" }

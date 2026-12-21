@@ -34,6 +34,7 @@ The rig, skin, body, look, hair and export crates come from form3d 0.14.0 (Apach
 | frg-photofit 0.12.0 | Apache-2.0 | photo fitting: its own TensorFlow Lite reader runs the form3d-vision face models; the head pose and face basis fit to their landmarks |
 | frg-tissue 0.12.0 | Apache-2.0 | facial tissue (a two-layer cage between the skin and the registered form3d-anatomy skull, driven by muscle cables) and body tissue (soft tissue of nine regions by an implicit Neo-Hookean solve) |
 | frg-toon 0.11.0 | Apache-2.0 | the stylised head: proportions in head heights, eye apertures with eyeballs, nose, ears, neck and a painted mouth |
+| frg-dna 0.12.0 | Apache-2.0 | bring-your-own MetaHuman: a reader and writer for DNA files the person chooses, behind a warning accepted each time; form3d's own code written from the format as Epic Games' MIT-licensed OpenRigLogic describes it, with none of its code and no MetaHuman data inside |
 | frg-layers 0.6.0 | Apache-2.0 | edit layers on a body (proportions, contours, arm section, shin, back, foot, breasts, glutes) and the moved joints they imply |
 | frg-measure 0.5.0 | Apache-2.0 | the fourteen tape measures, the staged solve to pinned measurements and the fat adjustment with tapes held |
 | frg-core 0.17.1 | Apache-2.0 | the skeleton, joint and skin set types the rig adapter builds |

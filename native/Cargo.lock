@@ -192,6 +192,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "frg-dna"
+version = "0.12.0"
+dependencies = [
+ "glam 0.34.1",
+]
+
+[[package]]
 name = "frg-drive"
 version = "0.17.1"
 dependencies = [
@@ -361,6 +368,7 @@ dependencies = [
  "form3d-export",
  "frg-body",
  "frg-core",
+ "frg-dna",
  "frg-drive",
  "frg-face",
  "frg-facesolve",

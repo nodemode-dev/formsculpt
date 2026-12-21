@@ -16,6 +16,7 @@ fsc-sculpt.workspace = true
 fsc-topo.workspace = true
 frg-body.workspace = true
 frg-core.workspace = true
+frg-dna.workspace = true
 frg-drive.workspace = true
 frg-face.workspace = true
 frg-facesolve.workspace = true
