@@ -2,6 +2,22 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.50.0 · 2026-12-21
+
+The mouth, lips, brows and lashes of every Character.
+
+### Added
+
+- Add Mouth: procedural upper and lower teeth seated by their exact contact, scalloped gums, a crown shadow and tooth, gum and tongue tints, and a tongue behind the teeth, placed inside the head. The lower teeth and tongue ride the jaw, so an open-mouthed expression opens the teeth. Tooth size, lightness and warmth, gum redness and tongue coating change them.
+- Paint Lips paints the lips onto the body in a lip colour, with lip lines and wetness from the lip strips; the strips themselves can be exported as PNGs.
+- Brows and lashes from the form3d-groom library (12 brow and 8 lash styles), grown on the character's head with a hair colour from fair to black. The library (100 KB) is downloaded once on request, like the bodies.
+- The mouth, brows and lashes hang under the character, follow its pose and grow again when the body or face is reshaped.
+- For agents and scripts: `set_mouth`, `set_lips`, `export_lip_maps`, `set_brows`, `set_lashes` and `list_groom_styles`; `character_pack` takes `library`.
+
+### Changed
+
+- The engine links frg-mouth and frg-groom from form3d 0.13.0.
+
 ## 1.49.0 · 2026-12-21
 
 Eyes: textured eyeballs seated in every Character's eye openings, an iris palette, the eye material, gaze and natural eye motion.

@@ -1,6 +1,6 @@
 # formsculpt tools
 
-Generated from the engine's command registry (formsculpt 1.49.0) by `./formsculpt agents sync`; do not edit by hand.
+Generated from the engine's command registry (formsculpt 1.50.0) by `./formsculpt agents sync`; do not edit by hand.
 
 ## Contents
 
@@ -14,7 +14,7 @@ Generated from the engine's command registry (formsculpt 1.49.0) by `./formsculp
 - Sculpting: `sculpt_stroke`, `brush_reach`, `alpha_load`, `vdm_stamp`, `vdm_capture`
 - Files: `send_to_substance`, `substance_sync`, `save_project`, `open_project`, `import_mesh`, `export_mesh`, `bridge_send`, `bridge_sync`, `gof_send`, `link_pull`, `link_push`, `print_check`, `set_real_size`
 - Rigging: `create_rig`, `get_rig`, `delete_rig`, `auto_weights`, `paint_weights`, `smooth_weights`, `mirror_weights`, `normalize_weights`, `set_skinning`, `reset_pose`, `joint_weights`
-- Characters: `character_pack`, `list_body_controls`, `add_character`, `set_body_shape`, `get_character`, `detach_character`, `body_measurements`, `pin_measurement`, `adjust_fat`, `export_measurements`, `edit_body_layers`, `blend_bodies`, `list_face_markers`, `drag_face_marker`, `face_precision`, `fair_face`, `set_expression`, `edit_jaw`, `reset_face`, `add_eyes`, `set_eye_material`, `iris_palette`, `set_gaze`, `generate_eye_motion`
+- Characters: `character_pack`, `list_body_controls`, `add_character`, `set_body_shape`, `get_character`, `detach_character`, `body_measurements`, `pin_measurement`, `adjust_fat`, `export_measurements`, `edit_body_layers`, `blend_bodies`, `list_face_markers`, `drag_face_marker`, `face_precision`, `fair_face`, `set_expression`, `edit_jaw`, `reset_face`, `add_eyes`, `set_eye_material`, `iris_palette`, `set_gaze`, `generate_eye_motion`, `set_mouth`, `set_lips`, `export_lip_maps`, `set_brows`, `set_lashes`, `list_groom_styles`
 - Masking: `mask_invert`, `mask_clear`, `mask_blur`, `mask_sharpen`, `mask_cavity`, `mask_by_color`, `mask_grow`, `mask_topology`, `mask_shape`, `mask_by_group`, `extract_mask`, `extrude_mask`, `inset_mask`
 - Face groups: `group_from_mask`, `group_from_outline`, `group_paint`, `group_auto`, `group_clear`, `hide_faces`, `hide_shape`
 - Layers: `layer_add`, `surface_noise`, `layer_select`, `layer_set_strength`, `layer_delete`, `layer_apply`, `layer_set`, `layer_offset`, `layer_bake`, `layer_extract`
@@ -1105,7 +1105,8 @@ Note: read-only.
 
 The bodies Characters are made from (the form3d-bodies pack: the Momentum Human Rig, Apache-2.0, and the MPFB2 base, CC0): status says whether they are on this computer and where; download fetches them once (144 MB) through the engine service, checked against the SHA-256 the engine carries. Nothing is downloaded until this is asked for.
 
-- `action`: string (status | download); default "status"; status says whether the bodies are on this computer and where; download fetches the form3d-bodies pack (144 MB, once) through the engine service, checked against the SHA-256 the engine carries.
+- `action`: string (status | download); default "status"; status says whether the pack is on this computer and where; download fetches it once through the engine service, checked against the SHA-256 the engine carries.
+- `library`: string (bodies | groom); default "bodies"; bodies: the form3d-bodies pack (144 MB) Characters are made from; groom: the form3d-groom library (100 KB) of 12 brow, 8 lash and 26 hairstyles.
 
 Note: safe to repeat.
 
@@ -1328,6 +1329,60 @@ Seeded eye motion (fixations, look-aways, saccades, micro-saccades, drift, blink
 - `target`: array of number; A scene point to follow instead of idle looking (pursuit with catch-up saccades).
 
 Note: safe to repeat.
+
+## set_mouth
+
+Give a Character its mouth or change it: procedural upper and lower teeth seated by their exact occlusion contact, scalloped gums, a crown shadow and tooth, gum and tongue tints, and a tongue fitted behind the teeth, placed in the head; the lower teeth and tongue ride the jaw. One undo step.
+
+- `gums`: object; Gum look: lightness, redness, pigment, margin, mucosa (0 to 1), seed.
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `size`: number; range 0.85 to 1.15; Every tooth's width, height and depth, 1 the average adult.
+- `teeth`: object; Tooth look: lightness, yellow, translucency, cervical (warmth at the gum), canine (chroma), variation, shadow_floor (0 to 1), seed.
+- `tongue`: object; Tongue look: lightness, redness, coating, mottle (0 to 1), seed.
+
+## set_lips
+
+Paint a Character's lips from the lip strips (lip lines, pigment variation, the pale rim, roughness and the wet band from a seed) inside its lip contour, in a lip colour. One undo step.
+
+- `color`: array of number; The lips' base colour, linear RGB.
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `lips`: object; frg-mouth's lip settings over the current ones: seed, furrows (lines across the lips), furrow_depth, furrow_length, furrow_width, irregularity, branching, bumps, pigment_variation, border_light, inner_dark, roughness, dryness, chapping, wetness, wet_extent, gloss.
+- `reset`: boolean; default false; Start from the default lip settings.
+
+## export_lip_maps
+
+The Character's lip strips as two RGBA PNGs (R height, G pigment variation, B roughness, A wetness), returned or written to files, for texturing elsewhere.
+
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `path`: string; Write the strips as <path>_upper.png and <path>_lower.png (path without .png) instead of returning them.
+
+Note: safe to repeat.
+
+## set_brows
+
+Grow brows on a Character from a brow style of the form3d-groom library, as tapered hair ribbons that ride the head, with a hair colour; or remove them. One undo step.
+
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `melanin`: ['number', 'null']; range 0 to 1; Hair colour from fair (0) to black (1); null keeps the style's own.
+- `remove`: boolean; default false; Take the part away (its object is deleted).
+- `style`: string; A brow style id from list_groom_styles (kind brow).
+
+## set_lashes
+
+Grow lashes on a Character from a lash style of the form3d-groom library, as cards along the lid lines with a coverage texture, with a hair colour; or remove them. One undo step.
+
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `melanin`: ['number', 'null']; range 0 to 1; Hair colour from fair (0) to black (1); null keeps the style's own.
+- `remove`: boolean; default false; Take the part away (its object is deleted).
+- `style`: string; A lash style id from list_groom_styles (kind lash).
+
+## list_groom_styles
+
+The form3d-groom library's styles (26 hairstyles, 12 brows, 8 lashes): kind, id, name, description and, for hair, length and texture.
+
+- `kind`: string (hair | brow | lash); Only styles of this kind; every style when omitted.
+
+Note: read-only.
 
 ## groom_fibers
 
