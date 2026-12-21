@@ -11,12 +11,12 @@
 </p>
 
 <p align="center">
-  <img alt="version 1.44.0" src="https://img.shields.io/badge/version-1.44.0-eef0f4?style=flat-square">
+  <img alt="version 1.55.1" src="https://img.shields.io/badge/version-1.55.1-eef0f4?style=flat-square">
   <img alt="Rust" src="https://img.shields.io/badge/rust-1.99.1-f97316?style=flat-square&logo=rust&logoColor=white">
   <img alt="TypeScript" src="https://img.shields.io/badge/typescript-vite-3178c6?style=flat-square">
   <img alt="macOS, Windows, Linux" src="https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-native-2f7bf5?style=flat-square">
   <img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache--2.0-3a3a3a?style=flat-square">
-  <img alt="Status: Live - v1.44.0" src="https://img.shields.io/badge/status-Live%20--%20v1.44.0-2ea043?style=flat-square">
+  <img alt="Status: Live - v1.55.1" src="https://img.shields.io/badge/status-Live%20--%20v1.55.1-2ea043?style=flat-square">
 </p>
 
 <p align="center">
@@ -55,7 +55,7 @@
     </td>
     <td width="25%" valign="top">
       <h3>Agent-ready</h3>
-      The UI, the keyboard and an MCP server call the same 196 commands from one registry.
+      The UI, the keyboard and an MCP server call the same 242 commands from one registry.
     </td>
   </tr>
 </table>
@@ -90,6 +90,8 @@
     <td width="33%" valign="top">
       <h4>Rig</h4>
       Saved skeleton · Auto weights · Up to 8 weights a vertex · Linear blend and dual quaternion skinning · Weight brush with falloff and symmetry · Skeleton overlay and weight heat view · Sculpt while posed · Weights on subdivision levels · glTF and FBX skins in and out
+      <h4>Character</h4>
+      Adult bodies on the Momentum Human Rig or MakeHuman · 30 body sliders · Sculpted detail kept through re-shaping · 14 tape measures with pins held while you shape · Fat adjustment · Measurements as CSV · Body layers that survive posing · Body blend on a radial pad · Face markers to drag, precision handles and face fairing · 18 expressions and 72 face controls · Jaw edits · Eyes with a procedural iris, an iris palette, gaze and eye motion · Teeth, gums and tongue that ride the jaw · Painted lips · Brows and lashes from 12 and 8 styles · 26 hairstyles and grooming tools kept as editable steps · Hair dynamics with head and body contact, wind and a shake test · Hair to Alembic and .fgroom · Face fitted to a photo on your own computer · Face muscles on a real skull · Body tissue that settles under gravity · A stylised head · Bring your own MetaHuman: DNA files you choose, in and out, behind a warning you accept each time · Skin from a spectral pigment model with regional flush, sun and freckles · Eleven kinds of makeup · The look record for FormShot · Body rig ready to pose · Rigged GLB to FormFabric through GoF
       <h4>Surface and render</h4>
       UV unwrap · UDIM tiles · Map baking · Vertex paint · Paint layers · Spotlight · Path render · Lights and HDRIs
     </td>
@@ -104,7 +106,7 @@ FormSculpt opens on **Home**: your recent sculpts with previews, ten starting me
 
 ## Built for agents
 
-196 commands live in one registry in `native/crates/fsc-commands`; the window, the keyboard and the MCP server all call them.
+242 commands live in one registry in `native/crates/fsc-commands`; the window, the keyboard and the MCP server all call them.
 
 ```sh
 ./formsculpt mcp                       # MCP server on stdio for Claude Code, Codex, OpenCode, Cursor, Antigravity and Grok Build
@@ -165,6 +167,8 @@ cd formsculpt
 To run with no service, build the browser engine with `./formsculpt engine wasm`, start `./formsculpt frontend`, and open `http://localhost:5260/?engine=wasm`. The browser engine runs in its own worker, so the window stays responsive while it works. It uses every core when the page is served cross-origin isolated (`Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`, as the dev server sends) and one core otherwise. The threaded build needs `rustup component add rust-src`. On Windows use `formsculpt_oc_install.bat` and `formsculpt.bat`. `./formsculpt desktop dev` opens the desktop window instead.
 
 The rig and skin maths come from form3d, the Form family's shared 3D crates, published as a source archive on [formai-binaries](https://github.com/nodemode-dev/formai-binaries/releases). Every engine build first runs `setup/form3d.py`, which downloads the archive `native/form3d.json` names, checks its SHA-256 and unpacks it to `vendor/` (ignored by git); `FORM3D_ARCHIVE=/path/to/form3d-<version>.tar` uses a local copy instead, still checked.
+
+The bodies Characters are made from are data, not code: the form3d-bodies pack (144 MB), downloaded only when you first add a Character or press Download Bodies, checked against `native/form3d-bodies.json` and kept in `packs/` in your data folder. `./formsculpt packs bodies` fetches it from a terminal, and `FORM3D_BODIES_ARCHIVE=/path/to/form3d-bodies-<version>.tar` installs a local copy. The brow, lash and hairstyle library (form3d-groom, 100 KB) works the same way: Download Groom Library, `./formsculpt packs groom` or `FORM3D_GROOM_ARCHIVE`.
 
 > [!IMPORTANT]
 > **Status:** live. FormSculpt is built and released for macOS, Windows and Linux. See [`CHANGELOG.md`](CHANGELOG.md).

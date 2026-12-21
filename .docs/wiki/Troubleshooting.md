@@ -28,7 +28,13 @@ Real failure modes from `CHANGELOG.md`, the HASHOUT logs and the code, each with
 
 ## Known gaps found while writing this wiki
 
-- The README, the registry and `agents/manifest.json` count 196 commands at v1.43.0 (the README said 184 while the registry held 185 at v1.42.1).
+- The README, the registry and `agents/manifest.json` count 242 commands at v1.55.0 (the README said 184 while the registry held 185 at v1.42.1).
+- `no_body_pack`: the bodies are not downloaded. Press Download Bodies (or run `character_pack` with `download`, or `./formsculpt packs bodies`); with no network, set `FORM3D_BODIES_ARCHIVE` to a local copy of `form3d-bodies-0.3.0.tar` before starting FormSculpt. The browser engine cannot download them; it answers `needs_service`.
+- `character_locked`: a tool that renumbers vertices (remesh, dynamic topology, a Boolean, decimate, zmodel tools) was used on a Character. Detach Character first, or sculpt without dynamic topology.
+- `no_groom_pack`: brows, lashes and hairstyles need the form3d-groom library. Press Download Groom Library (or run `character_pack` with `library` groom and `download`, or `./formsculpt packs groom`); offline, set `FORM3D_GROOM_ARCHIVE` to a local `form3d-groom-0.1.0.tar`.
+- `no_anatomy_pack`, `no_vision_pack`: facial tissue needs the skull and photo fitting the face models; press Download Skull or Download Face Models (or `./formsculpt packs anatomy vision`; offline, `FORM3D_ANATOMY_ARCHIVE` and `FORM3D_VISION_ARCHIVE`). `no_face_found`: the photo shows no face the finder can see; use a clear, well lit front view.
+- `warning_not_accepted`: a DNA import or export was called without the exact warning the person accepted. In the window, press Accept in the pop-out; agents get the text from `dna_warning` (with `export` true for an export), show it, and pass it word for word as `accepted_warning` every time. `dna_failed` with a count message: the object no longer has the template mesh's vertex count (a remesh, subdivision or Boolean changed it), or the DNA mesh number names another mesh; check them with `inspect_dna`.
+- `no_eyes`, `has_eyes`: the eye commands need a character with eyes (Add Eyes), and Add Eyes refuses a second pair while the first exists; delete both eye objects to start again. The eyes follow the character's rig, so an eye you sculpt or move by hand goes back to its seat at the next re-shape, pose or gaze.
 - `the form3d pack is not in vendor/`: the engine build could not download the form3d archive named in `native/form3d.json`, or its SHA-256 differed. Check the network, or set `FORM3D_ARCHIVE` to a local copy of the archive.
 - Help, Demos does not show: `DEMOS` in `frontend/src/ui/demos.ts` is empty in v1.42.1.
 - The CHANGELOG still names one layout after another vendor's app; the app labels it **ZUI Layout**.

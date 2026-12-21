@@ -23,6 +23,7 @@ if /i "%CMD%"=="bench" goto bench
 if /i "%CMD%"=="mcp" goto mcp
 if /i "%CMD%"=="script" goto script
 if /i "%CMD%"=="i18n" goto i18n
+if /i "%CMD%"=="packs" goto packs
 if /i "%CMD%"=="agents" goto agents
 if /i "%CMD%"=="clean" goto clean
 if /i "%CMD%"=="help" goto usage
@@ -261,6 +262,9 @@ exit /b %errorlevel%
 :i18n
 python -I setup\i18n.py %2 %3 %4 %5 %6 %7 %8 %9
 exit /b %errorlevel%
+:packs
+python -I setup\form3d_data.py %2 %3 %4 %5 %6 %7 %8 %9
+exit /b %errorlevel%
 :agents
 python setup\agents.py %2 %3 %4 %5 %6 %7 %8 %9
 exit /b %errorlevel%
@@ -275,6 +279,6 @@ exit /b 0
 echo usage: formsculpt [command]
 echo   boot ^| install ^| install-desktop ^| backend ^| frontend ^| build ^| serve ^| freeze
 echo   engine [build^|check^|wasm] ^| desktop dev^|build ^| app [flags] ^| doctor ^| test [all^|engine^|service^|e2e] ^| bench [level]
-echo   mcp ^| script FILE [JSON] ^| i18n extract^|check ^| agents sync^|check^|install ^| clean [--all] ^| help
+echo   mcp ^| script FILE [JSON] ^| i18n extract^|check ^| packs [bodies^|groom^|anatomy^|vision] ^| agents sync^|check^|install ^| clean [--all] ^| help
 :end
 endlocal

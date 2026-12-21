@@ -2,6 +2,186 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.55.1 · 2026-12-21
+
+A fix release for the character round's checks.
+
+### Fixed
+
+- The browser engine builds again: the round's character commands (Add Character, Add Eyes, eye material, mouth, brows, lashes, hairstyles, hair dynamics, Fit Photo, skin, body tissue and the stylised head) time themselves with the engine's own clock, which works in the browser, instead of one that does not exist there.
+- `character_pack` is declared like every other engine command: the engine never reaches the network itself; the engine service downloads a pack only when it is asked to.
+- Agents can now write `export_lip_maps` to files instead of being refused: the call goes through the file question and the private staging copy, and the question names both strips (`<path>_upper.png` and `<path>_lower.png`).
+- The `export_hair` format choice no longer reads as a file argument, and the base64 picture and DNA arguments of `fit_photo`, `inspect_dna` and `import_dna` are declared as not file paths in the service's path check.
+
+## 1.55.0 · 2026-12-21
+
+Bring your own MetaHuman.
+
+### Added
+
+- Import MetaHuman DNA brings a mesh of a DNA file you choose into the scene as an ordinary object to sculpt; Export MetaHuman DNA writes your shape into a DNA template you pick, joints and blend shapes left as the template has them.
+- Before every import and every export a warning pop-out says the files are made with Epic Games' MetaHuman, their use is governed by Epic's licence, you are responsible for having the right to use them and for what you make or share with them, and nothing from them is included in or sent by the app. Nothing happens unless you accept it, each time. The warning is in all 23 languages.
+- FormSculpt ships, downloads and links no MetaHuman files.
+- For agents and scripts: `dna_warning`, `inspect_dna`, `import_dna` and `export_dna`, each DNA call taking the accepted warning word for word.
+
+### Fixed
+
+- Agent calls to `export_hair`, `export_look`, `fit_photo` and the DNA commands now go through the file question and the private staging copy like the other file commands; `export_lip_maps` with a path is refused for agents (the strips come back without it).
+
+### Changed
+
+- The engine links frg-dna from form3d 0.14.0.
+
+## 1.54.0 · 2026-12-21
+
+Photo fitting, facial and body tissue, and the stylised head.
+
+### Added
+
+- Fit Photo fits a Character's face to a front photo of a neutral face. The face is found and its landmarks read on this computer by MediaPipe's models (downloaded once, 1.5 MB); nothing is uploaded.
+- Facial tissue: 27 face muscles contract on tissue between the skin and a real skull (BodyParts3D, downloaded once, 620 KB) registered to this head; the skull's credit shows in Help, About while it is on the computer.
+- Settle Tissue lets the soft tissue of the breasts, glutes, belly, thighs and upper arms settle under gravity in the current pose, kept as sculpted detail.
+- Add Stylised Head adds a cartoon-style head with eyes in its apertures and a painted mouth.
+- For agents and scripts: `fit_photo`, `set_face_muscles`, `list_face_muscles`, `settle_body_tissue` and `add_stylised_head`; `character_pack` takes `anatomy` and `vision`.
+
+### Changed
+
+- The engine links frg-photofit, frg-tissue and frg-toon from form3d 0.14.0.
+
+## 1.53.0 · 2026-12-21
+
+Hair dynamics, and hair to Alembic and .fgroom.
+
+### Added
+
+- Hair dynamics: Settle Hair lets the groomed hair fall into place under gravity and wind, touching the head, shoulders and back instead of passing through them; Shake Test shakes the head and lets the hair come to rest. Hair stiffness, damping and wind set it; the result is kept and worked out again after a reshape or a grooming step, and Clear Dynamics returns the groomed shape.
+- Export Alembic writes every strand (or the guides) as curves with width, colour, lock and root coordinates; Export .fgroom writes the whole groom with its style, every step and the solved guides.
+- For agents and scripts: `simulate_hair` (with its stretch, penetration and tip measures) and `export_hair`.
+
+### Changed
+
+- form3d is pinned at 0.14.0; the engine links frg-hairsim and form3d-export from it, and carries the Momentum Human Rig joint limits notice that comes with form3d-export.
+
+## 1.52.0 · 2026-12-21
+
+Hair: the 26 hairstyles of the groom library grown on every Character's own head, and grooming tools.
+
+### Added
+
+- Hairstyle: buzz cut to long curls, locs, ponytails, buns and updos, grown from recipes on this head, with hair colour and density.
+- Grooming tools: Curl, Trim Ends, Gather, Soften and Lighten Tips, each one step; Undo Groom Edit takes the last back. Every step is kept as a record, so reshaping the body grows the same groomed hair again.
+- For agents and scripts: `set_hairstyle` and `groom_hair`, which takes any grooming record (sculpt, part, shape, cut, scissors, trim, curl, tint, pin, hold, root length, refine, blend, fit, lock groups, followers, colour).
+
+## 1.51.0 · 2026-12-21
+
+Skin and makeup on every Character, previewed in the app's own path tracer and handed to FormShot as a look record.
+
+### Added
+
+- Skin: a preset from fair to deep, then melanin, blood, flush, sun, freckles, skin oil and subsurface. The colour comes from a spectral model of skin pigment, with regional flush on the cheeks, nose and ears, redness at the elbows and knees, darker under-eyes, mottling and an oilier T-zone.
+- Makeup: foundation, concealer, blush, contour, highlight, bronzer, eyeshadow, eyeliner, brow tint, lipstick and lip gloss as layers with a colour and opacity, each mask fitted to the face; layers stack in order.
+- The body is painted with the skin, the lips and the makeup, and takes the skin's subsurface colour, so the viewport and the path render show it.
+- Export Look saves the look record (skin, eye material, face chart, makeup) FormShot renders; GoF entries carry it too.
+- For agents and scripts: `set_skin`, `set_makeup` and `export_look`.
+
+## 1.50.0 · 2026-12-21
+
+The mouth, lips, brows and lashes of every Character.
+
+### Added
+
+- Add Mouth: procedural upper and lower teeth seated by their exact contact, scalloped gums, a crown shadow and tooth, gum and tongue tints, and a tongue behind the teeth, placed inside the head. The lower teeth and tongue ride the jaw, so an open-mouthed expression opens the teeth. Tooth size, lightness and warmth, gum redness and tongue coating change them.
+- Paint Lips paints the lips onto the body in a lip colour, with lip lines and wetness from the lip strips; the strips themselves can be exported as PNGs.
+- Brows and lashes from the form3d-groom library (12 brow and 8 lash styles), grown on the character's head with a hair colour from fair to black. The library (100 KB) is downloaded once on request, like the bodies.
+- The mouth, brows and lashes hang under the character, follow its pose and grow again when the body or face is reshaped.
+- For agents and scripts: `set_mouth`, `set_lips`, `export_lip_maps`, `set_brows`, `set_lashes` and `list_groom_styles`; `character_pack` takes `library`.
+
+### Changed
+
+- The engine links frg-mouth and frg-groom from form3d 0.13.0.
+
+## 1.49.0 · 2026-12-21
+
+Eyes: textured eyeballs seated in every Character's eye openings, an iris palette, the eye material, gaze and natural eye motion.
+
+### Added
+
+- Add Eyes gives a Character two eyeballs seated in its eye openings, with a procedural iris and sclera (fibres, crypts, collarette, furrows, vessels) and a glossy cornea that rises at the iris. They hang under the character and follow its shape, pose and head, as part of the same undo step.
+- The iris palette: click for the iris colour, Shift-click for a second colour, from slate blue through sage and hazel to warm brown with brightness rising upwards.
+- The eye material: iris pattern, colour spread (radial, sectoral, speckled), second colour amount, limbal ring, saturation, detail, pupil size, cornea size, vessels and a seed for a new iris of the same colours.
+- Gaze: Look left and Look up turn both eyes; agents turn each eye or aim them at a point, near points converging.
+- Preview Eye Motion plays seeded natural eye motion (fixations, glances away, saccades, micro-saccades, drift) on the eyes without undo steps; the same motion with blinks, lids and pupil comes as twelve channels an eye, or as a CSV file.
+- For agents and scripts: `add_eyes`, `set_eye_material`, `iris_palette`, `set_gaze` and `generate_eye_motion`.
+
+### Changed
+
+- form3d is pinned at 0.13.0; the engine links frg-look and frg-face's eye motion from it.
+
+## 1.48.0 · 2026-12-21
+
+The face: markers to drag in the viewport, precision handles, fairing, expressions and jaw edits on every Character.
+
+### Added
+
+- Edit face shows a Character's 23 face markers over the viewport. Dragging one sculpts the face through the body's own face shapes, with pinned markers held and the rest of the face kept as still as it can be; Shift moves it in depth.
+- Precision handles: Ctrl-drag on the head adds one; up to 256 handles move exactly the surface under them within their reach, solved together.
+- Face fairing smooths what was sculpted along the creases at the lids, lips and nostrils, never across them.
+- Expressions: 18 built-in expressions at any amount and 72 face controls on the Momentum Human Rig's expression shapes; jaw edits (opening, protrusion, sideways, width at the angles, angle height and the chin's projection, height and width), with expressions acting on the edited jaw.
+- The face is kept as settings on the Character, so it follows the sliders, pins, layers and blend and opens with the project.
+- For agents and scripts: `list_face_markers`, `drag_face_marker`, `face_precision`, `fair_face`, `set_expression`, `edit_jaw` and `reset_face`.
+
+### Changed
+
+- The engine links frg-facesolve (with frg-face) from form3d 0.9.0.
+
+## 1.47.0 · 2026-12-21
+
+Body layers and body blend: edits on top of the sliders that survive posing, and bodies mixed by region on a radial pad.
+
+### Added
+
+- Body layers on a Character: segment length, width and depth (a longer segment moves its joints), landmark shifts, contours, arm section, shin relief, back surface, foot profile, and breasts and glutes, all in bind space so they survive posing and moving the sliders, with Keep height. The Character section has the common ones; `edit_body_layers` reaches all of them.
+- Body blend: mix up to two other Characters on the same base into one by region (head, torso, arms, legs) on a radial pad; the mix is projected back onto the body's own values, and the character's own sliders keep working on its share.
+- For agents and scripts: `edit_body_layers` and `blend_bodies`; `get_character` now also gives pins, fat, layers and the blend.
+
+### Changed
+
+- A Character's skeleton now comes from its own evaluation (moved by any layers), so joints and body always agree.
+- The engine links frg-layers from form3d 0.9.0.
+
+## 1.46.0 · 2026-12-21
+
+Measurements: tape measures on every Character, pins that hold while you shape, a fat adjustment and CSV.
+
+### Added
+
+- Fourteen tape measures on a Character in centimetres: height, shoulder width, inseam, shoulder height, arm length, and the neck, chest, waist, hip, upper arm, thigh, calf, wrist and head girths.
+- Pins: type a value or tick a tape to pin it. The body is fitted to the pinned tapes in stages (the frame, the torso, the limbs, then the hands and head) with the height held exactly, and pinned tapes keep their values while the sliders move.
+- Fat adjustment: soft tissue over the whole body, added or taken away with the height, the shoulder height, the neck and every pinned tape held.
+- Show tapes draws the tapes over the viewport; Export CSV saves them.
+- For agents and scripts: `body_measurements` (with CSV text and, with `lines`, the tape polylines), `pin_measurement`, `adjust_fat` and `export_measurements`.
+
+### Changed
+
+- The engine links frg-measure from form3d 0.9.0.
+
+## 1.45.0 · 2026-12-21
+
+Characters: adult human bodies made from the Momentum Human Rig or the MakeHuman base, shaped with 30 body sliders and handed to FormFabric to dress.
+
+### Added
+
+- Add Character makes a body on the Momentum Human Rig (the default, or its dense LOD 0) or the MakeHuman MPFB2 base, with UVs and a rig of the body's own skeleton and weights, standing on the floor at the origin.
+- The Character section: the 30 body sliders in five groups (Body, Torso, Legs, Arms, Head and neck), height in centimetres, age in years from 18 (no body is ever younger), the rest from -100 to 100; each release is one undo step, and what you sculpted on the body is kept. Reset Sliders, Send to FormFabric and Detach Character beside them, in the panel, the Tablet Layout's Scene sheet and the ZUI Layout's Tool palette.
+- The bodies (144 MB) are downloaded only when you ask, with Download Bodies or your first Add Character, checked against a SHA-256 FormSculpt carries, into `packs/` in your data folder; `./formsculpt packs bodies` does it from a terminal.
+- GoF has a FormFabric target: a rigged GLB with four weights a vertex, and for a Character its base and slider values in `gof.json`.
+- For agents and scripts: `character_pack`, `list_body_controls`, `add_character`, `set_body_shape`, `get_character` and `detach_character`.
+
+### Changed
+
+- The engine builds on form3d 0.9.0 (the rig crates keep their behaviour) and links frg-body.
+- Tools that renumber vertices (remeshes, dynamic topology, Booleans, decimate, zmodel tools and the others) refuse a Character until it is detached, since its sliders and rig are bound to its vertex order.
+
 ## 1.44.0 · 2026-12-20
 
 The rig tools: a Weight brush, the skeleton over your sculpt, a heat view of each joint's weights, sculpting while posed, and rigs on subdivided objects.

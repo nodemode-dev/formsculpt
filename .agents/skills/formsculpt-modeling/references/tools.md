@@ -1,6 +1,6 @@
 # formsculpt tools
 
-Generated from the engine's command registry (formsculpt 1.44.0) by `./formsculpt agents sync`; do not edit by hand.
+Generated from the engine's command registry (formsculpt 1.55.1) by `./formsculpt agents sync`; do not edit by hand.
 
 ## Contents
 
@@ -14,6 +14,7 @@ Generated from the engine's command registry (formsculpt 1.44.0) by `./formsculp
 - Sculpting: `sculpt_stroke`, `brush_reach`, `alpha_load`, `vdm_stamp`, `vdm_capture`
 - Files: `send_to_substance`, `substance_sync`, `save_project`, `open_project`, `import_mesh`, `export_mesh`, `bridge_send`, `bridge_sync`, `gof_send`, `link_pull`, `link_push`, `print_check`, `set_real_size`
 - Rigging: `create_rig`, `get_rig`, `delete_rig`, `auto_weights`, `paint_weights`, `smooth_weights`, `mirror_weights`, `normalize_weights`, `set_skinning`, `reset_pose`, `joint_weights`
+- Characters: `character_pack`, `list_body_controls`, `add_character`, `set_body_shape`, `get_character`, `detach_character`, `body_measurements`, `pin_measurement`, `adjust_fat`, `export_measurements`, `edit_body_layers`, `blend_bodies`, `list_face_markers`, `drag_face_marker`, `face_precision`, `fair_face`, `set_expression`, `edit_jaw`, `reset_face`, `add_eyes`, `set_eye_material`, `iris_palette`, `set_gaze`, `generate_eye_motion`, `set_mouth`, `set_lips`, `export_lip_maps`, `set_brows`, `set_lashes`, `list_groom_styles`, `set_hairstyle`, `groom_hair`, `simulate_hair`, `export_hair`, `fit_photo`, `set_face_muscles`, `list_face_muscles`, `settle_body_tissue`, `add_stylised_head`, `dna_warning`, `inspect_dna`, `import_dna`, `export_dna`, `set_skin`, `set_makeup`, `export_look`
 - Masking: `mask_invert`, `mask_clear`, `mask_blur`, `mask_sharpen`, `mask_cavity`, `mask_by_color`, `mask_grow`, `mask_topology`, `mask_shape`, `mask_by_group`, `extract_mask`, `extrude_mask`, `inset_mask`
 - Face groups: `group_from_mask`, `group_from_outline`, `group_paint`, `group_auto`, `group_clear`, `hide_faces`, `hide_shape`
 - Layers: `layer_add`, `surface_noise`, `layer_select`, `layer_set_strength`, `layer_delete`, `layer_apply`, `layer_set`, `layer_offset`, `layer_bake`, `layer_extract`
@@ -1100,6 +1101,442 @@ One joint's weight on every vertex, 0 to 255 a vertex, base64 (weights_u8_base64
 
 Note: read-only.
 
+## character_pack
+
+The bodies Characters are made from (the form3d-bodies pack: the Momentum Human Rig, Apache-2.0, and the MPFB2 base, CC0): status says whether they are on this computer and where; download fetches them once (144 MB) through the engine service, checked against the SHA-256 the engine carries. Nothing is downloaded until this is asked for.
+
+- `action`: string (status | download); default "status"; status says whether the pack is on this computer and where; download fetches it once through the engine service, checked against the SHA-256 the engine carries.
+- `library`: string (bodies | groom | anatomy | vision); default "bodies"; bodies: the form3d-bodies pack (144 MB) Characters are made from; groom: the form3d-groom library (100 KB) of 12 brow, 8 lash and 26 hairstyles; anatomy: the form3d-anatomy skull (620 KB, BodyParts3D, CC BY 4.0) facial tissue is built on; vision: the form3d-vision face models (1.5 MB, MediaPipe, Apache-2.0) photo fitting runs.
+
+Note: safe to repeat.
+
+## list_body_controls
+
+The 30 body sliders in their five groups (Body, Torso, Legs, Arms, Head and neck): id, name, unit, range and default as shown (most -100 to 100 with 0 average, height in cm, age in years from 18), the hint, and whether the slider has left and right sides. Needs the body pack. Read-only.
+
+- no parameters
+
+Note: read-only.
+
+## add_character
+
+Add a Character: an adult body from the body pack (base mhr, the Momentum Human Rig, by default; mpfb2 the MakeHuman base) shaped by the body sliders, with UVs, a saved rig of the body's own skeleton and skin weights, standing on the floor at the origin, a scene unit a metre unless the scene has a real size. Its vertex order is fixed: topology tools refuse it until detach_character. Every body is 18 or older. One undo step.
+
+- `base`: string (mhr | mhr_lod0 | mpfb2); default "mhr"; mhr: the Momentum Human Rig (18,439 vertices, 127 joints, the default); mhr_lod0: its 73,639-vertex level; mpfb2: the MakeHuman base (13,380 vertices, 53 joints).
+- `name`: string; The object's name; Character when omitted.
+- `sliders`: object; Slider values to start from, as shown (most -100 to 100 with 0 average, height in cm 145 to 210, age in years 18 to 90); list_body_controls names them. Unset sliders are at their default.
+
+## set_body_shape
+
+Set a Character's body sliders (as shown: most -100 to 100, height in cm, age in years; <id>.left or .right for one side) over its current values, or from the defaults with reset. The body is evaluated again and what was sculpted on it is kept; a posed rig keeps its pose on the new skeleton. One undo step.
+
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `reset`: boolean; default false; Start from every slider at its default instead of the character's values.
+- `sliders`: object; Slider values as shown (most -100 to 100, height in cm, age in years), merged over the character's own; <id>.left or <id>.right sets one side of a slider with sides.
+
+## get_character
+
+A Character's base, its slider values as shown and as stored, and whether its body still fits the mesh. Read-only.
+
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+
+Note: read-only.
+
+## detach_character
+
+Make a Character a plain mesh as it stands now, keeping its rig, so topology tools can change it; its sliders stop applying. One undo step.
+
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+
+## body_measurements
+
+A Character's tape measures in centimetres as its sliders, pins and fat adjustment shape it (before anything sculpted on it): height, shoulder width, inseam, shoulder height, and the neck, chest, waist, hip, upper arm, thigh, calf, wrist and head girths and the arm length, each with its group and its pin, plus the same as CSV text; with lines, each tape's points in scene units. Read-only.
+
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `lines`: boolean; default false; Also give each tape's points in scene units, for drawing the tapes.
+
+Note: read-only.
+
+## pin_measurement
+
+Pin tape measures of a Character to targets in centimetres (null unpins one; clear unpins all). The body is fitted by a staged solve (the frame, then the torso girths, then the limbs, then the extremities) with the height held exactly, and pinned tapes hold while the sliders move; the reply gives each pin's target, the value reached and the residual. One undo step.
+
+- `clear`: boolean; default false; Unpin every tape first.
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `pins`: object; Tape name to a target in centimetres, or null to unpin it: height, shoulder_width, inseam, shoulder_height, neck, chest, waist, hip, arm_length, upper_arm, thigh, calf, wrist, head. A height pin sets the height exactly; the others are fitted by the staged solve (frame, torso, limbs, extremities) and hold while the sliders move.
+
+## adjust_fat
+
+Add soft tissue to a Character, or take it away (amount, -100 to 100 as the Body fat slider's whole change; or value to set the adjustment), while the height, the shoulder height, the neck girth and every pinned tape stay where they are. One undo step.
+
+- `amount`: number; range -200 to 200; Add this much fat, -100 to 100 being the Body fat slider's whole change from 0 to 100, with the height, shoulder height, neck and every pinned tape held.
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `value`: number; range -200 to 200; Or set the fat adjustment to this value (0 takes it away).
+
+## export_measurements
+
+Write a Character's tape measures to a .csv file: tape, label, group, centimetres and the pinned target, one row a tape.
+
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `path`: string; required; The .csv file to write: tape, label, group, centimetres and the pin, one row a tape.
+
+Note: safe to repeat.
+
+## edit_body_layers
+
+Set a Character's edit layers, merged over its own by layer (reset removes them all first): proportions (length, width and depth percent per body segment, landmark shifts in mm), contours along a segment, arm section, shin relief, back surface, foot profile, breasts and glutes, and keep_height. They are in bind space, so they survive posing and moving the sliders; a lengthened segment moves its joints. The reply gives the layers as stored. One undo step.
+
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `layers`: object; Edit layers merged over the character's own by top-level key, in bind space so they survive posing and re-shaping: proportions {segments: {pelvis|abdomen|chest|neck|head|clavicle_l|clavicle_r|upper_arm_l|upper_arm_r|forearm_l|forearm_r|hand_l|hand_r|thigh_l|thigh_r|shin_l|shin_r|foot_l|foot_r: {length_pct, width_pct, depth_pct}}, landmarks: [{segment, end, shift_mm: [x,y,z], radius_mm}]}; contours [{segment, samples (mm out from the axis every 2 cm), facing: all|front|back|outer|inner}]; arm_section {left, right: {upper_arm, forearm: {width_pct, depth_pct}}}; shin_relief {left, right: {crest_mm, calf_mm, calf_height, calf_balance}}; back_surface {spine_groove_mm, scapula_mm, lumbar_mm, erector_mm}; foot_profile {left, right: {arch_mm, instep_mm, heel_width_pct, ball_width_pct}}; breasts and glutes {left, right: {projection_mm, lift_mm, spread_mm, radius_mm, upper_pole, centre_mm: [u,v], fold_mm}}; keep_height.
+- `reset`: boolean; default false; Remove every edit layer first.
+
+## blend_bodies
+
+Mix other Characters of the same base into this one by region (head, torso, arms, legs): each donor and the character itself (self) take a weight, one number or one per region, normalised per region. The mix is projected back onto the body's own values, so the result is still a clean body; the reply gives the fit in mm. Donors' slider values are taken when the blend is made; the character's own sliders keep working on its share. clear removes the blend. One undo step.
+
+- `clear`: boolean; default false; Remove the blend: the body is its own sliders again.
+- `donors`: array of object; Other Characters on the same base to mix in, each with a weight (one number, or per region: head, torso, arms, legs). Their slider values are taken now; later changes to them do not follow.
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `self`: value
+
+## list_face_markers
+
+A Character's 23 face markers (head top, forehead, nose bridge, tip and base, upper and lower lip, mouth line and corners, chin, eyes, brows, cheeks, nostrils, jaw angles and ears) with their vertex and position on the shown mesh, the face basis (the Momentum Human Rig's identity components on the head, or MPFB2's face targets), the face controls and built-in expressions the base can drive, the jaw edit ranges, and the face as it stands. Read-only.
+
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+
+Note: read-only.
+
+## drag_face_marker
+
+Sculpt a Character's face by moving one marker by a delta in scene units (depth_only keeps only the front-back part): the face basis is solved so the marker moves, pinned markers hold exactly, and the rest of the face stays as still as the basis allows (lambda weighs that). The result is kept on the face and survives re-shaping, expressions and posing. One undo step.
+
+- `delta`: array of number; How far to move it, in scene units.
+- `depth_only`: boolean; default false; Move it only in depth (towards or away from the face front), by the delta's front-back part.
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `lambda`: number; range -inf to 10; How strongly the solve keeps the whole head's change small (0.03 by default): higher moves less around the marker.
+- `marker`: string; The marker dragged, by name (list_face_markers names the 23: head_top, forehead, nose_bridge, nose_tip, chin, eye_l, brow_r, mouth_l, jaw_l, ear_r and the others).
+- `pinned`: array of string; Markers held exactly where they are.
+
+## face_precision
+
+Precision handles on a Character's head: add one at a vertex, a marker or the head vertex nearest a point, with a reach (radius_mm, 4 to 90) and an offset in scene units (up to 20 mm a direction); move, remove or clear them; or set the layer's strength. Up to 256 handles are solved together so each lands exactly on its offset. One undo step.
+
+- `action`: string (add | move | remove | clear | strength); default "add"; add a handle at a head vertex, a marker or the head vertex nearest point; move a handle's offset; remove one; clear all; or set the layer's strength.
+- `handle`: integer; range 0 to inf; The handle moved or removed.
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `marker`: string
+- `offset`: array of number; Where the handle should move the surface, in scene units (at most 20 mm a direction).
+- `point`: array of number; A point in scene units; the nearest head vertex takes the handle.
+- `radius_mm`: number; default 22; range 4 to 90; The handle's reach.
+- `strength`: number; range 0 to 2; The whole precision layer's strength (with action strength).
+- `vertex`: integer; range 0 to inf
+
+## fair_face
+
+Smooth the sculpted face (the marker sculpt and precision handles) by strength 0 to 1, with creases at the lids, lips and nostrils smoothed along themselves and never across, by an operator built once from the body's rest mesh. 0 turns it off. One undo step.
+
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `strength`: number; range 0 to 1; How much of the faired face to use: 0 leaves the sculpted face as it is, 1 fairs it fully (creases at the lids, lips and nostrils are smoothed along themselves, never across).
+
+## set_expression
+
+Give a Character an expression: a built-in pose (smile, frown, surprise and 15 more) at an amount, and face controls 0 to 1 by id merged over it, through the face rig's 72 controls on the Momentum Human Rig's expression shapes (MPFB2 has none). reset goes back to neutral. Expressions act on the sculpted face and the edited jaw. One undo step.
+
+- `amount`: number; default 1; range 0 to 1; How much of the pose.
+- `controls`: object; Face controls 0 to 1 by id (list_face_markers lists the 72: brow_inner_up_l, lid_close_r, mouth_corner_up_l, jaw_open and the others), merged over the pose.
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `pose`: string; A built-in expression: smile, grin, frown, surprise, fear, anger, disgust, sadness, contempt, kiss, blow, wide_open, squint, blink, wink_left, wink_right, pout, sneer_left.
+- `reset`: boolean; default false; Back to a neutral face first.
+
+## edit_jaw
+
+Edit a Character's jaw on the neutral face, merged over its current edit (reset starts from none): open_deg, forward_mm and side_mm about the jaw pivot, width_mm at the angles, angle_height_mm, and chin_forward_mm, chin_height_mm and chin_width_mm, each within its range. Expressions act on the edited jaw. One undo step.
+
+- `angle_height_mm`: number; range -10.0 to 10.0
+- `chin_forward_mm`: number; range -10.0 to 10.0
+- `chin_height_mm`: number; range -10.0 to 10.0
+- `chin_width_mm`: number; range -10.0 to 10.0
+- `forward_mm`: number; range -6.0 to 6.0
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `open_deg`: number; range -2.0 to 20.0
+- `reset`: boolean; default false; Back to the body's own jaw first.
+- `side_mm`: number; range -5.0 to 5.0
+- `width_mm`: number; range -16.0 to 16.0
+
+## reset_face
+
+Take a Character's face back to the body's own, all of it or one part (sculpt, precision, expression, jaw or fair). One undo step.
+
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `part`: string (all | sculpt | precision | expression | jaw | fair); default "all"
+
+## add_eyes
+
+Give a Character two eyes: eyeballs at its eye joints with the cornea's bulge, textured with the procedural iris and sclera of the eye material, hung under it and moved with its rig, shape and gaze. One undo step.
+
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `look`: object; fields cornea, iris, pupil, sclera, seed
+- `radius_mm`: number; default 12; range 9 to 14; The eyeball's radius; the cornea rises about 1 mm more.
+- `resolution`: integer (512 | 1024 | 2048); default 1024; Texture side of each eye.
+
+## set_eye_material
+
+Change a Character's eye material (iris palette colours and blend, limbal ring, saturation, pattern, pupil dilation, cornea size, sclera vessels and tint, seed); both eyes are textured again. One undo step.
+
+- `cornea`: object; fields limbus_softness, size
+- `id`: integer; range 1 to inf; Character object id (or one of its eyes); the active object when omitted.
+- `iris`: object; primary and secondary are places on the iris palette (iris_palette): u from slate blue through sage and hazel to warm brown, v from dark to light.; fields blend, blend_method, blend_softness, limbal_ring_size, limbal_ring_softness, pattern, primary, rotation_deg, saturation, secondary, shadow_detail
+- `pupil`: object; fields dilation, feather
+- `reset`: boolean; default false; Start from the default material instead of the eyes' own.
+- `resolution`: integer (512 | 1024 | 2048); A new texture side for each eye.
+- `sclera`: object; fields coverage, rotation_deg, tint, transmission_spread, vascularity, vessel_tint
+- `seed`: integer; range 0 to 4294967295
+
+## iris_palette
+
+The 2D iris palette as a PNG (slate blue, sage, hazel to warm brown across, brightness rising upwards) and the colour at a place on it; eye material colours are places on it.
+
+- `at`: array of number; A place [u, v] on the palette to read the colour of.
+- `height`: integer; default 96; range 8 to 512
+- `width`: integer; default 160; range 8 to 512
+
+Note: read-only.
+
+## set_gaze
+
+Turn a Character's eyes by yaw and pitch, each eye on its own, or toward a scene point. One undo step, or a preview that keeps none.
+
+- `id`: integer; range 1 to inf; Character object id (or one of its eyes); the active object when omitted.
+- `left`: array of number
+- `pitch`: number; range -35 to 35; Degrees up, both eyes.
+- `preview`: boolean; default false; Move the eyes for a preview only: no undo step and the kept gaze stays, so a later preview call with it puts them back.
+- `right`: array of number
+- `target`: array of number; A scene point both eyes turn to (each eye on its own line, so near points converge).
+- `yaw`: number; range -45 to 45; Degrees toward the character's left, both eyes.
+
+## generate_eye_motion
+
+Seeded eye motion (fixations, look-aways, saccades, micro-saccades, drift, blinks, pupil, or following a point) framed at a rate: each eye's yaw, pitch, pupil and twelve channels, optionally written to a .csv file.
+
+- `channels`: boolean; default false; Give each frame's twelve channels per eye too.
+- `fps`: integer; default 30; range 5 to 120
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted. Needed for target; without eyes on it the motion is still made.
+- `path`: string; Also write every frame to this .csv file: time, then per eye yaw, pitch, pupil and the twelve channels.
+- `seconds`: number; default 8; range 0.5 to 120
+- `seed`: integer; default 1; range 0 to inf
+- `settings`: object; frg-face's eye motion settings over its defaults: direction [yaw, pitch], range [yaw, up, down], fixation [min, max] s, look_away [min, max] s, look_away_chance, look_away_size [min, max] deg, scatter, micro_interval, micro_size, micro_decay, drift, blink_gap, blink_mean, blink_max, double_blink, partial_blink, gaze_blink, widen, relax, squint, cheek, pupil, hippus.
+- `target`: array of number; A scene point to follow instead of idle looking (pursuit with catch-up saccades).
+
+Note: safe to repeat.
+
+## set_mouth
+
+Give a Character its mouth or change it: procedural upper and lower teeth seated by their exact occlusion contact, scalloped gums, a crown shadow and tooth, gum and tongue tints, and a tongue fitted behind the teeth, placed in the head; the lower teeth and tongue ride the jaw. One undo step.
+
+- `gums`: object; Gum look: lightness, redness, pigment, margin, mucosa (0 to 1), seed.
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `size`: number; range 0.85 to 1.15; Every tooth's width, height and depth, 1 the average adult.
+- `teeth`: object; Tooth look: lightness, yellow, translucency, cervical (warmth at the gum), canine (chroma), variation, shadow_floor (0 to 1), seed.
+- `tongue`: object; Tongue look: lightness, redness, coating, mottle (0 to 1), seed.
+
+## set_lips
+
+Paint a Character's lips from the lip strips (lip lines, pigment variation, the pale rim, roughness and the wet band from a seed) inside its lip contour, in a lip colour. One undo step.
+
+- `color`: array of number; The lips' base colour, linear RGB.
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `lips`: object; frg-mouth's lip settings over the current ones: seed, furrows (lines across the lips), furrow_depth, furrow_length, furrow_width, irregularity, branching, bumps, pigment_variation, border_light, inner_dark, roughness, dryness, chapping, wetness, wet_extent, gloss.
+- `reset`: boolean; default false; Start from the default lip settings.
+
+## export_lip_maps
+
+The Character's lip strips as two RGBA PNGs (R height, G pigment variation, B roughness, A wetness), returned or written to files, for texturing elsewhere.
+
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `path`: string; Write the strips as <path>_upper.png and <path>_lower.png (path without .png) instead of returning them.
+
+Note: safe to repeat.
+
+## set_brows
+
+Grow brows on a Character from a brow style of the form3d-groom library, as tapered hair ribbons that ride the head, with a hair colour; or remove them. One undo step.
+
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `melanin`: ['number', 'null']; range 0 to 1; Hair colour from fair (0) to black (1); null keeps the style's own.
+- `remove`: boolean; default false; Take the part away (its object is deleted).
+- `style`: string; A brow style id from list_groom_styles (kind brow).
+
+## set_lashes
+
+Grow lashes on a Character from a lash style of the form3d-groom library, as cards along the lid lines with a coverage texture, with a hair colour; or remove them. One undo step.
+
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `melanin`: ['number', 'null']; range 0 to 1; Hair colour from fair (0) to black (1); null keeps the style's own.
+- `remove`: boolean; default false; Take the part away (its object is deleted).
+- `style`: string; A lash style id from list_groom_styles (kind lash).
+
+## list_groom_styles
+
+The form3d-groom library's styles (26 hairstyles, 12 brows, 8 lashes): kind, id, name, description and, for hair, length and texture.
+
+- `kind`: string (hair | brow | lash); Only styles of this kind; every style when omitted.
+
+Note: read-only.
+
+## set_hairstyle
+
+Grow a hairstyle from the form3d-groom library (26 styles from buzz cut to long curls, locs and updos) on a Character's own head, set its colour and density, or remove it; the hair rides the head and grows again on a reshaped body. One undo step.
+
+- `density`: number; range 0.05 to 1; How many of the style's followers are drawn, 1 all of them.
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `melanin`: ['number', 'null']; range 0 to 1; Hair colour from fair (0) to black (1); null keeps the style's own.
+- `remove`: boolean; default false
+- `style`: string; A hairstyle id from list_groom_styles (kind hair); a new style starts without the old one's grooming edits.
+
+## groom_hair
+
+Apply one grooming edit to a Character's hair (sculpt, part, shape, cut, scissors, trim, curl, tint, pin, hold, root length, refine, blend, fit, lock groups, followers, colour) as frg-groom's replayable record, or take the last one back. One undo step.
+
+- `edit`: object; One frg-groom edit record, tagged by op: sculpt, part, shape, cut (a sweep path and radius in the head frame, metres), scissors, trim {amount 0 to 1}, curl {curl: {radius, frequency, phase, ramp}, variance, seed}, tint {zone: root|mid|tip|accent|all, colour, amount}, untint, pin, hold, root_length, refine {thickness, gather, soften, stagger}, blend, fit, group, followers, colour {pigment, tip_lighten, grey}. Each takes an optional select (brush, group, section, guides, invert).
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `undo_last`: boolean; default false; Take back the last grooming edit instead.
+
+## simulate_hair
+
+Run hair dynamics on a Character's groomed hair (frg-hairsim: implicit mass-spring guides at 1/120 s with head, body and capsule contact, hair-to-hair contact, wind and balance pins): settle under gravity or the shake test, keeping the end state; or clear it. One undo step, with the last step's stretch, penetration and tip measures.
+
+- `clear`: boolean; default false; Take the dynamics away: the hair goes back to its groomed shape.
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `params`: object; frg-hairsim settings: inertia (0 to 2.5), stiffness (0 to 1), damping (0.01 to 0.3), wind (0 to 1.5), wind_direction, wind_frequency (Hz), gravity, balance (0 to 1), friction, contact (0 to 1).
+- `seconds`: number; default 2; range 0.1 to 10
+- `shake`: object; The shake test: amplitude (degrees), frequency (Hz), duration, axis, sway (m), settle (s).
+- `test`: string (settle | shake); default "settle"; settle: the hair falls and comes to rest under gravity (and wind) for seconds; shake: the scripted shake test (the head turns back and forth, then holds), ending at rest.
+
+## export_hair
+
+Export a Character's hair as it stands: an Alembic (.abc) archive of curves (every strand or the guides) with width, colour, lock and root UV, or a .fgroom file with the recipe, every grooming edit and the solved guides.
+
+- `curves`: string (fibres | guides); default "fibres"; For abc: every drawn strand, or the guides only.
+- `format`: string (abc | fgroom); default "abc"; abc: an Alembic (Ogawa) archive of linear curves with width, colour, lock and root UV, for other DCC tools and renderers; fgroom: form3d's own groom format with the recipe, every grooming edit and the solved guides.
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `path`: string; Write the file here (.abc or .fgroom); returned as base64 when omitted.
+
+Note: safe to repeat.
+
+## fit_photo
+
+Fit a Character's face to a front photograph (PNG) of a neutral face: the face found and its landmarks read by MediaPipe's models from the form3d-vision pack (run by frg-photofit's own reader, nothing leaves the computer), then the head pose and the face's own shapes fitted to them. One undo step, with the reprojection error before and after.
+
+- `focal_mm`: number; range 10 to 300; The lens's 35 mm equivalent focal length, instead of fov_deg.
+- `fov_deg`: number; default 50; range 10 to 120; The camera's vertical field of view.
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `path`: string; A PNG file on the engine's machine, instead of png_base64.
+- `png_base64`: string; A front photograph of a face with a neutral expression, as a base64 PNG.
+
+## set_face_muscles
+
+Facial tissue: contract a Character's face muscle cables (0 to 1) on frg-tissue's two-layer tissue cage over the BodyParts3D skull from the form3d-anatomy pack, registered to this head; the skin follows the tissue. One undo step.
+
+- `activations`: object; Muscle cable activations by name (list_face_muscles names the 27), merged over the face's own; 0 relaxes one.
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `reset`: boolean; default false; Relax every muscle first.
+
+## list_face_muscles
+
+The face muscle cables facial tissue can contract, and a Character's activations now.
+
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+
+Note: read-only.
+
+## settle_body_tissue
+
+Let a Character's soft tissue (breasts, glutes, belly, thighs, upper arms) settle under gravity on its current pose, by frg-tissue's implicit soft-tissue solve; the result is kept as sculpted detail. One undo step.
+
+- `gravity`: array of number; World gravity in m/s^2; [0, -9.81, 0] when omitted.
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `regions`: array of string; The regions to settle; all nine when omitted.
+- `seconds`: number; default 1; range 0.1 to 3; How long the tissue settles under gravity from the body's current pose.
+
+## add_stylised_head
+
+Add a stylised head from frg-toon (proportions in head heights, almond eye apertures, nose, ears and neck, a painted mouth), with textured eyeballs in its apertures. One undo step.
+
+- `eyes`: boolean; default true; Put textured eyeballs in the eye apertures.
+- `name`: string
+- `params`: object; frg-toon's head settings over its defaults: height_m, width, depth, jaw, chin_forward, cheek, forehead, crown, ears, neck_length, neck_radius, eyes {...}, nose {...}, mouth {...}, rings, segments.
+- `skin`: array of number; Skin colour, linear RGB.
+
+## dna_warning
+
+The warning to show the person, word for word, before each bring-your-own MetaHuman import or DNA export. Every DNA command needs the text they accepted, passed as accepted_warning, each time.
+
+- `export`: boolean; default false; The export warning instead of the import warning.
+
+Note: read-only.
+
+## inspect_dna
+
+List what a DNA file the person chose holds (its version, meshes with vertex and face counts, joints), once they accepted the import warning for it. Nothing is kept.
+
+- `accepted_warning`: string; required; The warning the person accepted for this import, word for word: You are importing files made with Epic Games' MetaHuman. Their use is governed by Epic's licence, not ours. You are responsible for having the right to use them, and for anything you make or share with them. Nothing from these files is included in or sent by this app.
+- `dna_base64`: string; The DNA file's bytes as base64, instead of path.
+- `path`: string; A DNA file the person chose, on the engine's machine.
+
+Note: read-only.
+
+## import_dna
+
+Bring meshes of a DNA file the person chose (made with Epic Games' MetaHuman, theirs to use) into the scene as sculptable objects with their texture coordinates, once they accepted the import warning for it. Nothing of the file is included in or sent by the app. One undo step.
+
+- `accepted_warning`: string; required; The warning the person accepted for this import, word for word: You are importing files made with Epic Games' MetaHuman. Their use is governed by Epic's licence, not ours. You are responsible for having the right to use them, and for anything you make or share with them. Nothing from these files is included in or sent by this app.
+- `dna_base64`: string; The DNA file's bytes as base64, instead of path.
+- `meshes`: array of ['integer', 'string']; The meshes to bring in, by index or name; the first mesh when omitted.
+- `path`: string; A DNA file the person chose, on the engine's machine.
+
+## export_dna
+
+Write an object's shape as the neutral of one mesh of a DNA template the person supplied (same vertex count and order, as a sculpted imported DNA mesh keeps), at the template's version, once they accepted the export warning for it. Joints, weights, blend shapes and the other layers stay as the template has them.
+
+- `accepted_warning`: string; required; The warning the person accepted for this export, word for word: You are exporting with templates made with Epic Games' MetaHuman. Their use is governed by Epic's licence, not ours. You are responsible for having the right to use them, and for anything you make or share with them. Nothing from these files is included in or sent by this app.
+- `id`: integer; range 1 to inf; The object whose shape becomes the template mesh's neutral; the active object when omitted.
+- `mesh`: integer; range 0 to inf; The index of the template mesh to replace (inspect_dna lists them); when omitted, the mesh the object was imported from in this session, else 0. It must have the object's vertex count.
+- `path`: string; Write the new DNA here (.dna); returned as base64 when omitted.
+- `template_base64`: string; The template's bytes as base64, instead of template_path.
+- `template_path`: string; The DNA template the person supplied, on the engine's machine.
+
+Note: safe to repeat.
+
+## set_skin
+
+Set a Character's skin: the spectral pigment (melanin and its eumelanin share, epidermis, blood, oxygenation; or a preset from fair to deep), the regional modifiers (flush, joint redness, under-eye, mottling, sun, patches, T-zone oil, sweat, fuzz) and the subsurface; the body is painted with it and its lips and makeup over it, for the viewport and the path tracer. One undo step.
+
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `modifiers`: object; Regional strengths 0 to 1: flush, joint_redness, under_eye, mottling, sun, patches (freckle-like), t_zone_oil, sweat, fuzz; mottling_scale_m, patch_scale_m, patch_density, seed.
+- `pigment`: object; melanin (0 to 0.5), eumelanin (its share, 0 to 1, the rest pheomelanin), epidermis_um (35 to 160), hemoglobin (0.001 to 0.1), oxygenation (0 to 1).
+- `preset`: string (fair | light | medium | olive | brown | deep); Start from a pigment preset of ours, fair to deep.
+- `reset`: boolean; default false
+- `subsurface`: object; scale (0 to 5) of how far light travels in the skin, spread per channel.
+
+## set_makeup
+
+Add, remove or clear a Character's makeup layers (foundation, concealer, blush, contour, highlight, bronzer, eyeshadow, eyeliner, brow tint, lipstick, lip gloss), each with a colour and opacity on a mask fitted to its face. One undo step.
+
+- `add`: object; A layer on top of the others, with the kind's built-in mask fitted to this face.; fields color, kind, opacity
+- `clear`: boolean; default false; Take away every layer.
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `remove`: integer; range 0 to inf; Take away the layer at this index.
+
+## export_look
+
+A Character's look record (skin, eye material, face chart, makeup) as FormShot renders it, with its OpenPBR mapping; returned, or written as .json or .f3look.
+
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `path`: string; Write the look record here: .json as JSON, .f3look as bytes. Returned as JSON when omitted.
+
+Note: safe to repeat.
+
 ## groom_fibers
 
 Groom fibers made by grow_fibers along a stroke: comb bends them toward the stroke's direction, cut trims them where it passes, curl twists them into spirals, lengthen grows them; strands keep their segment lengths when combed or curled. One undo step.
@@ -1944,7 +2381,7 @@ GoF, formsculpt's own hand-off: write an object into the GoF folder for an app (
 
 - `folder`: string; The GoF folder; FORMSCULPT_GOF when set, otherwise Formsculpt/GoF in the home folder.
 - `id`: integer; range 1 to inf; Object id; the active object when omitted.
-- `target`: string (blender | unreal | unity | formsurface | substance | any); required; The app it is for, which picks the file: blender, unreal and formsurface get GLB, unity FBX, substance a Substance 3D Painter package (OBJ meshes, baked maps, a README; needs UVs), any OBJ.
+- `target`: string (blender | unreal | unity | formsurface | substance | any | formfabric); required; The app it is for, which picks the file: blender, unreal and formsurface get GLB, unity FBX, substance a Substance 3D Painter package (OBJ meshes, baked maps, a README; needs UVs), any OBJ, formfabric a rigged GLB with four weights a vertex (needs a rig; a Character's entry also carries its base, height and slider values).
 
 Note: removes or replaces (undoable).
 

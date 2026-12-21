@@ -19,6 +19,13 @@ The engine is one Cargo workspace in `native/`: crates for the mesh, sculpting, 
 | `native/crates/fsc-commands/tests/` | The engine suites |
 | `native/crates/fsc-core/src/rig.rs`, `native/crates/fsc-commands/src/{form3d,skin_cmds}.rs` | The saved rig on an object, the adapter to form3d, and the rig commands |
 | `native/form3d.json`, `setup/form3d.py`, `vendor/form3d-<version>/` | The form3d pack's record, the script that fetches and checks it, and where it unpacks (ignored by git) |
+| `native/crates/fsc-core/src/character.rs`, `native/crates/fsc-commands/src/character_cmds.rs` | The Character state on an object (base, slider values, evaluated body) and the character commands on frg-body |
+| `native/crates/fsc-commands/src/{face_cmds,eye_cmds}.rs` | The face on frg-facesolve, and the eyes: eyeballs seated in the openings, the eye material and iris palette on frg-look, the gaze and eye motion on frg-face |
+| `native/crates/fsc-commands/src/tissue_cmds.rs`, `native/form3d-{anatomy,vision}.json` | Body tissue on frg-tissue and the stylised head on frg-toon (photo fitting and facial tissue are in `face_cmds.rs`), and the records of the two packs they read |
+| `native/crates/fsc-commands/src/dna_cmds.rs` | Bring-your-own MetaHuman on frg-dna: DNA files the person chooses inspected and imported as objects, a sculpted mesh written into their DNA template, each behind the warning they accepted that time (`accepted_warning`, the text from `dna_warning`) |
+| `native/crates/fsc-commands/src/look_cmds.rs` | The skin look and makeup on frg-look, painted onto the character, and the look record for FormShot |
+| `native/crates/fsc-commands/src/parts_cmds.rs`, `native/form3d-groom.json` | The mouth on frg-mouth, the lips, and brows, lashes and hairstyles with their grooming edits on frg-groom from the form3d-groom library (its record; fetched like the bodies) |
+| `native/form3d-bodies.json`, `backend/app/services/packs.py`, `setup/form3d_data.py` | The form3d-bodies record the engine carries, and the fetch the service (character_pack download) and `./formsculpt packs` run into the data folder's `packs/` |
 | `native/HASHOUT_LOG.md` | Decisions and removed code for the engine |
 
 ## How it works
@@ -36,6 +43,7 @@ The engine is one Cargo workspace in `native/`: crates for the mesh, sculpting, 
 4. After changing the registry, run `./formsculpt agents sync` so the skill's tool reference and the manifest follow, and `./formsculpt agents check` passes.
 5. The Rust toolchain is pinned in `rust-toolchain.toml`; `./formsculpt engine check` runs the checks CI runs.
 6. Skinning, auto weights and weight editing come from the form3d crates (frg-core, frg-drive, frg-skin, frg-weights), linked unedited by path from `vendor/`. FormSculpt's own skinning code is only the inverse that carries a stroke made while posed back to the rest shape (`carried` in `skin_cmds.rs`: the inverse of each vertex's linear map, which `form3d::linear_parts` reads from the pack's deformer); any change near skinning follows FormRig's deformer patent guardrails (form3d's `CLAUDE.md`, law 9 there, FormRig's law 13). A new form3d version arrives by replacing `native/form3d.json` with its record and the version in the workspace's paths, in one pull request.
+7. Characters are frg-body's bodies (form3d 0.14.0): the slider table, the evaluation and the skeleton are the crate's, read from the form3d-bodies pack, which is data, fetched only when someone asks for a body and never in `vendor/`. A Character's vertex order is fixed: everything that renumbers vertices passes `multires_cmds::guard` or `character_cmds::lock_check`, which refuse it with `character_locked` until `detach_character`.
 
 ## Gotchas
 

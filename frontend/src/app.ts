@@ -57,6 +57,7 @@ import { registerDock } from './dock-adapter';
 import { Gizmo, shows as gizmoShows, type GizmoDrag, type GizmoMode } from './ui/gizmo';
 import { SpotlightDial, type SpotlightMode } from './ui/spotlight';
 import { PanelLayout } from './ui/layout';
+import { CharacterPanel } from './ui/character-panel';
 import { SpaceMouse } from './ui/spacemouse';
 import { ENV_PRESETS, imageEnvironment, parseHdr, presetEnvironment, type EnvImage } from './viewport/environment';
 
@@ -340,6 +341,7 @@ interface Shell {
   rigAxis: HTMLSelectElement;
   rigAngle: HTMLInputElement;
   rigPose: HTMLButtonElement;
+  character: CharacterPanel;
   paintLayer: HTMLSelectElement;
   paintBlend: HTMLSelectElement;
   paintOpacity: HTMLInputElement;
@@ -767,8 +769,10 @@ function buildShell(root: HTMLElement): Shell {
   const rigBones = svgPath('rig-bones');
   const rigDots = svgPath('rig-dots');
   const rigPicked = svgPath('rig-picked');
-  for (const p of [rigBones, rigDots, rigPicked]) p.setAttribute('visibility', 'hidden');
-  overlay.append(tubeLine, curveLine, curveHandles, ...gizmoAxes, gizmoUniform, latticeLines, latticePoints, rigBones, rigDots, rigPicked, brushRing, retopoWire, zmodelCreases, zmodelHover);
+  const charTapes = svgPath('char-tapes');
+  const charMarkers = svgPath('char-markers');
+  for (const p of [rigBones, rigDots, rigPicked, charTapes, charMarkers]) p.setAttribute('visibility', 'hidden');
+  overlay.append(tubeLine, curveLine, curveHandles, ...gizmoAxes, gizmoUniform, latticeLines, latticePoints, rigBones, rigDots, rigPicked, charTapes, charMarkers, brushRing, retopoWire, zmodelCreases, zmodelHover);
   stage.append(overlay);
 
   const panel = el('aside', 'panel');
@@ -1494,6 +1498,9 @@ function buildShell(root: HTMLElement): Shell {
   rigPose.type = 'button';
   panel.append(field('Joint', rigJoint), field('Skinning', rigSkinning), field('Weight mode', rigWeightMode), field('Show skeleton', rigSkeleton), field('Weight heat', rigHeat), field('Pose axis', rigAxis), field('Pose angle', rigAngle), rigPose);
 
+  const character = new CharacterPanel(charTapes, charMarkers);
+  panel.append(...character.nodes);
+
   panel.append(el('h2', 'gap', 'View'));
   const fov = input('range', { min: '15', max: '100', value: '40', 'aria-label': 'Field of view' });
   const showGroups = input('checkbox', { 'aria-label': 'Show face groups' });
@@ -1871,7 +1878,7 @@ function buildShell(root: HTMLElement): Shell {
   primApply.dataset.cmd = 'add.apply_primitive';
   clearRail.dataset.cmd = 'view.clear_rail';
   layout.attachRail(rail, (text) => setText(message, text));
-  return { engineDot, engineText, engineVersion, canvas, addButtons, objectList, statVerts, statTris, statLevel, statRenderer, statFrame, message, brushButtons, radius, strength, paintStrength, sculptStrength, focalShift, invert, symX, symY, symZ, symLocal, radial, symLine, surfaceCursor, brushReach, mirrorCursors, actionButtons, dyntopo, dyntopoMode, dyntopoMethod, dyntopoProtect, detail, detailMode, topoButtons, resolution, quadTarget, decimatePaint, decimateGroups, decimateUvs, fieldHardAngle, fieldDensity, remeshGuide, fingerSmooths, oneTapMask, oneTapHide, threeVertical, threeHorizontal, wireframe, xray, wireScope, dimOthers, statsOverlay, statsReadout, flyBadge, tablet, thicken, voxelSharp, toolSwap, toolbars, gizmoPivot, gizmoMode, gizmoPin, pivotView, moveFields, turnFields, scaleFields, applyTransform, resetTransform, pickPivot, angleSnap, moveSnap, zmodelAction, zmodelAt, zmodelCrease, zmodelAmount, zmodelHover, zmodelCreases, retopoWire, patchKind, patchSize, patchColumns, patchRows, paintColor, paintRough, paintMetal, paintOpacityCh, paintEmissive, paintMaterial, paintTexture, materialPreset, shading, paintButtons, bakeSize, fileButtons, fileInput, exportFormat, fileScale, fileUp, exportTriangles, importMerge, gofTarget, realSize, realAxis, renderSize, nodemode, objectButtons, deformAxis, deformAngle, layerSelect, layerStrength, layerShape, layerPaint, layerMask, layerOffset, layerMaskedOnly, layerExtractMode, layerButtons, skeleton, lathe, tubeRadius, buildButtons, tubeLine, lazy, fov, viewButtons, historyList, historyMemory, historyReplay, replayRate, cameraPerStep, maxSteps, maxMemory, showGroups, uvChecker, trackball, insertKind, insertSize, arrayCount, layerHeight, spacing, evenDeposit, brushOffset, strokeJitter, snapRadius, constantRadius, sharedRadius, frontFacing, connectedOnly, sameGroup, keepSharp, accumulate, areaSample, depthMask, alphaStretch, alphaRotation, alphaTile, alphaMid, alphaInvert, toolPreset, presetButtons, brushRing, selectShape, selectAction, selectFlip, pathWidth, extractMode, arrayScaleEnd, arrayJitter, arraySeed, repeatStep, repeatResult, scatterCount, repeatList, reference, referenceInput, referenceOpacity, folderName, alpha, alphaAngle, strokeMode, alphaInput, alphaLoad, matcapInput, shadeActive, smoothPick, uvSeams, uvView, uvImage, uvEmpty, uvButtons, uvTile, uvPathLine, uvPinMarks, uvTileGrid, uvAllTiles, layout, panelLeft, uiSize, themePick, translucent, menubar, falloff, falloffCurve, falloffLine, falloffDots, pressureGamma, pressureStrength, pressureSize, curveButtons, curveInterp, curveClosed, curveRound, radiusMode, radiusEnd, pointRadius, pointTwist, curveOffset, curveGrid, curveChain, setPick, curveIntensity, curveLive, snakeTaper, tubeProfile, profileEditor, profileLine, profileDots, profileButtons, tubeCap, tubeHole, tubeSpiral, pathButtons, backdropMode, backdropTop, backdropBottom, backdropMid, backdropVignette, floorGrid, curveLine, curveHandles, rigBones, rigDots, rigPicked, rigJoint, rigSkinning, rigWeightMode, rigSkeleton, rigHeat, rigAxis, rigAngle, rigPose, paintLayer, paintBlend, paintOpacity, paintVisible, paintLayerButtons, envSelect, envRotate, exposure, fixedLights, tone, toneContrast, toneSaturation, toneTemperature, envBackground, envBlur, envInput, envLoad, postSsao, postSsr, postGi, postGiStrength, postBloom, postDof, postVignette, postGrain, gizmoAxes, gizmoUniform, latticeLines, latticePoints, primSize, primDetail, primHeight, primApply, noisePattern, noiseSize, noiseHeight, noiseOctaves, noiseGain, noiseStretch, keyAzimuth, keyElevation, keyIntensity, keyColor, keyFollows, lightKelvin, lightKind, lightDistance, lightCone, lightSoftness, shadows, groundShadow, lightPick, lightAdd, lightRemove, projectOpacity, projectInput, spotlightMode, spotlightApply, spotlightDepth, spotlightOpacity, spotlightFlip, spotlightInput, referencePlace, pluginPick, pluginParams, subsurface, transmission, pluginButtons, arrayLinked, vdmPick, textInput, fuseBlend, liveBoolean, materialType, objectSmooth, smoothShading, materialOpacity, zbrush };
+  return { engineDot, engineText, engineVersion, canvas, addButtons, objectList, statVerts, statTris, statLevel, statRenderer, statFrame, message, brushButtons, radius, strength, paintStrength, sculptStrength, focalShift, invert, symX, symY, symZ, symLocal, radial, symLine, surfaceCursor, brushReach, mirrorCursors, actionButtons, dyntopo, dyntopoMode, dyntopoMethod, dyntopoProtect, detail, detailMode, topoButtons, resolution, quadTarget, decimatePaint, decimateGroups, decimateUvs, fieldHardAngle, fieldDensity, remeshGuide, fingerSmooths, oneTapMask, oneTapHide, threeVertical, threeHorizontal, wireframe, xray, wireScope, dimOthers, statsOverlay, statsReadout, flyBadge, tablet, thicken, voxelSharp, toolSwap, toolbars, gizmoPivot, gizmoMode, gizmoPin, pivotView, moveFields, turnFields, scaleFields, applyTransform, resetTransform, pickPivot, angleSnap, moveSnap, zmodelAction, zmodelAt, zmodelCrease, zmodelAmount, zmodelHover, zmodelCreases, retopoWire, patchKind, patchSize, patchColumns, patchRows, paintColor, paintRough, paintMetal, paintOpacityCh, paintEmissive, paintMaterial, paintTexture, materialPreset, shading, paintButtons, bakeSize, fileButtons, fileInput, exportFormat, fileScale, fileUp, exportTriangles, importMerge, gofTarget, realSize, realAxis, renderSize, nodemode, objectButtons, deformAxis, deformAngle, layerSelect, layerStrength, layerShape, layerPaint, layerMask, layerOffset, layerMaskedOnly, layerExtractMode, layerButtons, skeleton, lathe, tubeRadius, buildButtons, tubeLine, lazy, fov, viewButtons, historyList, historyMemory, historyReplay, replayRate, cameraPerStep, maxSteps, maxMemory, showGroups, uvChecker, trackball, insertKind, insertSize, arrayCount, layerHeight, spacing, evenDeposit, brushOffset, strokeJitter, snapRadius, constantRadius, sharedRadius, frontFacing, connectedOnly, sameGroup, keepSharp, accumulate, areaSample, depthMask, alphaStretch, alphaRotation, alphaTile, alphaMid, alphaInvert, toolPreset, presetButtons, brushRing, selectShape, selectAction, selectFlip, pathWidth, extractMode, arrayScaleEnd, arrayJitter, arraySeed, repeatStep, repeatResult, scatterCount, repeatList, reference, referenceInput, referenceOpacity, folderName, alpha, alphaAngle, strokeMode, alphaInput, alphaLoad, matcapInput, shadeActive, smoothPick, uvSeams, uvView, uvImage, uvEmpty, uvButtons, uvTile, uvPathLine, uvPinMarks, uvTileGrid, uvAllTiles, layout, panelLeft, uiSize, themePick, translucent, menubar, falloff, falloffCurve, falloffLine, falloffDots, pressureGamma, pressureStrength, pressureSize, curveButtons, curveInterp, curveClosed, curveRound, radiusMode, radiusEnd, pointRadius, pointTwist, curveOffset, curveGrid, curveChain, setPick, curveIntensity, curveLive, snakeTaper, tubeProfile, profileEditor, profileLine, profileDots, profileButtons, tubeCap, tubeHole, tubeSpiral, pathButtons, backdropMode, backdropTop, backdropBottom, backdropMid, backdropVignette, floorGrid, curveLine, curveHandles, rigBones, rigDots, rigPicked, rigJoint, rigSkinning, rigWeightMode, rigSkeleton, rigHeat, rigAxis, rigAngle, rigPose, character, paintLayer, paintBlend, paintOpacity, paintVisible, paintLayerButtons, envSelect, envRotate, exposure, fixedLights, tone, toneContrast, toneSaturation, toneTemperature, envBackground, envBlur, envInput, envLoad, postSsao, postSsr, postGi, postGiStrength, postBloom, postDof, postVignette, postGrain, gizmoAxes, gizmoUniform, latticeLines, latticePoints, primSize, primDetail, primHeight, primApply, noisePattern, noiseSize, noiseHeight, noiseOctaves, noiseGain, noiseStretch, keyAzimuth, keyElevation, keyIntensity, keyColor, keyFollows, lightKelvin, lightKind, lightDistance, lightCone, lightSoftness, shadows, groundShadow, lightPick, lightAdd, lightRemove, projectOpacity, projectInput, spotlightMode, spotlightApply, spotlightDepth, spotlightOpacity, spotlightFlip, spotlightInput, referencePlace, pluginPick, pluginParams, subsurface, transmission, pluginButtons, arrayLinked, vdmPick, textInput, fuseBlend, liveBoolean, materialType, objectSmooth, smoothShading, materialOpacity, zbrush };
 }
 
 class SceneView {
@@ -2169,6 +2176,13 @@ class SceneView {
       this.drawSkeleton();
       this.viewport.invalidate();
     });
+    shell.character.attach({ run: (name, args) => this.run(name, args), note: (text) => this.note(text), active: () => this.activeObject(), projector: () => this.projector(), save: (blob, name) => saveBlob(blob, name), objects: () => this.scene.objects, ray: (x, y) => this.viewport.rayAtClient(x, y) });
+    // With Edit face on, a press on a face marker (or a Ctrl-press on the head) is the Character section's.
+    shell.canvas.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || !shell.character.pointerDown(e)) return;
+      e.stopImmediatePropagation();
+      e.preventDefault();
+    }, { capture: true });
     shell.rigSkinning.addEventListener('change', () => {
       const id = this.scene.active;
       if (id !== null) void this.run('set_skinning', { id, mode: shell.rigSkinning.value });
@@ -6007,6 +6021,7 @@ class SceneView {
     }
     await this.patchSets();
     await this.syncRig();
+    await this.shell.character.sync();
     await this.spotlight.sync();
     const textured = this.scene.objects.some((x) => x.id === this.scene.active && (x.texture_size ?? null) !== null);
     if (this.shell.uvChecker.checked || this.checkerFor || textured) await this.syncChecker();
@@ -7739,6 +7754,7 @@ async function boot(shell: Shell): Promise<void> {
       shell.statsReadout.frameTime(s.frameMs);
       view.drawCurve();
       view.drawSkeleton();
+      shell.character.draw();
       view.drawTools();
       view.drawZmodel();
       view.drawRetopoWire();

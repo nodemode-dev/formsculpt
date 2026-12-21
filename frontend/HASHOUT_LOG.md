@@ -1847,3 +1847,105 @@ The engine's eleven rig commands reach the window through the catalogue like eve
 4. The Weight brush is a brush button (paint family, its own icon in the Tablet palette) and a live stroke; its joint and mode ride in the stroke options, and since a weight stroke on a posed rig moves the mesh through the rig, the window fetches the mesh after it instead of taking the stroke's revision as drawn.
 5. Sixteen new strings in every table; the regional tables carry no override.
 
+## formsculpt 1.45.0 · the Character section
+
+### ui/character-panel.ts CharacterPanel; app.ts buildShell, SceneView refresh · base, bodies, 30 sliders, hand-off
+- refers-to: frontend/src/ui/character-panel.ts (new) :: CharacterPanel, NAMES, HINTS, GROUPS, ORDER, sync, fetchPack, add, readControls; frontend/src/app.ts :: buildShell (character), Shell.character, SceneView constructor (attach), refresh (sync); frontend/src/engine/service.ts :: ObjectSummary.character; frontend/src/styles/shell.css :: .panel-note.calm, .char-group, .field.char-slider; frontend/src/ui/tablet-layout.ts, zbrush-layout.ts :: section lists
+- kind: rationale
+- logged: v1.45.0 · 2026-12-20
+1. The section lives in its own module, not in app.ts: it is built inside buildShell (so the Tablet Layout's Scene sheet and the ZUI Layout's Tool palette, which take whole sections by heading, get it with one word each) and acts through a host the scene view attaches once it exists (run, note, the active object), so it never reaches into the view's state.
+2. No flash or jump: all thirty rows (label, range, value) and the five group captions exist from the first paint at fixed heights; the pack's ranges are written into the range attributes when the table is read, slider values are written only when the active character's revision moves (one get_character per revision), disabled states and the status line (a fixed two-line box) change in place. Dragging updates the number beside the slider; the release sends one set_body_shape, one undo step, as a stroke commits on release.
+3. Add Character asks for the bodies first when they are not there (the person asked for a character, which is asking for the pack); Download Bodies does only that. Both go through character_pack, which the service answers, so the browser engine says the service is needed.
+4. The names and hints are the pack's own English words kept in the window's tables by lowercased id, so they are extracted and translated like any other string; Frame is shown as Skeletal frame because the window's tables already translate Frame as the view command. Every new string is in every table; MHR, MHR LOD 0 and MPFB2 are kept as they are.
+
+## formsculpt 1.46.0 · measurements in the Character section
+
+### ui/character-panel.ts syncMeasures, draw; app.ts charTapes, onFrame · tapes, pins, fat and the tape overlay
+- refers-to: frontend/src/ui/character-panel.ts :: TAPES, syncMeasures, draw, CharacterHost.projector, CharacterHost.save; frontend/src/app.ts :: buildShell (charTapes), attach, viewport.onFrame; frontend/src/styles/shell.css :: .field.char-tape, .stage-overlay path.char-tapes
+- kind: rationale
+- logged: v1.46.0 · 2026-12-20
+1. Fourteen fixed rows (the tape, its centimetres, a pin box), the Fat adjustment slider, Show tapes, Clear Pins and Export CSV sit under the sliders from the first paint. Typing a value pins that tape at it; ticking the box pins it where it is; clearing the box unpins it. Each is one pin_measurement, one undo step. The readings are fetched once per character revision (and when Show tapes changes), and a value is not rewritten while its field has the focus.
+2. The tapes over the view are one SVG path in the stage overlay, redrawn each frame from body_measurements' polylines through the view's own projector, hidden by attribute when off: nothing is added or removed.
+3. Export CSV saves the reading's CSV text through the window's own download, so it works in the browser engine too; agents use export_measurements with a path.
+
+## formsculpt 1.47.0 · body layers and the blend pad
+
+### ui/character-panel.ts LAYER_FIELDS, paintLayers, sendLayers, paintDonors, the radial pad · layers and blend in the section
+- refers-to: frontend/src/ui/character-panel.ts :: SEGMENTS, LAYER_FIELDS, SIDED, REGIONS, CORNERS, barycentric, paintLayers, sendLayers, sendBlend, paintDonors, paintPad, putDot, CharacterHost.objects; frontend/src/styles/shell.css :: .char-pad*; frontend/src/app.ts :: attach (objects)
+- kind: rationale
+- logged: v1.47.0 · 2026-12-20
+1. The window shows the layer values people reach for most (a segment's length, width and depth, breast and glute projection and lift, arm widths, shin crest and calf, spine groove, shoulder blades, lumbar hollow, foot arch, keep height), each a number set on both sides at once; every other layer value is reachable through edit_body_layers. A change sends the whole layer it belongs to, built over the layer as get_character last gave it, so values set elsewhere (spread, a contour) are kept.
+2. The radial pad is a fixed 160 by 140 SVG with the character at the top corner and donors A and B below; a press drags the dot, and the release turns its place into barycentric weights for the chosen region (or all four) and sends one blend_bodies. The dot is placed from the stored weights when a character is picked, and the donor lists are rewritten only when the other Characters on that base change.
+3. Nothing moves: every row, the pad and its labels exist from the first paint; enabled states and values change in place.
+
+## formsculpt 1.48.0 · the face in the Character section and the viewport
+
+### ui/character-panel.ts pointerDown, endDrag, drawMarkers, syncMarkers, paintFace; app.ts charMarkers, capture listener · marker sculpting in the view
+- refers-to: frontend/src/ui/character-panel.ts :: POSES, JAW, RADIUS, onPlane, pointerDown, endDrag, syncMarkers, drawMarkers, paintFace, CharacterHost.ray; frontend/src/app.ts :: buildShell (charMarkers), SceneView constructor (pointerdown capture, attach ray); frontend/src/styles/shell.css :: .stage-overlay path.char-markers
+- kind: rationale
+- logged: v1.48.0 · 2026-12-20
+1. With Edit face on, the 23 markers are dots in the stage overlay (one path, reprojected every frame from list_face_markers, fetched once per revision), and a press within 8 pixels of one is taken before any stroke starts, the same capture-phase rule the skeleton's joints use. The drag draws a line to the pointer; the release turns the screen move into a scene move on the plane through the marker facing the view, and sends one drag_face_marker (Shift: depth only, up is towards the viewer). A Ctrl-press on the head picks the surface and the release adds a precision handle there with that move as its offset and the Precision radius as its reach.
+2. Expression (a built-in pose and its amount), the eight jaw edits, Face fairing and Reset Face sit under it as fixed rows; each change is one command and one undo step, and the face state from get_character is written back in place.
+
+## formsculpt 1.49.0 · eyes in the Character section
+
+### ui/character-eyes.ts EyesPanel; ui/character-panel.ts sync · the iris palette pad, eye material, gaze and the motion preview
+- refers-to: frontend/src/ui/character-eyes.ts :: EyesPanel, PATTERNS, SPREADS, FIELDS, GAZE, play, sync; frontend/src/ui/character-panel.ts :: eyes, eyesState, attach, sync; frontend/src/styles/shell.css :: .eye-pad
+- kind: rationale
+- logged: v1.49.0 · 2026-12-20
+1. The Eyes rows live in their own class beside the Character panel (it was past 900 lines) and append their nodes to the same section; the panel hands them the host and the eyes part of the get_character reply it already fetches when the character's revision moves, so there is no extra round trip per refresh. Every row exists from the start, disabled until the active character has eyes, and values are patched in place.
+2. The palette pad is the engine's own palette (iris_palette, fetched once as a PNG, sRGB encoded from frg-look's linear colours) drawn as an SVG image with two ring markers; a click sets the iris's main colour at that place, a Shift-click the second, so the window never recomputes the palette. Pattern, colour spread, seven sliders (shown as whole numbers, scaled back to the schema's units) and the seed each send one set_eye_material.
+3. Preview Eye Motion asks generate_eye_motion for six seconds at 12 frames a second with the iris seed, then turns the eyes frame by frame with preview gaze calls on their timestamps and puts the kept gaze back at the end, so the undo history is untouched; the button reads Playing... meanwhile and the rows stay disabled.
+
+## formsculpt 1.50.0 · mouth, lips, brows and lashes in the Character section
+
+### ui/character-parts.ts PartsPanel · four groups of fixed rows
+- refers-to: frontend/src/ui/character-parts.ts :: PartsPanel, BROWS, LASHES, SLIDERS, PICKS, paint, fetchGroom; frontend/src/ui/character-panel.ts :: parts, partsState, sync
+- kind: rationale
+- logged: v1.50.0 · 2026-12-20
+The rows sit in their own class after the Eyes rows and read the parts part of the get_character reply the panel already fetches. Brow and lash styles are listed from tables of the library's ids with English names, so their names go through the translation tables (the library's own names are data); choosing None removes the part. Download Groom Library stays disabled once the library is on the computer; the style lists stay disabled until it is. Sliders and the lip colour send one command each (the colour input shows sRGB, converted to the linear colour the engine keeps), and a slider of a part that does not exist yet stays disabled at its default.
+
+## formsculpt 1.51.0 · Skin and Makeup rows
+
+### ui/character-look.ts LookPanel · preset, skin sliders, makeup layers and the look record
+- refers-to: frontend/src/ui/character-look.ts :: LookPanel, PRESETS, KINDS, SKIN, LABELS, exportLook, sync; frontend/src/ui/character-panel.ts :: look, lookState
+- kind: rationale
+- logged: v1.51.0 · 2026-12-20
+Skin preset applies a preset once and then reads Custom, since the sliders after it change the pigment away from it. Seven sliders cover what a person reaches for (melanin, blood, flush, sun, freckles, skin oil, subsurface); agents reach every frg-look field through set_skin. A makeup layer is built from the kind, colour (shown sRGB, sent linear) and opacity rows and added on top with Add Layer; the layers in order show as one translated line under the buttons. Export Look saves the look record as JSON through the window's own save, for FormShot.
+
+## formsculpt 1.52.0 · Hair rows
+
+### ui/character-hair.ts HairPanel · the hairstyle library and grooming tools
+- refers-to: frontend/src/ui/character-hair.ts :: HairPanel, STYLES, SLIDERS, TOOLS, tool, sync; frontend/src/ui/character-parts.ts :: groomReady; frontend/src/ui/character-panel.ts :: hair
+- kind: rationale
+- logged: v1.52.0 · 2026-12-20
+The 26 hairstyles are a table of the library's ids with English names, translated like every string; None removes the hair. Hair colour and Hair density send set_hairstyle on release; Curl size and Trim amount only set what the Curl and Trim Ends buttons send. Each tool button sends one groom_hair record, so every tool is one undo step and a reshape replays it; Undo Groom Edit is enabled only while there is an edit to take back. The rows sit after Brows and Lashes and stay disabled until the groom library is on the computer.
+
+## formsculpt 1.53.0 · hair dynamics and exports in the Hair rows
+
+### ui/character-hair.ts RUNS, runKey · settle, shake, clear and the two exports
+- refers-to: frontend/src/ui/character-hair.ts :: SLIDERS, RUNS, runKey, HairHost
+- kind: rationale
+- logged: v1.53.0 · 2026-12-20
+Hair stiffness, Hair damping and Wind only set what Settle Hair and Shake Test send (one simulate_hair each, one undo step); Clear Dynamics returns the groomed shape. Export Alembic and Export .fgroom ask the engine for the file as base64 and save it through the window's own save, so the browser engine and the service behave the same; the host now carries note and save for these rows.
+
+## formsculpt 1.54.0 · Photo and tissue rows, the BodyParts3D credit in About
+
+### ui/character-tissue.ts TissuePanel; ui/app-dialogs.ts AboutDialog.show
+- refers-to: frontend/src/ui/character-tissue.ts :: TissuePanel, BUTTONS, LABELS, press, fitPhoto, sync; frontend/src/ui/character-panel.ts :: tissue; frontend/src/ui/app-dialogs.ts :: AboutDialog
+- kind: rationale
+- logged: v1.54.0 · 2026-12-20
+1. Fit Photo opens a hidden PNG file input and sends the photo as base64, so the browser engine and the service take the same path. Download Face Models and Download Skull fetch the two packs and stay disabled once they are on the computer; Fit Photo needs the models, the muscle rows the skull.
+2. The muscle list is the cables' anatomical identifiers from the anatomy pack (frontalis_medial_l and so on), shown as they are and not translated, like file names: they are the pack's data and the same in every language. The amount slider sends one set_face_muscles for the chosen cable. Settle Tissue settles all nine regions; agents choose regions, time and gravity. Add Stylised Head works with or without a character.
+3. About fetches the anatomy pack's status before it opens and shows the BodyParts3D credit line, the licence's required text kept verbatim (not translated), only while the pack is on the computer.
+
+## formsculpt 1.55.0 · MetaHuman DNA rows and the warning pop-out
+
+### ui/character-dna.ts DnaPanel, WarningDialog
+- refers-to: frontend/src/ui/character-dna.ts :: WARNINGS, BUTTONS, CHOICES, WarningDialog, DnaPanel, press, picked, sync; frontend/src/ui/character-panel.ts :: dna
+- kind: feat
+- logged: v1.55.0 · 2026-12-21
+1. Import MetaHuman DNA and Export MetaHuman DNA open the warning pop-out every time, before the file is chosen; Cancel, Escape, the close button or a press outside answers no and nothing else happens. Only Accept opens the file chooser, and the call carries the English warning the pop-out stood for, which is what the engine checks; the person reads it in the window's language through the i18n tables (the brief asks for it translated, English as written).
+2. Import brings in the mesh named by the DNA mesh number (0 by default) as an ordinary object. Export writes the active object into the template the person picks, at that mesh number, and saves the new .dna through the same save path as the other exports; it is off for a Character, whose topology is the form3d body's and cannot match a template.
+3. The rows are fixed nodes at the foot of the Character section and only their disabled state changes, so nothing moves; the pop-out is a Dialog in the overlay root.
+

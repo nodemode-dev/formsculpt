@@ -100,7 +100,7 @@ pub fn triplanar_payload(s: &Session, id: u32, resolution: u32) -> Result<Vec<u8
 }
 
 /// Starts a live stroke on an object with brush settings as the window sends them (sculpt_stroke's brush keys).
-/// Dynamic topology is off on objects with levels or sculpt layers, which need a fixed vertex order.
+/// Dynamic topology is off on objects with levels, sculpt layers or a Character, which need a fixed vertex order.
 pub fn stroke_begin(s: &mut Session, id: u32, settings: &Value) -> Result<(), CommandError> {
     let mut brush = crate::parse_brush(settings)?;
     if brush.kind == BrushKind::Weight {
@@ -111,7 +111,7 @@ pub fn stroke_begin(s: &mut Session, id: u32, settings: &Value) -> Result<(), Co
     if brush.texture && object.live_texture().is_none() {
         return Err(crate::sculpt_cmds::no_texture());
     }
-    if object.multires.is_some() || !object.layers.list.is_empty() {
+    if object.multires.is_some() || !object.layers.list.is_empty() || object.character.is_some() {
         brush.dyntopo = None;
         brush.dyntopo_size = None;
     }

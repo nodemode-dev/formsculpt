@@ -139,6 +139,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "form3d-export"
+version = "0.14.0"
+dependencies = [
+ "frg-body",
+ "frg-core",
+ "frg-groom",
+ "frg-look",
+ "frg-measure",
+ "frg-motion",
+ "frg-mouth",
+ "frg-pose",
+ "frg-weights",
+ "glam 0.34.1",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "frg-analyze"
 version = "0.17.1"
 dependencies = [
@@ -155,6 +173,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "frg-body"
+version = "0.5.0"
+dependencies = [
+ "frg-core",
+ "frg-drive",
+ "glam 0.34.1",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "frg-core"
 version = "0.17.1"
 dependencies = [
@@ -163,11 +192,130 @@ dependencies = [
 ]
 
 [[package]]
+name = "frg-dna"
+version = "0.12.0"
+dependencies = [
+ "glam 0.34.1",
+]
+
+[[package]]
 name = "frg-drive"
 version = "0.17.1"
 dependencies = [
  "frg-anim",
  "frg-core",
+ "glam 0.34.1",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "frg-face"
+version = "0.17.1"
+dependencies = [
+ "frg-core",
+ "frg-drive",
+ "glam 0.34.1",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "frg-facesolve"
+version = "0.8.0"
+dependencies = [
+ "frg-body",
+ "frg-core",
+ "frg-face",
+ "glam 0.34.1",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "frg-groom"
+version = "0.10.0"
+dependencies = [
+ "frg-body",
+ "frg-facesolve",
+ "glam 0.34.1",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "frg-hairsim"
+version = "0.10.0"
+dependencies = [
+ "frg-groom",
+ "glam 0.34.1",
+ "serde",
+]
+
+[[package]]
+name = "frg-layers"
+version = "0.6.0"
+dependencies = [
+ "frg-body",
+ "glam 0.34.1",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "frg-look"
+version = "0.11.0"
+dependencies = [
+ "glam 0.34.1",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "frg-measure"
+version = "0.5.0"
+dependencies = [
+ "frg-body",
+ "glam 0.34.1",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "frg-motion"
+version = "0.13.0"
+dependencies = [
+ "frg-pose",
+ "glam 0.34.1",
+]
+
+[[package]]
+name = "frg-mouth"
+version = "0.9.0"
+dependencies = [
+ "frg-body",
+ "frg-facesolve",
+ "glam 0.34.1",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "frg-photofit"
+version = "0.12.0"
+dependencies = [
+ "frg-body",
+ "frg-facesolve",
+ "frg-mouth",
+ "glam 0.34.1",
+ "serde",
+]
+
+[[package]]
+name = "frg-pose"
+version = "0.7.0"
+dependencies = [
+ "frg-body",
  "glam 0.34.1",
  "serde",
  "serde_json",
@@ -183,6 +331,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "frg-tissue"
+version = "0.12.0"
+dependencies = [
+ "frg-body",
+ "frg-facesolve",
+ "glam 0.34.1",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "frg-toon"
+version = "0.11.0"
+dependencies = [
+ "glam 0.34.1",
+ "serde",
+]
+
+[[package]]
 name = "frg-weights"
 version = "0.17.1"
 dependencies = [
@@ -195,12 +362,26 @@ dependencies = [
 
 [[package]]
 name = "fsc-commands"
-version = "1.44.0"
+version = "1.55.1"
 dependencies = [
  "base64",
+ "form3d-export",
+ "frg-body",
  "frg-core",
+ "frg-dna",
  "frg-drive",
+ "frg-face",
+ "frg-facesolve",
+ "frg-groom",
+ "frg-hairsim",
+ "frg-layers",
+ "frg-look",
+ "frg-measure",
+ "frg-mouth",
+ "frg-photofit",
  "frg-skin",
+ "frg-tissue",
+ "frg-toon",
  "frg-weights",
  "fsc-core",
  "fsc-io",
@@ -214,7 +395,7 @@ dependencies = [
 
 [[package]]
 name = "fsc-core"
-version = "1.44.0"
+version = "1.55.1"
 dependencies = [
  "glam 0.34.1",
  "rayon",
@@ -222,7 +403,7 @@ dependencies = [
 
 [[package]]
 name = "fsc-io"
-version = "1.44.0"
+version = "1.55.1"
 dependencies = [
  "base64",
  "fsc-core",
@@ -235,7 +416,7 @@ dependencies = [
 
 [[package]]
 name = "fsc-paint"
-version = "1.44.0"
+version = "1.55.1"
 dependencies = [
  "fsc-core",
  "glam 0.34.1",
@@ -245,7 +426,7 @@ dependencies = [
 
 [[package]]
 name = "fsc-py"
-version = "1.44.0"
+version = "1.55.1"
 dependencies = [
  "fsc-commands",
  "fsc-core",
@@ -256,7 +437,7 @@ dependencies = [
 
 [[package]]
 name = "fsc-sculpt"
-version = "1.44.0"
+version = "1.55.1"
 dependencies = [
  "fsc-core",
  "fsc-topo",
@@ -265,7 +446,7 @@ dependencies = [
 
 [[package]]
 name = "fsc-topo"
-version = "1.44.0"
+version = "1.55.1"
 dependencies = [
  "boolmesh",
  "fsc-core",
@@ -275,7 +456,7 @@ dependencies = [
 
 [[package]]
 name = "fsc-wasm"
-version = "1.44.0"
+version = "1.55.1"
 dependencies = [
  "fsc-commands",
  "fsc-core",

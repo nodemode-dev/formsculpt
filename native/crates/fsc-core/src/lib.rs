@@ -1,5 +1,6 @@
 pub mod border;
 pub mod bvh;
+pub mod character;
 pub mod curve;
 pub mod head;
 pub mod ids;
@@ -19,6 +20,7 @@ pub mod topology;
 pub mod triplanar;
 
 pub use bvh::{Bvh, Hit};
+pub use character::Character;
 pub use curve::{Curve, CurvePoint, CurveSample, Interp};
 pub use topology::Topology;
 pub use layers::{Layer, Layers};

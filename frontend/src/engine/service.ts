@@ -27,6 +27,8 @@ export interface ObjectSummary {
   folder?: string;
   /** The object's rig, or null (engines from 1.43.0). */
   rig?: { joints: number; skinning: string; posed: boolean; weighted: boolean; stale: boolean } | null;
+  /** The Character the object was made as, or null (engines from 1.45.0). */
+  character?: { base: string; fits: boolean; levels: number } | null;
   /** Made as a triplanar and still its three plane grids, so triplanar_solid can validate it (engines from 0.89.0). */
   triplanar?: boolean;
   /** The object or group it hangs under in the scene hierarchy (engines before 0.86.0 leave it out). */
