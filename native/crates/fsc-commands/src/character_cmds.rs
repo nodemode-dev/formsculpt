@@ -6,7 +6,8 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use frg_body::{BodyModel, Pose, SliderTable, SliderValues};
+use frg_body::{BodyModel, Options, Pose, Shape, SliderTable, SliderValues};
+use frg_measure::{FatOptions, Measurer, SolveOptions};
 use fsc_core::{Character, Mesh, Object, ObjectId, Rig, RigJoint, Skin, Xform};
 use glam::{Mat4, Quat, Vec3};
 use serde_json::{json, Value};
@@ -155,11 +156,48 @@ pub(crate) struct Made {
     pub limited: BTreeMap<String, f32>,
 }
 
-pub(crate) fn make(m: &BodyModel, t: &SliderTable, sliders: &BTreeMap<String, f32>, k: f32) -> Result<Made, CommandError> {
-    let body = t.apply(m, &SliderValues { values: sliders.clone() }).map_err(failed)?;
-    let opts = body.options();
-    let ev = m.evaluate(&body.shape, &Pose::default(), &opts).map_err(failed)?;
-    let doc = m.rigged(&body.shape, &opts).map_err(failed)?;
+/// What a Character's state makes before it is evaluated: the sliders' shape and height, fitted to the pinned tapes
+/// by frg-measure's staged solve, then the fat adjustment with the height, shoulder height, neck and every pinned
+/// tape held. `fit` reports each pin's target, value reached and residual, and the fat score.
+pub(crate) struct Shaped {
+    pub shape: Shape,
+    pub height_m: f32,
+    pub age_years: f32,
+    pub limited: BTreeMap<String, f32>,
+    pub fit: Value,
+    /// The sliders' shape the tapes are resolved on.
+    pub prior: Shape,
+}
+
+pub(crate) fn shaped(m: &BodyModel, t: &SliderTable, c: &Character) -> Result<Shaped, CommandError> {
+    let body = t.apply(m, &SliderValues { values: c.sliders.clone() }).map_err(failed)?;
+    let (mut shape, mut height_m) = (body.shape.clone(), body.height_m);
+    let mut fit = json!({});
+    // One set of tapes, resolved on the sliders' own body, measures the pins, the fat adjustment's held tapes and
+    // the readings, so a pinned value reads back as the value it was pinned to.
+    let measurer = Measurer::new(m, &body.shape).map_err(failed)?;
+    if !c.pins.is_empty() {
+        let solved = measurer.solve(&shape, &c.pins, &SolveOptions { height_m: Some(height_m), ..Default::default() }).map_err(failed)?;
+        fit["pins"] = solved.pins.iter().map(|(n, target, reached, residual)| json!({"tape": n, "target_cm": target, "reached_cm": reached, "residual_cm": residual})).collect();
+        shape = solved.shape;
+        height_m = solved.height_m.unwrap_or(height_m);
+    }
+    if c.fat != 0.0 {
+        let axis = measurer.fat_axis(t).map_err(failed)?;
+        let mut held = FatOptions::default().held;
+        held.extend(c.pins.keys().filter(|p| p.as_str() != "height" && !held.contains(p)).cloned().collect::<Vec<_>>());
+        let adjusted = measurer.adjust_fat(&shape, &axis, c.fat, &FatOptions { held, height_m: Some(height_m), ..Default::default() }).map_err(failed)?;
+        fit["fat"] = json!({"before": adjusted.score.0, "asked": adjusted.score.1, "reached": adjusted.score.2, "held": adjusted.held.iter().map(|(n, a, b)| json!({"tape": n, "before_cm": a, "after_cm": b})).collect::<Vec<_>>()});
+        shape = adjusted.shape;
+        height_m = adjusted.height_m;
+    }
+    Ok(Shaped { shape, height_m, age_years: body.age_years, limited: body.limited, fit, prior: body.shape })
+}
+
+pub(crate) fn make(m: &BodyModel, sh: &Shaped, k: f32) -> Result<Made, CommandError> {
+    let opts = Options { height_m: Some(sh.height_m), ..Default::default() };
+    let ev = m.evaluate(&sh.shape, &Pose::default(), &opts).map_err(failed)?;
+    let doc = m.rigged(&sh.shape, &opts).map_err(failed)?;
     let mut positions: Vec<[f32; 3]> = ev.positions.iter().map(|p| [p[0] * k, p[1] * k, p[2] * k]).collect();
     // The rigged document's vertices are where its skeleton was placed; the welded body takes them, so the joints sit
     // exactly where they bind.
@@ -193,7 +231,7 @@ pub(crate) fn make(m: &BodyModel, t: &SliderTable, sliders: &BTreeMap<String, f3
         j.inverse_bind = w.inverse().to_cols_array();
     }
     let lists: Vec<Vec<(u16, f32)>> = (0..positions.len()).map(|v| m.influences_of(v).into_iter().map(|(j, w)| (j as u16, w)).collect()).collect();
-    Ok(Made { positions, indices: ev.indices, uvs, joints, skin: Skin::from_lists(&lists), height_m: body.height_m, age_years: body.age_years, limited: body.limited })
+    Ok(Made { positions, indices: ev.indices, uvs, joints, skin: Skin::from_lists(&lists), height_m: ev.height_m, age_years: sh.age_years, limited: sh.limited.clone() })
 }
 
 /// Slider values given as the person sees them (most -100 to 100, height in centimetres, age in years), checked
@@ -259,16 +297,15 @@ fn rest_now(o: &Object) -> Vec<[f32; 3]> {
 
 /// Re-evaluates a character from new slider values: the new body plus what the person sculpted (the rest's
 /// difference from the old body), the skeleton moved to the new shape with the pose kept, as one undo step.
-pub(crate) fn reshape(s: &mut Session, id: ObjectId, label: &str, sliders: BTreeMap<String, f32>) -> Result<Value, CommandError> {
-    let (base, old_body) = {
-        let o = s.scene.get(id).expect("checked");
-        let c = character_of(o)?;
-        (c.base.clone(), c.body.clone())
-    };
-    let m = model(s, &base)?;
+pub(crate) fn reshape(s: &mut Session, id: ObjectId, label: &str, change: impl FnOnce(&mut Character)) -> Result<Value, CommandError> {
+    let mut next = character_of(s.scene.get(id).expect("checked"))?.clone();
+    change(&mut next);
+    let old_body = next.body.clone();
+    let m = model(s, &next.base)?;
     let t = table(s)?;
     let k = units(s);
-    let made = make(&m, &t, &sliders, k)?;
+    let sh = shaped(&m, &t, &next)?;
+    let made = make(&m, &sh, k)?;
     let o = s.scene.get(id).expect("checked");
     if made.positions.len() != old_body.len() {
         return Err(failed("the body pack's vertex count differs from the one this character was made with"));
@@ -283,7 +320,7 @@ pub(crate) fn reshape(s: &mut Session, id: ObjectId, label: &str, sliders: BTree
         _ => Rig { joints: made.joints.clone(), pose: made.joints.iter().map(|j| j.rest).collect(), skin: Arc::new(made.skin), skinning: Default::default(), rest: Arc::new(rest) },
     };
     let shown = if rig.posed() { crate::form3d::skinned(&rig, &o.mesh.indices) } else { rig.rest.as_ref().clone() };
-    let character = Character { base, sliders, body: Arc::new(made.positions) };
+    let character = Character { body: Arc::new(made.positions), ..next };
     let o = s.scene.get_mut(id).expect("checked");
     let old_character = o.character.replace(Box::new(character));
     let old_rig = o.rig.replace(Box::new(rig));
@@ -295,7 +332,7 @@ pub(crate) fn reshape(s: &mut Session, id: ObjectId, label: &str, sliders: BTree
     s.history.push(Edit::Character { label: label.to_string(), object: id, character: old_character, rig: old_rig, positions });
     let o = s.scene.get(id).expect("checked");
     let c = o.character.as_deref().expect("set");
-    Ok(json!({"object": summary(o), "sliders": slider_state(&t, c), "height_cm": (made.height_m * 1000.0).round() / 10.0, "age_years": made.age_years.round(), "limited": made.limited}))
+    Ok(json!({"object": summary(o), "sliders": slider_state(&t, c), "pins": c.pins, "fat": (c.fat * 1000.0).round() / 10.0, "fit": sh.fit, "height_cm": (made.height_m * 1000.0).round() / 10.0, "age_years": made.age_years.round(), "limited": made.limited}))
 }
 
 pub(crate) fn pack_schema() -> Value {
@@ -363,7 +400,8 @@ pub(crate) fn add(s: &mut Session, args: &Value) -> Result<Value, CommandError> 
     let mut sliders = BTreeMap::new();
     sliders_arg(&t, args.get("sliders"), &mut sliders)?;
     let k = units(s);
-    let made = make(&m, &t, &sliders, k)?;
+    let state = Character { base, sliders, ..Default::default() };
+    let made = make(&m, &shaped(&m, &t, &state)?, k)?;
     let mut mesh = Mesh::new(made.positions.clone(), made.indices);
     mesh.uvs = made.uvs;
     let mut rig = Rig::new(made.joints, made.positions.clone());
@@ -372,7 +410,7 @@ pub(crate) fn add(s: &mut Session, args: &Value) -> Result<Value, CommandError> 
     let id = reply["active"].as_u64().map(|i| i as ObjectId).ok_or_else(|| failed("the character was not added"))?;
     let o = s.scene.get_mut(id).expect("just added");
     o.rig = Some(Box::new(rig));
-    o.character = Some(Box::new(Character { base, sliders, body: Arc::new(made.positions) }));
+    o.character = Some(Box::new(Character { body: Arc::new(made.positions), ..state }));
     o.material.subsurface = o.material.subsurface.max(0.35);
     let o = s.scene.get(id).expect("just added");
     Ok(json!({"object": summary(o), "sliders": slider_state(&t, o.character.as_deref().expect("set")), "height_cm": (made.height_m * 1000.0).round() / 10.0, "age_years": made.age_years.round(), "limited": made.limited, "ms": started.elapsed().as_millis()}))
@@ -399,7 +437,143 @@ pub(crate) fn shape(s: &mut Session, args: &Value) -> Result<Value, CommandError
     }
     let t = table(s)?;
     sliders_arg(&t, args.get("sliders"), &mut sliders)?;
-    reshape(s, id, "Body Shape", sliders)
+    reshape(s, id, "Body Shape", |c| c.sliders = sliders)
+}
+
+/// The tapes on the character's body as its state shapes it (before anything sculpted on it), in centimetres,
+/// with the pins, and with `lines` each tape's points in scene units for drawing.
+pub(crate) fn measurements(s: &mut Session, id: ObjectId, lines: bool) -> Result<Value, CommandError> {
+    let c = character_of(s.scene.get(id).expect("checked"))?.clone();
+    let m = model(s, &c.base)?;
+    let t = table(s)?;
+    let k = units(s);
+    let sh = shaped(&m, &t, &c)?;
+    let measurer = Measurer::new(&m, &sh.prior).map_err(failed)?;
+    let readings = measurer.measure(&sh.shape, Some(sh.height_m)).map_err(failed)?;
+    let tapes: Vec<Value> = readings
+        .iter()
+        .map(|r| json!({"tape": r.name, "label": r.label, "group": r.group.name(), "cm": (r.cm * 10.0).round() / 10.0, "pinned_cm": c.pins.get(&r.name)}))
+        .collect();
+    let mut csv = String::from("tape,label,group,cm,pinned_cm\n");
+    for r in &readings {
+        csv.push_str(&format!("{},{},{},{:.1},{}\n", r.name, r.label, r.group.name(), r.cm, c.pins.get(&r.name).map(|p| format!("{p:.1}")).unwrap_or_default()));
+    }
+    let mut out = json!({"id": id, "tapes": tapes, "pins": c.pins, "fat": (c.fat * 1000.0).round() / 10.0, "fit": sh.fit, "csv": csv});
+    if lines {
+        let polylines = measurer.polylines(&sh.shape, Some(sh.height_m)).map_err(failed)?;
+        out["lines"] = polylines.into_iter().map(|(n, pts)| json!({"tape": n, "points": pts.iter().map(|p| (*p * k).to_array()).collect::<Vec<_>>()})).collect();
+    }
+    Ok(out)
+}
+
+pub(crate) fn measure_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "id": {"type": "integer", "minimum": 1, "description": "Character object id; the active object when omitted."},
+            "lines": {"type": "boolean", "default": false, "description": "Also give each tape's points in scene units, for drawing the tapes."}
+        },
+        "required": [],
+        "additionalProperties": false
+    })
+}
+
+pub(crate) fn measure(s: &mut Session, args: &Value) -> Result<Value, CommandError> {
+    let id = target(s, args)?;
+    measurements(s, id, args.get("lines").and_then(Value::as_bool).unwrap_or(false))
+}
+
+fn tape_names() -> Vec<String> {
+    frg_measure::default_names()
+}
+
+pub(crate) fn pin_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "id": {"type": "integer", "minimum": 1, "description": "Character object id; the active object when omitted."},
+            "pins": {"type": "object", "additionalProperties": {"type": ["number", "null"]}, "description": "Tape name to a target in centimetres, or null to unpin it: height, shoulder_width, inseam, shoulder_height, neck, chest, waist, hip, arm_length, upper_arm, thigh, calf, wrist, head. A height pin sets the height exactly; the others are fitted by the staged solve (frame, torso, limbs, extremities) and hold while the sliders move."},
+            "clear": {"type": "boolean", "default": false, "description": "Unpin every tape first."}
+        },
+        "required": [],
+        "additionalProperties": false
+    })
+}
+
+pub(crate) fn pin(s: &mut Session, args: &Value) -> Result<Value, CommandError> {
+    let id = target(s, args)?;
+    let mut pins = character_of(s.scene.get(id).expect("checked"))?.pins.clone();
+    if args.get("clear").and_then(Value::as_bool).unwrap_or(false) {
+        pins.clear();
+    }
+    let names = tape_names();
+    if let Some(map) = args.get("pins").and_then(Value::as_object) {
+        for (tape, v) in map {
+            if !names.contains(tape) {
+                return Err(bad(format!("there is no tape {tape}; it is one of {}", names.join(", "))));
+            }
+            match v {
+                Value::Null => {
+                    pins.remove(tape);
+                }
+                x => {
+                    let cm = x.as_f64().filter(|f| f.is_finite() && *f > 0.0 && *f < 300.0).ok_or_else(|| bad(format!("pin {tape} needs centimetres between 0 and 300, or null")))? as f32;
+                    pins.insert(tape.clone(), cm);
+                }
+            }
+        }
+    }
+    reshape(s, id, "Pin Measurement", |c| c.pins = pins)
+}
+
+pub(crate) fn fat_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "id": {"type": "integer", "minimum": 1, "description": "Character object id; the active object when omitted."},
+            "amount": {"type": "number", "minimum": -200, "maximum": 200, "description": "Add this much fat, -100 to 100 being the Body fat slider's whole change from 0 to 100, with the height, shoulder height, neck and every pinned tape held."},
+            "value": {"type": "number", "minimum": -200, "maximum": 200, "description": "Or set the fat adjustment to this value (0 takes it away)."}
+        },
+        "required": [],
+        "additionalProperties": false
+    })
+}
+
+pub(crate) fn fat(s: &mut Session, args: &Value) -> Result<Value, CommandError> {
+    let id = target(s, args)?;
+    let now = character_of(s.scene.get(id).expect("checked"))?.fat;
+    let num = |k: &str| args.get(k).and_then(Value::as_f64).filter(|f| f.is_finite()).map(|f| f as f32 / 100.0);
+    let next = match (num("value"), num("amount")) {
+        (Some(v), None) => v,
+        (None, Some(a)) => now + a,
+        (Some(_), Some(_)) => return Err(bad("give amount or value, not both")),
+        (None, None) => return Err(bad("give amount (added) or value (set), as the Body fat slider shows them")),
+    };
+    reshape(s, id, "Adjust Fat", |c| c.fat = next.clamp(-2.0, 2.0))
+}
+
+pub(crate) fn export_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "id": {"type": "integer", "minimum": 1, "description": "Character object id; the active object when omitted."},
+            "path": {"type": "string", "minLength": 1, "description": "The .csv file to write: tape, label, group, centimetres and the pin, one row a tape."}
+        },
+        "required": ["path"],
+        "additionalProperties": false
+    })
+}
+
+pub(crate) fn export_csv(s: &mut Session, args: &Value) -> Result<Value, CommandError> {
+    let id = target(s, args)?;
+    let path = args.get("path").and_then(Value::as_str).ok_or_else(|| bad("path is required"))?;
+    if !path.to_ascii_lowercase().ends_with(".csv") {
+        return Err(bad("the measurements are written as a .csv file"));
+    }
+    let m = measurements(s, id, false)?;
+    let csv = m["csv"].as_str().unwrap_or_default();
+    std::fs::write(path, csv).map_err(|e| CommandError::new("io_failed", format!("could not write {path}: {e}")))?;
+    Ok(json!({"id": id, "path": path, "bytes": csv.len(), "tapes": m["tapes"].as_array().map(Vec::len)}))
 }
 
 pub(crate) fn target_schema() -> Value {

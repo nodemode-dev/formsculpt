@@ -14,7 +14,7 @@ Generated from the engine's command registry (formsculpt 1.45.0) by `./formsculp
 - Sculpting: `sculpt_stroke`, `brush_reach`, `alpha_load`, `vdm_stamp`, `vdm_capture`
 - Files: `send_to_substance`, `substance_sync`, `save_project`, `open_project`, `import_mesh`, `export_mesh`, `bridge_send`, `bridge_sync`, `gof_send`, `link_pull`, `link_push`, `print_check`, `set_real_size`
 - Rigging: `create_rig`, `get_rig`, `delete_rig`, `auto_weights`, `paint_weights`, `smooth_weights`, `mirror_weights`, `normalize_weights`, `set_skinning`, `reset_pose`, `joint_weights`
-- Characters: `character_pack`, `list_body_controls`, `add_character`, `set_body_shape`, `get_character`, `detach_character`
+- Characters: `character_pack`, `list_body_controls`, `add_character`, `set_body_shape`, `get_character`, `detach_character`, `body_measurements`, `pin_measurement`, `adjust_fat`, `export_measurements`
 - Masking: `mask_invert`, `mask_clear`, `mask_blur`, `mask_sharpen`, `mask_cavity`, `mask_by_color`, `mask_grow`, `mask_topology`, `mask_shape`, `mask_by_group`, `extract_mask`, `extrude_mask`, `inset_mask`
 - Face groups: `group_from_mask`, `group_from_outline`, `group_paint`, `group_auto`, `group_clear`, `hide_faces`, `hide_shape`
 - Layers: `layer_add`, `surface_noise`, `layer_select`, `layer_set_strength`, `layer_delete`, `layer_apply`, `layer_set`, `layer_offset`, `layer_bake`, `layer_extract`
@@ -1146,6 +1146,40 @@ Note: read-only.
 Make a Character a plain mesh as it stands now, keeping its rig, so topology tools can change it; its sliders stop applying. One undo step.
 
 - `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+
+## body_measurements
+
+A Character's tape measures in centimetres as its sliders, pins and fat adjustment shape it (before anything sculpted on it): height, shoulder width, inseam, shoulder height, and the neck, chest, waist, hip, upper arm, thigh, calf, wrist and head girths and the arm length, each with its group and its pin, plus the same as CSV text; with lines, each tape's points in scene units. Read-only.
+
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `lines`: boolean; default false; Also give each tape's points in scene units, for drawing the tapes.
+
+Note: read-only.
+
+## pin_measurement
+
+Pin tape measures of a Character to targets in centimetres (null unpins one; clear unpins all). The body is fitted by a staged solve (the frame, then the torso girths, then the limbs, then the extremities) with the height held exactly, and pinned tapes hold while the sliders move; the reply gives each pin's target, the value reached and the residual. One undo step.
+
+- `clear`: boolean; default false; Unpin every tape first.
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `pins`: object; Tape name to a target in centimetres, or null to unpin it: height, shoulder_width, inseam, shoulder_height, neck, chest, waist, hip, arm_length, upper_arm, thigh, calf, wrist, head. A height pin sets the height exactly; the others are fitted by the staged solve (frame, torso, limbs, extremities) and hold while the sliders move.
+
+## adjust_fat
+
+Add soft tissue to a Character, or take it away (amount, -100 to 100 as the Body fat slider's whole change; or value to set the adjustment), while the height, the shoulder height, the neck girth and every pinned tape stay where they are. One undo step.
+
+- `amount`: number; range -200 to 200; Add this much fat, -100 to 100 being the Body fat slider's whole change from 0 to 100, with the height, shoulder height, neck and every pinned tape held.
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `value`: number; range -200 to 200; Or set the fat adjustment to this value (0 takes it away).
+
+## export_measurements
+
+Write a Character's tape measures to a .csv file: tape, label, group, centimetres and the pinned target, one row a tape.
+
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `path`: string; required; The .csv file to write: tape, label, group, centimetres and the pin, one row a tape.
+
+Note: safe to repeat.
 
 ## groom_fibers
 

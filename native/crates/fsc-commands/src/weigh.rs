@@ -66,7 +66,7 @@ pub(crate) fn object(o: &Object) -> usize {
 
 /// A character's slider values and evaluated body (shared between steps that did not change it, so counted again).
 pub(crate) fn character(c: Option<&fsc_core::Character>) -> usize {
-    c.map_or(0, |c| c.base.len() + c.sliders.keys().map(|k| k.len() + size_of::<f32>()).sum::<usize>() + len(&c.body))
+    c.map_or(0, |c| c.base.len() + c.sliders.keys().chain(c.pins.keys()).map(|k| k.len() + size_of::<f32>()).sum::<usize>() + len(&c.body))
 }
 
 /// A rig's joints, pose, weights and rest positions (the weights and rest are shared between steps that did not change

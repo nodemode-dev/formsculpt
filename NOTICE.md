@@ -22,6 +22,7 @@ The rig, skin and body crates come from form3d 0.9.0 (Apache-2.0, Copyright 2026
 | Crate | License | Why it is there |
 | --- | --- | --- |
 | frg-body 0.5.0 | Apache-2.0 | the parametric body: MHR and MPFB2 evaluated from the 30 body sliders, the height pin, the skeleton and skin weights a character starts with |
+| frg-measure 0.5.0 | Apache-2.0 | the fourteen tape measures, the staged solve to pinned measurements and the fat adjustment with tapes held |
 | frg-core 0.17.1 | Apache-2.0 | the skeleton, joint and skin set types the rig adapter builds |
 | frg-drive 0.17.1 (with frg-anim 0.17.1) | Apache-2.0 | linear blend and dual quaternion skinning |
 | frg-skin 0.17.1 (with frg-analyze 0.17.1) | Apache-2.0 | auto weights |

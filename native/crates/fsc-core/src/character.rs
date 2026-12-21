@@ -14,6 +14,11 @@ pub struct Character {
     /// Slider values by id in the units the slider table stores (most -1 to 1, height in centimetres, age in
     /// years); an id that is not here is at its default.
     pub sliders: BTreeMap<String, f32>,
+    /// Pinned tape measures, tape name to centimetres: they hold while the sliders move.
+    pub pins: BTreeMap<String, f32>,
+    /// The fat adjustment, in units of the Body fat slider's change from 0 to 100, made with the height, the
+    /// shoulder height, the neck and every pinned tape held.
+    pub fat: f32,
     /// The body the character evaluated to last, at rest, in scene units. What the rig's rest differs from it by is
     /// sculpted detail, carried onto the next evaluation.
     pub body: Arc<Vec<[f32; 3]>>,

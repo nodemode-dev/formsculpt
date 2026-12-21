@@ -1240,3 +1240,17 @@ The engine carries the form3d-bodies record (`include_str!` of `native/form3d-bo
 - kind: rationale
 - logged: v1.45.0 · 2026-12-20
 FormFabric's solvers read four weights a vertex, and a body has up to eight, so the GoF target `formfabric` writes the GLB with the rig's weights reduced by form3d's exact four-influence reduction (`frg_weights::four::reduce` over 24 seeded sample poses up to 35 degrees; form3d checked that method for patents and it is its own), swapped onto the object only while the file is written. The entry adds `rig`, `influences`, the reduction's mean and largest error in millimetres, and for a Character its base, body file, pack version and slider values, so FormFabric can make the same body from its own pack instead of trusting the mesh. The Blender, Unreal and Unity receivers filter by target, so a `formfabric` entry is invisible to them.
+
+## formsculpt 1.46.0 · tape measures, pins and fat
+
+### fsc-commands character_cmds.rs shaped, make; fsc-core character.rs pins, fat · the state is sliders, then pins, then fat
+- refers-to: native/crates/fsc-commands/src/character_cmds.rs :: Shaped, shaped, make, reshape, add; native/crates/fsc-core/src/character.rs :: Character::pins, Character::fat; native/crates/fsc-io/src/character.rs :: character_json, character_from
+- kind: rationale
+- logged: v1.46.0 · 2026-12-20
+A Character's body is a function of its state, evaluated in one fixed order every time: the slider table's shape and height, then frg-measure's staged solve to the pinned tapes with that shape as the prior (a height pin is the exact height pin, the others soft targets with the solver's default noise), then the fat adjustment with the height, shoulder height and neck held and every other pinned tape added to the held list. Keeping pins and fat as state rather than baking their result into slider values is what makes "pins win while sliders move" true: each slider release re-solves from the new slider shape, so the pinned tapes come back to their targets, and the fat adjustment is re-applied on top with them held. Both are saved in `character.json` (absent keys read as none, so 1.45.0 projects open unchanged). `reshape` now takes a change to the whole state, so the slider, pin and fat commands share one path, one undo step each.
+
+### fsc-commands character_cmds.rs measurements, measure, pin, fat, export_csv · reading and writing tapes
+- refers-to: native/crates/fsc-commands/src/character_cmds.rs :: measurements, measure, pin, fat, export_csv, tape_names; native/crates/fsc-commands/src/lib.rs :: character.measure, character.pin, character.fat, character.export_measurements; backend/app/services/agent_calls.py :: PATH_ARGS
+- kind: rationale
+- logged: v1.46.0 · 2026-12-20
+The tapes are read on the body the state makes (frg-measure's own surface samples on the standing rest body, at the pinned height), not on the sculpted mesh: sculpting is detail on top, and a tape crossing a sculpted bump would make a pin chase the person's own strokes. The reading carries the CSV text, so the window saves it without a second command and agents can read it inline; `export_measurements` writes the same text to a `.csv` path, and the service treats that path as a write like save_project's. `lines` adds each tape's polyline in scene units for the window's overlay. `adjust_fat` takes `amount` (added) or `value` (set) in the Body fat slider's shown units, -100 to 100 being its whole change, kept within plus or minus two of those.
