@@ -70,6 +70,11 @@ fn eyes_of(c: &Character) -> Option<Eyes> {
     serde_json::from_str(&c.eyes).ok()
 }
 
+/// The eye material a character keeps, or the default with no eyes.
+pub(crate) fn look_of(c: &Character) -> EyeLook {
+    eyes_of(c).map(|e| e.look).unwrap_or_default()
+}
+
 fn no_eyes(id: ObjectId) -> CommandError {
     CommandError::new("no_eyes", format!("Character {id} has no eyes; add_eyes gives it a pair"))
 }

@@ -782,6 +782,7 @@ pub(crate) fn get(s: &mut Session, args: &Value) -> Result<Value, CommandError> 
         "face": serde_json::from_str::<Value>(&c.face).unwrap_or(Value::Null),
         "eyes": crate::eye_cmds::state(s, &c),
         "parts": crate::parts_cmds::state(s, &c),
+        "look": crate::look_cmds::state(&c),
         "blend": if blend.is_empty() { Value::Null } else { json!({"self": {"head": own[0], "torso": own[1], "arms": own[2], "legs": own[3]}, "donors": blend}) }
     }))
 }
@@ -802,7 +803,8 @@ pub(crate) fn gof_entry(s: &mut Session, id: ObjectId) -> Value {
     let Some(c) = s.scene.get(id).and_then(|o| o.character.as_deref().cloned()) else { return Value::Null };
     let r = record();
     let sliders = table(s).map(|t| slider_state(&t, &c)).unwrap_or(Value::Null);
-    json!({"base": c.base, "file": c.file(), "pack": {"library": r["library"], "version": r["version"]}, "sliders": sliders, "stored": c.sliders})
+    let look = crate::look_cmds::record(s, id).ok().and_then(|r| serde_json::from_str::<Value>(&r.to_json()).ok()).unwrap_or(Value::Null);
+    json!({"base": c.base, "file": c.file(), "pack": {"library": r["library"], "version": r["version"]}, "sliders": sliders, "stored": c.sliders, "look": look})
 }
 
 /// The character's rig with its weights reduced to four a vertex by form3d's exact reduction over sample poses, for

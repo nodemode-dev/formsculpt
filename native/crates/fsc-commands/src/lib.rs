@@ -15,6 +15,7 @@ mod group_cmds;
 mod hierarchy_cmds;
 mod history;
 mod layer_cmds;
+mod look_cmds;
 pub mod live;
 mod mask_cmds;
 mod link_cmds;
@@ -1502,6 +1503,39 @@ pub static COMMANDS: &[Command] = &[
         hints: READ,
         schema: parts_cmds::styles_schema,
         run: parts_cmds::list_styles,
+    },
+    Command {
+        id: "look.skin",
+        mcp: "set_skin",
+        group: Group::Character,
+        label: "Skin",
+        description: "Set a Character's skin: the spectral pigment (melanin and its eumelanin share, epidermis, blood, oxygenation; or a preset from fair to deep), the regional modifiers (flush, joint redness, under-eye, mottling, sun, patches, T-zone oil, sweat, fuzz) and the subsurface; the body is painted with it and its lips and makeup over it, for the viewport and the path tracer. One undo step.",
+        keys: &[],
+        hints: WRITE,
+        schema: look_cmds::skin_schema,
+        run: look_cmds::set_skin,
+    },
+    Command {
+        id: "look.makeup",
+        mcp: "set_makeup",
+        group: Group::Character,
+        label: "Makeup",
+        description: "Add, remove or clear a Character's makeup layers (foundation, concealer, blush, contour, highlight, bronzer, eyeshadow, eyeliner, brow tint, lipstick, lip gloss), each with a colour and opacity on a mask fitted to its face. One undo step.",
+        keys: &[],
+        hints: WRITE,
+        schema: look_cmds::makeup_schema,
+        run: look_cmds::set_makeup,
+    },
+    Command {
+        id: "look.export",
+        mcp: "export_look",
+        group: Group::Character,
+        label: "Export Look",
+        description: "A Character's look record (skin, eye material, face chart, makeup) as FormShot renders it, with its OpenPBR mapping; returned, or written as .json or .f3look.",
+        keys: &[],
+        hints: hints(false, false, true, false),
+        schema: look_cmds::export_schema,
+        run: look_cmds::export_look,
     },
     Command {
         id: "object.groom",

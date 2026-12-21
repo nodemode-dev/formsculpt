@@ -80,6 +80,7 @@ pub(crate) struct Parts {
     pub lips: Option<Lips>,
     pub brows: Option<Strands>,
     pub lashes: Option<Strands>,
+    pub look: Option<crate::look_cmds::Look>,
 }
 
 pub(crate) fn parts_of(c: &Character) -> Parts {
@@ -344,7 +345,7 @@ fn install(s: &mut Session, id: ObjectId, grown: Vec<Grown>, parts: &mut Parts, 
     Ok(())
 }
 
-fn keep(s: &mut Session, id: ObjectId, label: &str, parts: &Parts) -> Edit {
+pub(crate) fn keep(s: &mut Session, id: ObjectId, label: &str, parts: &Parts) -> Edit {
     let o = s.scene.get_mut(id).expect("checked");
     let old = o.character.clone();
     if let Some(c) = o.character.as_deref_mut() {
@@ -408,7 +409,7 @@ fn merge(into: &mut Value, from: &Value) {
     }
 }
 
-fn merged<T: Serialize + serde::de::DeserializeOwned>(base: &T, over: Option<&Value>, what: &str) -> Result<T, CommandError> {
+pub(crate) fn merged<T: Serialize + serde::de::DeserializeOwned>(base: &T, over: Option<&Value>, what: &str) -> Result<T, CommandError> {
     let mut v = serde_json::to_value(base).unwrap_or(Value::Null);
     if let Some(o) = over.filter(|o| !o.is_null()) {
         merge(&mut v, o);
@@ -416,7 +417,7 @@ fn merged<T: Serialize + serde::de::DeserializeOwned>(base: &T, over: Option<&Va
     serde_json::from_value(v).map_err(|e| bad(format!("the {what} settings are not readable: {e}")))
 }
 
-fn id_schema(extra: Value) -> Value {
+pub(crate) fn id_schema(extra: Value) -> Value {
     let mut props = json!({"id": {"type": "integer", "minimum": 1, "description": "Character object id; the active object when omitted."}});
     if let (Some(p), Some(e)) = (props.as_object_mut(), extra.as_object()) {
         for (k, v) in e {
@@ -569,20 +570,35 @@ pub(crate) fn set_lips(s: &mut Session, args: &Value) -> Result<Value, CommandEr
             *o = x.as_f64().unwrap_or(0.0).clamp(0.0, 1.0) as f32;
         }
     }
+    parts.lips = Some(lips.clone());
+    let mut edits = vec![keep(s, id, "Lips", &parts)];
+    let (painted, steps) = match crate::look_cmds::repaint(s, id) {
+        Ok(x) => x,
+        Err(e) => {
+            let mut undo = edits.pop().expect("pushed");
+            let _ = undo.apply(&mut s.scene, false);
+            return Err(e);
+        }
+    };
+    edits.extend(steps);
+    s.history.push(Edit::Many { label: "Lips".into(), edits });
+    Ok(json!({"id": id, "vertices": painted.lips, "lips": lips.params, "color": lips.color}))
+}
+
+/// Paints the lips over `paint` (per vertex of the rest body `body`, scene units): each vertex within 8 mm of the
+/// lip plane and inside the lip contour takes the lip colour varied by the strips' pigment, and a roughness from
+/// their roughness lowered by wetness, blended in over the outer 15 percent toward the rim. Returns how many.
+pub(crate) fn paint_lips(s: &mut Session, c: &Character, lips: &Lips, body: &[[f32; 3]], paint: &mut [Paint]) -> Result<usize, CommandError> {
     let m = model(s, &c.base)?;
     let t = table(s)?;
     let k = units(s);
-    let sh = shaped(&m, &t, &c)?;
+    let sh = shaped(&m, &t, c)?;
     let opts = Options { height_m: Some(sh.height_m), ..Default::default() };
     let place = Placement::fit(&m, &sh.shape, &opts, &PlacementParams::default()).map_err(failed)?;
     let maps = lip_maps(&lips.params).map_err(failed)?;
     let inv = (Mat4::from_scale(Vec3::splat(k)) * place.lip_frame).inverse();
-    let o = s.scene.get_mut(id).expect("checked");
-    let n = o.mesh.vertex_count();
-    let old = if o.mesh.paint.len() == n { o.mesh.paint.clone() } else { Vec::new() };
-    let mut paint = if old.is_empty() { vec![fsc_core::DEFAULT_PAINT; n] } else { old.clone() };
     let mut painted = 0;
-    for (v, p) in c.body.iter().enumerate().take(n) {
+    for (p, out) in body.iter().zip(paint.iter_mut()) {
         let q = inv.transform_point3(Vec3::from(*p));
         if q.z.abs() > 8.0 {
             continue;
@@ -597,23 +613,15 @@ pub(crate) fn set_lips(s: &mut Session, args: &Value) -> Result<Value, CommandEr
         let g = px[1] as f32 / 128.0;
         let rough = (px[2] as f32 / 255.0) * (1.0 - 0.6 * px[3] as f32 / 255.0);
         let target = [lips.color[0] * (0.8 + 0.2 * g), lips.color[1] * (0.8 + 0.2 * g), lips.color[2] * (0.8 + 0.2 * g), rough];
-        let base = if old.is_empty() { fsc_core::DEFAULT_PAINT } else { old[v] };
         for ch in 0..4 {
-            paint[v][ch] = base[ch] + (target[ch] - base[ch]) * blend;
+            out[ch] += (target[ch] - out[ch]) * blend;
         }
         painted += 1;
     }
     if painted == 0 {
         return Err(failed("no vertex of this body lies inside the lip contour"));
     }
-    let layers = o.paint_layers.clone();
-    o.mesh.paint = paint;
-    o.revision += 1;
-    parts.lips = Some(lips.clone());
-    let mut edits = vec![Edit::PaintLayers { label: String::new(), object: id, layers, paint: old }];
-    edits.push(keep(s, id, "Lips", &parts));
-    s.history.push(Edit::Many { label: "Lips".into(), edits });
-    Ok(json!({"id": id, "vertices": painted, "lips": lips.params, "color": lips.color}))
+    Ok(painted)
 }
 
 /// The lip strips as two PNGs (R height, G pigment variation, B roughness, A wetness), for texture work elsewhere.
