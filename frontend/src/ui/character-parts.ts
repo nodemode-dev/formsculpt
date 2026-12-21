@@ -72,6 +72,11 @@ export class PartsPanel {
   private groom: boolean | null = null;
   private busy = false;
 
+  /** Whether the groom library is on this computer. */
+  get groomReady(): boolean {
+    return this.groom === true;
+  }
+
   attach(host: PartsHost): void {
     this.host = host;
   }

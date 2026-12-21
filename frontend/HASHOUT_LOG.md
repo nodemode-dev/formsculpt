@@ -1913,3 +1913,11 @@ The rows sit in their own class after the Eyes rows and read the parts part of t
 - logged: v1.51.0 · 2026-12-20
 Skin preset applies a preset once and then reads Custom, since the sliders after it change the pigment away from it. Seven sliders cover what a person reaches for (melanin, blood, flush, sun, freckles, skin oil, subsurface); agents reach every frg-look field through set_skin. A makeup layer is built from the kind, colour (shown sRGB, sent linear) and opacity rows and added on top with Add Layer; the layers in order show as one translated line under the buttons. Export Look saves the look record as JSON through the window's own save, for FormShot.
 
+## formsculpt 1.52.0 · Hair rows
+
+### ui/character-hair.ts HairPanel · the hairstyle library and grooming tools
+- refers-to: frontend/src/ui/character-hair.ts :: HairPanel, STYLES, SLIDERS, TOOLS, tool, sync; frontend/src/ui/character-parts.ts :: groomReady; frontend/src/ui/character-panel.ts :: hair
+- kind: rationale
+- logged: v1.52.0 · 2026-12-20
+The 26 hairstyles are a table of the library's ids with English names, translated like every string; None removes the hair. Hair colour and Hair density send set_hairstyle on release; Curl size and Trim amount only set what the Curl and Trim Ends buttons send. Each tool button sends one groom_hair record, so every tool is one undo step and a reshape replays it; Undo Groom Edit is enabled only while there is an edit to take back. The rows sit after Brows and Lashes and stay disabled until the groom library is on the computer.
+
