@@ -2,6 +2,23 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.45.0 · 2026-12-21
+
+Characters: adult human bodies made from the Momentum Human Rig or the MakeHuman base, shaped with 30 body sliders and handed to FormFabric to dress.
+
+### Added
+
+- Add Character makes a body on the Momentum Human Rig (the default, or its dense LOD 0) or the MakeHuman MPFB2 base, with UVs and a rig of the body's own skeleton and weights, standing on the floor at the origin.
+- The Character section: the 30 body sliders in five groups (Body, Torso, Legs, Arms, Head and neck), height in centimetres, age in years from 18 (no body is ever younger), the rest from -100 to 100; each release is one undo step, and what you sculpted on the body is kept. Reset Sliders, Send to FormFabric and Detach Character beside them, in the panel, the Tablet Layout's Scene sheet and the ZUI Layout's Tool palette.
+- The bodies (144 MB) are downloaded only when you ask, with Download Bodies or your first Add Character, checked against a SHA-256 FormSculpt carries, into `packs/` in your data folder; `./formsculpt packs bodies` does it from a terminal.
+- GoF has a FormFabric target: a rigged GLB with four weights a vertex, and for a Character its base and slider values in `gof.json`.
+- For agents and scripts: `character_pack`, `list_body_controls`, `add_character`, `set_body_shape`, `get_character` and `detach_character`.
+
+### Changed
+
+- The engine builds on form3d 0.9.0 (the rig crates keep their behaviour) and links frg-body.
+- Tools that renumber vertices (remeshes, dynamic topology, Booleans, decimate, zmodel tools and the others) refuse a Character until it is detached, since its sliders and rig are bound to its vertex order.
+
 ## 1.44.0 · 2026-12-20
 
 The rig tools: a Weight brush, the skeleton over your sculpt, a heat view of each joint's weights, sculpting while posed, and rigs on subdivided objects.
