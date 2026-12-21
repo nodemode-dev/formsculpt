@@ -28,7 +28,9 @@ Real failure modes from `CHANGELOG.md`, the HASHOUT logs and the code, each with
 
 ## Known gaps found while writing this wiki
 
-- The README, the registry and `agents/manifest.json` count 196 commands at v1.43.0 (the README said 184 while the registry held 185 at v1.42.1).
+- The README, the registry and `agents/manifest.json` count 202 commands at v1.45.0 (the README said 184 while the registry held 185 at v1.42.1).
+- `no_body_pack`: the bodies are not downloaded. Press Download Bodies (or run `character_pack` with `download`, or `./formsculpt packs bodies`); with no network, set `FORM3D_BODIES_ARCHIVE` to a local copy of `form3d-bodies-0.3.0.tar` before starting FormSculpt. The browser engine cannot download them; it answers `needs_service`.
+- `character_locked`: a tool that renumbers vertices (remesh, dynamic topology, a Boolean, decimate, zmodel tools) was used on a Character. Detach Character first, or sculpt without dynamic topology.
 - `the form3d pack is not in vendor/`: the engine build could not download the form3d archive named in `native/form3d.json`, or its SHA-256 differed. Check the network, or set `FORM3D_ARCHIVE` to a local copy of the archive.
 - Help, Demos does not show: `DEMOS` in `frontend/src/ui/demos.ts` is empty in v1.42.1.
 - The CHANGELOG still names one layout after another vendor's app; the app labels it **ZUI Layout**.

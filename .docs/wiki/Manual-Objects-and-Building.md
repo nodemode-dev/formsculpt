@@ -52,4 +52,17 @@ A rig is a skeleton saved with the object, with each vertex's weights (up to eig
 
 Sculpting works at rest and while posed: a stroke made in a pose is carried back to the rest shape, so it stays through the next pose, Reset Pose and export. On an object with subdivision levels the weights belong to the lowest level and every level follows them, posed or not. A change of vertex count (remesh, dynamic topology, booleans) makes the rig stale until Auto Weights runs again. GLB, glTF and FBX files with a skin open with their rig at its bind pose.
 
+## Character (the Character section)
+
+A Character is an adult human body made from the form3d bodies: **MHR** (the Momentum Human Rig, the default), **MHR LOD 0** (the same body with four times the vertices) or **MPFB2** (the MakeHuman base). It comes with UVs and a rig of the body's own skeleton and weights, stands on the floor at the origin, and a scene unit is a metre unless the scene has a real size.
+
+- **Download Bodies**: fetches the bodies once (144 MB) into `packs/` in your Formsculpt data folder, checked against the SHA-256 FormSculpt carries. Nothing is downloaded before you ask; **Add Character** asks for them when they are missing. From a terminal, `./formsculpt packs bodies` does the same.
+- **Add Character**: a body on the chosen **Base** at the default slider values.
+- **The sliders** (Body, Torso, Legs, Arms, Head and neck; 30 in all): height in centimetres (145 to 210), age in years (18 to 90; no body is ever younger than 18), and the rest from -100 to 100 with 0 the average. Hover a slider for what it changes. Releasing a slider changes the body as one undo step; what you sculpted on it is kept, and a posed rig keeps its pose.
+- **Reset Sliders**: every slider back to its default.
+- **Send to FormFabric**: writes the body to the GoF folder as a rigged GLB with four weights a vertex, and its base and slider values in `gof.json`, so FormFabric can dress it.
+- **Detach Character**: makes it a plain mesh with its rig, so remeshing, dynamic topology, booleans and other tools that renumber vertices work on it again. Until then they refuse a Character, since its sliders, rig and later face and measurements are bound to its vertex order. Subdivision levels are allowed, but the sliders change the body on its lowest level, so delete the higher levels first.
+
+The bodies come from the Momentum Human Rig (Apache-2.0, Meta Platforms, Inc. and affiliates) and the MakeHuman MPFB2 assets (CC0), converted by NodeAgentc, Inc.; the notices are in Help, About and in the downloaded pack.
+
 Related: [[User-Manual]] · [[Manual-Masks-Groups-and-Topology]] · [[Manual-Paint-UVs-and-Render]]
