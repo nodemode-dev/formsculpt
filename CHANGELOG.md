@@ -2,6 +2,17 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.55.1 · 2026-12-21
+
+A fix release for the character round's checks.
+
+### Fixed
+
+- The browser engine builds again: the round's character commands (Add Character, Add Eyes, eye material, mouth, brows, lashes, hairstyles, hair dynamics, Fit Photo, skin, body tissue and the stylised head) time themselves with the engine's own clock, which works in the browser, instead of one that does not exist there.
+- `character_pack` is declared like every other engine command: the engine never reaches the network itself; the engine service downloads a pack only when it is asked to.
+- Agents can now write `export_lip_maps` to files instead of being refused: the call goes through the file question and the private staging copy, and the question names both strips (`<path>_upper.png` and `<path>_lower.png`).
+- The `export_hair` format choice no longer reads as a file argument, and the base64 picture and DNA arguments of `fit_photo`, `inspect_dna` and `import_dna` are declared as not file paths in the service's path check.
+
 ## 1.55.0 · 2026-12-21
 
 Bring your own MetaHuman.
