@@ -1847,3 +1847,14 @@ The engine's eleven rig commands reach the window through the catalogue like eve
 4. The Weight brush is a brush button (paint family, its own icon in the Tablet palette) and a live stroke; its joint and mode ride in the stroke options, and since a weight stroke on a posed rig moves the mesh through the rig, the window fetches the mesh after it instead of taking the stroke's revision as drawn.
 5. Sixteen new strings in every table; the regional tables carry no override.
 
+## formsculpt 1.45.0 · the Character section
+
+### ui/character-panel.ts CharacterPanel; app.ts buildShell, SceneView refresh · base, bodies, 30 sliders, hand-off
+- refers-to: frontend/src/ui/character-panel.ts (new) :: CharacterPanel, NAMES, HINTS, GROUPS, ORDER, sync, fetchPack, add, readControls; frontend/src/app.ts :: buildShell (character), Shell.character, SceneView constructor (attach), refresh (sync); frontend/src/engine/service.ts :: ObjectSummary.character; frontend/src/styles/shell.css :: .panel-note.calm, .char-group, .field.char-slider; frontend/src/ui/tablet-layout.ts, zbrush-layout.ts :: section lists
+- kind: rationale
+- logged: v1.45.0 · 2026-12-20
+1. The section lives in its own module, not in app.ts: it is built inside buildShell (so the Tablet Layout's Scene sheet and the ZUI Layout's Tool palette, which take whole sections by heading, get it with one word each) and acts through a host the scene view attaches once it exists (run, note, the active object), so it never reaches into the view's state.
+2. No flash or jump: all thirty rows (label, range, value) and the five group captions exist from the first paint at fixed heights; the pack's ranges are written into the range attributes when the table is read, slider values are written only when the active character's revision moves (one get_character per revision), disabled states and the status line (a fixed two-line box) change in place. Dragging updates the number beside the slider; the release sends one set_body_shape, one undo step, as a stroke commits on release.
+3. Add Character asks for the bodies first when they are not there (the person asked for a character, which is asking for the pack); Download Bodies does only that. Both go through character_pack, which the service answers, so the browser engine says the service is needed.
+4. The names and hints are the pack's own English words kept in the window's tables by lowercased id, so they are extracted and translated like any other string; Frame is shown as Skeletal frame because the window's tables already translate Frame as the view command. Every new string is in every table; MHR, MHR LOD 0 and MPFB2 are kept as they are.
+
