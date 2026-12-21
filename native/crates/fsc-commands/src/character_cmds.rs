@@ -26,6 +26,8 @@ pub struct Bodies {
     models: HashMap<String, Arc<BodyModel>>,
     table: Option<Arc<SliderTable>>,
     pub(crate) faces: HashMap<String, Arc<crate::face_cmds::FaceKit>>,
+    /// The last iris structure built (seed, pattern, texture size), so a colour change reshades without new noise.
+    pub(crate) iris: Option<((u32, u32, usize), Arc<frg_look::eye::IrisBands>)>,
 }
 
 impl std::fmt::Debug for Bodies {
@@ -374,7 +376,9 @@ pub(crate) fn reshape(s: &mut Session, id: ObjectId, label: &str, change: impl F
     o.bvh.refit(&o.mesh);
     o.revision += 1;
     s.scene.active = Some(id);
-    s.history.push(Edit::Character { label: label.to_string(), object: id, character: old_character, rig: old_rig, positions });
+    let step = Edit::Character { label: label.to_string(), object: id, character: old_character, rig: old_rig, positions };
+    let step = crate::eye_cmds::with_eyes(s, id, step);
+    s.history.push(step);
     let o = s.scene.get(id).expect("checked");
     let c = o.character.as_deref().expect("set");
     Ok(json!({"object": summary(o), "sliders": slider_state(&t, c), "pins": c.pins, "fat": (c.fat * 1000.0).round() / 10.0, "fit": sh.fit, "height_cm": (made.height_m * 1000.0).round() / 10.0, "age_years": made.age_years.round(), "limited": made.limited}))
@@ -738,6 +742,7 @@ pub(crate) fn get(s: &mut Session, args: &Value) -> Result<Value, CommandError> 
         "pins": c.pins, "fat": (c.fat * 1000.0).round() / 10.0,
         "layers": serde_json::from_str::<Value>(&c.layers).unwrap_or(Value::Null),
         "face": serde_json::from_str::<Value>(&c.face).unwrap_or(Value::Null),
+        "eyes": crate::eye_cmds::state(s, &c),
         "blend": if blend.is_empty() { Value::Null } else { json!({"self": {"head": own[0], "torso": own[1], "arms": own[2], "legs": own[3]}, "donors": blend}) }
     }))
 }

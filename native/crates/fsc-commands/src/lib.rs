@@ -6,6 +6,7 @@ mod character_cmds;
 mod curve_cmds;
 mod cut_cmds;
 mod exchange;
+mod eye_cmds;
 mod face_cmds;
 mod file_cmds;
 mod form3d;
@@ -1379,6 +1380,61 @@ pub static COMMANDS: &[Command] = &[
         hints: WRITE,
         schema: face_cmds::reset_schema,
         run: face_cmds::reset,
+    },
+    Command {
+        id: "eye.add",
+        mcp: "add_eyes",
+        group: Group::Character,
+        label: "Add Eyes",
+        description: "Give a Character two eyes: eyeballs at its eye joints with the cornea's bulge, textured with the procedural iris and sclera of the eye material, hung under it and moved with its rig, shape and gaze. One undo step.",
+        keys: &[],
+        hints: WRITE,
+        schema: eye_cmds::add_schema,
+        run: eye_cmds::add,
+    },
+    Command {
+        id: "eye.material",
+        mcp: "set_eye_material",
+        group: Group::Character,
+        label: "Eye Material",
+        description: "Change a Character's eye material (iris palette colours and blend, limbal ring, saturation, pattern, pupil dilation, cornea size, sclera vessels and tint, seed); both eyes are textured again. One undo step.",
+        keys: &[],
+        hints: WRITE,
+        schema: eye_cmds::material_schema,
+        run: eye_cmds::material,
+    },
+    Command {
+        id: "eye.palette",
+        mcp: "iris_palette",
+        group: Group::Character,
+        label: "Iris Palette",
+        description: "The 2D iris palette as a PNG (slate blue, sage, hazel to warm brown across, brightness rising upwards) and the colour at a place on it; eye material colours are places on it.",
+        keys: &[],
+        hints: READ,
+        schema: eye_cmds::palette_schema,
+        run: eye_cmds::iris_palette,
+    },
+    Command {
+        id: "eye.gaze",
+        mcp: "set_gaze",
+        group: Group::Character,
+        label: "Gaze",
+        description: "Turn a Character's eyes by yaw and pitch, each eye on its own, or toward a scene point. One undo step, or a preview that keeps none.",
+        keys: &[],
+        hints: WRITE,
+        schema: eye_cmds::gaze_schema,
+        run: eye_cmds::gaze,
+    },
+    Command {
+        id: "eye.motion",
+        mcp: "generate_eye_motion",
+        group: Group::Character,
+        label: "Eye Motion",
+        description: "Seeded eye motion (fixations, look-aways, saccades, micro-saccades, drift, blinks, pupil, or following a point) framed at a rate: each eye's yaw, pitch, pupil and twelve channels, optionally written to a .csv file.",
+        keys: &[],
+        hints: hints(false, false, true, false),
+        schema: eye_cmds::motion_schema,
+        run: eye_cmds::motion,
     },
     Command {
         id: "object.groom",

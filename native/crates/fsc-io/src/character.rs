@@ -9,7 +9,8 @@ pub fn character_json(c: &Character) -> Value {
     let layers: Value = serde_json::from_str(&c.layers).unwrap_or(Value::Null);
     let blend: Vec<Value> = c.blend.iter().map(|d| json!({"name": d.name, "sliders": d.sliders, "weights": d.weights})).collect();
     let face: Value = serde_json::from_str(&c.face).unwrap_or(Value::Null);
-    json!({"base": c.base, "sliders": c.sliders, "pins": c.pins, "fat": c.fat, "layers": layers, "blend": blend, "blend_self": c.blend_self, "face": face})
+    let eyes: Value = serde_json::from_str(&c.eyes).unwrap_or(Value::Null);
+    json!({"base": c.base, "sliders": c.sliders, "pins": c.pins, "fat": c.fat, "layers": layers, "blend": blend, "blend_self": c.blend_self, "face": face, "eyes": eyes})
 }
 
 fn weights(v: &Value) -> [f32; 4] {
@@ -43,5 +44,6 @@ pub fn character_from(v: &Value, body: Vec<[f32; 3]>) -> Result<Character, Strin
         .map(|a| a.iter().take(8).map(|d| Donor { name: d["name"].as_str().unwrap_or("Donor").chars().take(120).collect(), sliders: numbers(&d["sliders"]), weights: weights(&d["weights"]) }).collect())
         .unwrap_or_default();
     let face = if v["face"].is_object() { v["face"].to_string() } else { String::new() };
-    Ok(Character { base: base.to_string(), sliders: numbers(&v["sliders"]), pins: numbers(&v["pins"]), fat, layers, blend, blend_self: weights(&v["blend_self"]), face, body: Arc::new(body) })
+    let eyes = if v["eyes"].is_object() { v["eyes"].to_string() } else { String::new() };
+    Ok(Character { base: base.to_string(), sliders: numbers(&v["sliders"]), pins: numbers(&v["pins"]), fat, layers, blend, blend_self: weights(&v["blend_self"]), face, eyes, body: Arc::new(body) })
 }

@@ -24,6 +24,7 @@ PATH_ARGS: dict[str, dict[str, str]] = {
     "record_animation": {"path": "write"},
     "record_history": {"path": "write"},
     "export_measurements": {"path": "write"},
+    "generate_eye_motion": {"path": "write"},
     "bake_maps": {"path": "folder"},
     "send_to_substance": {"folder": "folder"},
     "substance_sync": {"folder": "pictures", "color": "read"},

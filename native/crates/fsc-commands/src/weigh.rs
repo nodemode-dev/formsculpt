@@ -67,7 +67,7 @@ pub(crate) fn object(o: &Object) -> usize {
 /// A character's slider values and evaluated body (shared between steps that did not change it, so counted again).
 pub(crate) fn character(c: Option<&fsc_core::Character>) -> usize {
     c.map_or(0, |c| {
-        c.base.len() + c.layers.len() + c.face.len() + c.sliders.keys().chain(c.pins.keys()).chain(c.blend.iter().flat_map(|d| d.sliders.keys())).map(|k| k.len() + size_of::<f32>()).sum::<usize>() + len(&c.body)
+        c.base.len() + c.layers.len() + c.face.len() + c.eyes.len() + c.sliders.keys().chain(c.pins.keys()).chain(c.blend.iter().flat_map(|d| d.sliders.keys())).map(|k| k.len() + size_of::<f32>()).sum::<usize>() + len(&c.body)
     })
 }
 
