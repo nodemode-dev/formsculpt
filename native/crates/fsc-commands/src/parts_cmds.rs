@@ -81,6 +81,62 @@ pub(crate) struct Parts {
     pub brows: Option<Strands>,
     pub lashes: Option<Strands>,
     pub look: Option<crate::look_cmds::Look>,
+    pub hair: Option<Hair>,
+}
+
+fn density_default() -> f32 {
+    0.35
+}
+
+/// A hairstyle from the groom library and every grooming edit made on it since, as frg-groom's records.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct Hair {
+    pub style: String,
+    pub melanin: Option<f32>,
+    #[serde(default = "density_default")]
+    pub density: f32,
+    pub edits: Vec<frg_groom::Edit>,
+    pub object: ObjectId,
+}
+
+impl Default for Hair {
+    fn default() -> Self {
+        Hair { style: String::new(), melanin: None, density: density_default(), edits: Vec::new(), object: 0 }
+    }
+}
+
+/// The groom a character's hair state makes on `head`: the style's recipe grown, its own edits and ours replayed,
+/// and the colour override.
+pub(crate) fn groom_of(hair: &Hair, head: &Head) -> Result<frg_groom::Groom, CommandError> {
+    let file = style_file("hair", &hair.style)?;
+    let recipe = file.recipe.ok_or_else(|| failed(format!("{} is not a hairstyle", hair.style)))?;
+    let grown = recipe.grow(head).map_err(failed)?;
+    let ctx = frg_groom::Context::of(head);
+    let mut groom = frg_groom::replay(&grown, &file.edits, &ctx).map_err(failed)?;
+    groom = frg_groom::replay(&groom, &hair.edits, &ctx).map_err(failed)?;
+    if let Some(m) = hair.melanin {
+        groom.pigment.melanin = m.clamp(0.0, 1.0);
+    }
+    Ok(groom)
+}
+
+/// The groom's fibres as thin ribbons facing out from the head, in scene units on the rest body.
+fn hair_mesh(groom: &frg_groom::Groom, head: &Head, density: f32, k: f32) -> Mesh {
+    let f = frg_groom::fibres(groom, Some(&head.scalp), &frg_groom::FibreOptions { samples: 12, lod: density.clamp(0.05, 1.0), guides: false });
+    let mut r = frg_groom::Ribbons::default();
+    let n = f.samples.max(2);
+    for (i, spine) in f.points.chunks(n).enumerate() {
+        if spine.len() < 2 {
+            continue;
+        }
+        let pts: Vec<Vec3> = spine.iter().map(|p| Vec3::from(*p)).collect();
+        let facing: Vec<Vec3> = pts.iter().map(|p| p.normalize_or_zero()).collect();
+        let width: Vec<f32> = (0..pts.len()).map(|j| (2.0 * f.radius.get(i * n + j).copied().unwrap_or(0.00004)).max(0.0009) * (1.0 - 0.6 * j as f32 / (pts.len() - 1) as f32)).collect();
+        let colour = f.colour.get(i * n + n / 2).copied().unwrap_or([0.1; 3]);
+        r.strip(&pts, &facing, &width, colour, &vec![1.0; pts.len()]);
+    }
+    ribbon_mesh(&r, head.origin, k, 0.4, false)
 }
 
 pub(crate) fn parts_of(c: &Character) -> Parts {
@@ -159,7 +215,7 @@ struct Grown {
     texture: Option<Texture>,
 }
 
-const NAMES: [&str; 5] = ["Upper Teeth", "Lower Teeth", "Tongue", "Brows", "Lashes"];
+const NAMES: [&str; 6] = ["Upper Teeth", "Lower Teeth", "Tongue", "Brows", "Lashes", "Hair"];
 
 fn style_file(kind: &str, style: &str) -> Result<GroomFile, CommandError> {
     if style.is_empty() || !style.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_') {
@@ -238,7 +294,8 @@ fn grow(s: &mut Session, id: ObjectId, parts: &Parts, slots: &[usize]) -> Result
     }
     let brows = parts.brows.as_ref().filter(|_| slots.contains(&3));
     let lashes = parts.lashes.as_ref().filter(|_| slots.contains(&4));
-    if brows.is_some() || lashes.is_some() {
+    let hair = parts.hair.as_ref().filter(|_| slots.contains(&5));
+    if brows.is_some() || lashes.is_some() || hair.is_some() {
         let kit = if c.face.is_empty() { None } else { Some(crate::face_cmds::kit(s, &c.base, &m)?) };
         let made = make(&m, &sh, k, kit.as_deref())?;
         let head = Head::from_body(&m, &made.evaluated).map_err(failed)?;
@@ -261,6 +318,10 @@ fn grow(s: &mut Session, id: ObjectId, parts: &Parts, slots: &[usize]) -> Result
             let texture = lash_texture(&grown, &mesh);
             out.push(Grown { slot: 4, name: NAMES[4], mesh, joint, texture: Some(texture) });
         }
+        if let Some(h) = hair {
+            let groom = groom_of(h, &head)?;
+            out.push(Grown { slot: 5, name: NAMES[5], mesh: hair_mesh(&groom, &head, h.density, k), joint, texture: None });
+        }
     }
     Ok(out)
 }
@@ -269,7 +330,8 @@ fn object_of(parts: &Parts, slot: usize) -> ObjectId {
     match slot {
         0..=2 => parts.mouth.as_ref().map_or(0, |m| m.objects[slot]),
         3 => parts.brows.as_ref().map_or(0, |b| b.object),
-        _ => parts.lashes.as_ref().map_or(0, |l| l.object),
+        4 => parts.lashes.as_ref().map_or(0, |l| l.object),
+        _ => parts.hair.as_ref().map_or(0, |h| h.object),
     }
 }
 
@@ -285,9 +347,14 @@ fn set_object(parts: &mut Parts, slot: usize, id: ObjectId) {
                 b.object = id;
             }
         }
-        _ => {
+        4 => {
             if let Some(l) = parts.lashes.as_mut() {
                 l.object = id;
+            }
+        }
+        _ => {
+            if let Some(h) = parts.hair.as_mut() {
+                h.object = id;
             }
         }
     }
@@ -358,7 +425,7 @@ pub(crate) fn keep(s: &mut Session, id: ObjectId, label: &str, parts: &Parts) ->
 /// The steps that carry a character's parts along: grown again on a re-shaped body, or posed with its rig.
 pub(crate) fn follow(s: &mut Session, id: ObjectId, reshaped: bool) -> Vec<Edit> {
     let Some(mut parts) = s.scene.get(id).and_then(|o| o.character.as_deref()).map(parts_of) else { return Vec::new() };
-    let slots: Vec<usize> = (0..5).filter(|k| s.scene.get(object_of(&parts, *k)).is_some()).collect();
+    let slots: Vec<usize> = (0..6).filter(|k| s.scene.get(object_of(&parts, *k)).is_some()).collect();
     if slots.is_empty() {
         return Vec::new();
     }
@@ -395,7 +462,91 @@ pub(crate) fn state(s: &Session, c: &Character) -> Value {
         "lips": p.lips.as_ref().map(|l| json!({"params": l.params, "color": l.color})),
         "brows": p.brows.as_ref().map(|b| json!({"style": b.style, "melanin": b.melanin, "object": alive(b.object)})),
         "lashes": p.lashes.as_ref().map(|l| json!({"style": l.style, "melanin": l.melanin, "object": alive(l.object)})),
+        "hair": p.hair.as_ref().map(|h| json!({"style": h.style, "melanin": h.melanin, "density": h.density, "edits": h.edits.len(), "object": alive(h.object)})),
     })
+}
+
+pub(crate) fn hairstyle_schema() -> Value {
+    id_schema(json!({
+        "style": {"type": "string", "description": "A hairstyle id from list_groom_styles (kind hair); a new style starts without the old one's grooming edits."},
+        "melanin": {"type": ["number", "null"], "minimum": 0, "maximum": 1, "description": "Hair colour from fair (0) to black (1); null keeps the style's own."},
+        "density": {"type": "number", "minimum": 0.05, "maximum": 1, "description": "How many of the style's followers are drawn, 1 all of them."},
+        "remove": {"type": "boolean", "default": false}
+    }))
+}
+
+/// Grows a hairstyle from the groom library on a Character, or changes its colour or density, or removes it; the
+/// hair rides the head and grows again on a reshaped body with its grooming edits replayed. One undo step.
+pub(crate) fn set_hairstyle(s: &mut Session, args: &Value) -> Result<Value, CommandError> {
+    let started = std::time::Instant::now();
+    let id = target(s, args)?;
+    let mut parts = parts_of(character_of(s.scene.get(id).expect("checked"))?);
+    let mut edits = Vec::new();
+    if args.get("remove").and_then(Value::as_bool).unwrap_or(false) {
+        let pid = object_of(&parts, 5);
+        if let Some(index) = s.scene.index_of(pid) {
+            let parked = s.scene.remove(pid).expect("listed");
+            edits.push(Edit::Delete { id: pid, index, parked: Some(parked) });
+        }
+        parts.hair = None;
+        edits.push(keep(s, id, "Hairstyle", &parts));
+        s.history.push(Edit::Many { label: "Hairstyle".into(), edits });
+        return Ok(json!({"id": id, "removed": true}));
+    }
+    let mut hair = parts.hair.clone().unwrap_or_else(|| Hair { style: "shoulder_straight".into(), ..Default::default() });
+    if let Some(v) = args.get("style").and_then(Value::as_str) {
+        if v != hair.style {
+            hair.edits.clear();
+        }
+        hair.style = v.to_string();
+    }
+    match args.get("melanin") {
+        Some(Value::Null) => hair.melanin = None,
+        Some(v) => hair.melanin = v.as_f64().map(|x| (x as f32).clamp(0.0, 1.0)),
+        None => {}
+    }
+    if let Some(d) = args.get("density").and_then(Value::as_f64) {
+        hair.density = (d as f32).clamp(0.05, 1.0);
+    }
+    parts.hair = Some(hair.clone());
+    let grown = grow(s, id, &parts, &[5])?;
+    install(s, id, grown, &mut parts, &mut edits)?;
+    edits.push(keep(s, id, "Hairstyle", &parts));
+    s.history.push(Edit::Many { label: "Hairstyle".into(), edits });
+    s.scene.active = Some(id);
+    let o = s.scene.get(object_of(&parts, 5)).map(summary);
+    Ok(json!({"id": id, "object": o, "style": hair.style, "melanin": hair.melanin, "density": hair.density, "ms": started.elapsed().as_millis()}))
+}
+
+pub(crate) fn groom_schema() -> Value {
+    id_schema(json!({
+        "edit": {"type": "object", "description": "One frg-groom edit record, tagged by op: sculpt, part, shape, cut (a sweep path and radius in the head frame, metres), scissors, trim {amount 0 to 1}, curl {curl: {radius, frequency, phase, ramp}, variance, seed}, tint {zone: root|mid|tip|accent|all, colour, amount}, untint, pin, hold, root_length, refine {thickness, gather, soften, stagger}, blend, fit, group, followers, colour {pigment, tip_lighten, grey}. Each takes an optional select (brush, group, section, guides, invert)."},
+        "undo_last": {"type": "boolean", "default": false, "description": "Take back the last grooming edit instead."}
+    }))
+}
+
+/// Applies one grooming edit record to a Character's hair (kept with the others, so a reshape replays them all),
+/// or takes the last one back. One undo step.
+pub(crate) fn groom_hair(s: &mut Session, args: &Value) -> Result<Value, CommandError> {
+    let id = target(s, args)?;
+    let mut parts = parts_of(character_of(s.scene.get(id).expect("checked"))?);
+    let mut hair = parts.hair.clone().ok_or_else(|| CommandError::new("no_hair", format!("Character {id} has no hair; set_hairstyle grows a style")))?;
+    if args.get("undo_last").and_then(Value::as_bool).unwrap_or(false) {
+        hair.edits.pop().ok_or_else(|| bad("the hair has no grooming edits to take back"))?;
+    } else {
+        let edit: frg_groom::Edit = serde_json::from_value(args.get("edit").cloned().unwrap_or(Value::Null)).map_err(|e| bad(format!("the edit is not a grooming record: {e}")))?;
+        if hair.edits.len() >= 512 {
+            return Err(bad("a hairstyle keeps up to 512 grooming edits"));
+        }
+        hair.edits.push(edit);
+    }
+    parts.hair = Some(hair.clone());
+    let mut edits = Vec::new();
+    let grown = grow(s, id, &parts, &[5])?;
+    install(s, id, grown, &mut parts, &mut edits)?;
+    edits.push(keep(s, id, "Groom Hair", &parts));
+    s.history.push(Edit::Many { label: "Groom Hair".into(), edits });
+    Ok(json!({"id": id, "edits": hair.edits.len()}))
 }
 
 fn merge(into: &mut Value, from: &Value) {
