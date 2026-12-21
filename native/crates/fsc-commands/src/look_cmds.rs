@@ -183,7 +183,7 @@ pub(crate) fn skin_schema() -> Value {
 /// Sets the skin's look: the pigment (from a preset, then fields), the regional modifiers and the subsurface; the
 /// body is repainted with the lips and makeup over it. One undo step.
 pub(crate) fn set_skin(s: &mut Session, args: &Value) -> Result<Value, CommandError> {
-    let started = std::time::Instant::now();
+    let started = fsc_core::time::Instant::now();
     let id = target(s, args)?;
     let mut look = if args.get("reset").and_then(Value::as_bool).unwrap_or(false) { Look::default() } else { look_of(s, id)? };
     if let Some(p) = args.get("preset").and_then(Value::as_str) {

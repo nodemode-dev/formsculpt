@@ -541,7 +541,7 @@ pub(crate) fn hairstyle_schema() -> Value {
 /// Grows a hairstyle from the groom library on a Character, or changes its colour or density, or removes it; the
 /// hair rides the head and grows again on a reshaped body with its grooming edits replayed. One undo step.
 pub(crate) fn set_hairstyle(s: &mut Session, args: &Value) -> Result<Value, CommandError> {
-    let started = std::time::Instant::now();
+    let started = fsc_core::time::Instant::now();
     let id = target(s, args)?;
     let mut parts = parts_of(character_of(s.scene.get(id).expect("checked"))?);
     let mut edits = Vec::new();
@@ -626,7 +626,7 @@ pub(crate) fn dynamics_schema() -> Value {
 /// contact, wind and balance pins) on a Character's groomed hair and keeps the end state; the run is kept with the
 /// hair, so a reshape simulates again. One undo step, with the last step's measures.
 pub(crate) fn simulate_hair(s: &mut Session, args: &Value) -> Result<Value, CommandError> {
-    let started = std::time::Instant::now();
+    let started = fsc_core::time::Instant::now();
     let id = target(s, args)?;
     let mut parts = parts_of(character_of(s.scene.get(id).expect("checked"))?);
     let mut hair = parts.hair.clone().ok_or_else(|| CommandError::new("no_hair", format!("Character {id} has no hair; set_hairstyle grows a style")))?;
@@ -750,7 +750,7 @@ pub(crate) fn mouth_schema() -> Value {
 
 /// Gives a Character its mouth (upper and lower teeth with their gums, and a tongue), or changes it; one undo step.
 pub(crate) fn set_mouth(s: &mut Session, args: &Value) -> Result<Value, CommandError> {
-    let started = std::time::Instant::now();
+    let started = fsc_core::time::Instant::now();
     let id = target(s, args)?;
     let mut parts = parts_of(character_of(s.scene.get(id).expect("checked"))?);
     let mut mouth = parts.mouth.clone().unwrap_or_default();
@@ -789,7 +789,7 @@ pub(crate) fn lashes_schema() -> Value {
 }
 
 fn strands(s: &mut Session, args: &Value, slot: usize, label: &str) -> Result<Value, CommandError> {
-    let started = std::time::Instant::now();
+    let started = fsc_core::time::Instant::now();
     let id = target(s, args)?;
     let mut parts = parts_of(character_of(s.scene.get(id).expect("checked"))?);
     let mut edits = Vec::new();

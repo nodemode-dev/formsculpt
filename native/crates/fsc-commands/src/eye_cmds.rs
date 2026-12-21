@@ -395,7 +395,7 @@ fn resolution_arg(v: Option<&Value>, default: u32) -> Result<u32, CommandError> 
 
 /// Gives a Character two eyes: textured eyeballs at its eye joints, under it in the scene, as one undo step.
 pub(crate) fn add(s: &mut Session, args: &Value) -> Result<Value, CommandError> {
-    let started = std::time::Instant::now();
+    let started = fsc_core::time::Instant::now();
     let id = target(s, args)?;
     let o = s.scene.get(id).expect("checked");
     let c = character_of(o)?;
@@ -466,7 +466,7 @@ fn owner(s: &Session, id: ObjectId) -> ObjectId {
 /// Changes the eyes' material: the given fields over the current ones (or the defaults), clamped to their ranges;
 /// both eyes are textured again and their corneas reshaped, as one undo step.
 pub(crate) fn material(s: &mut Session, args: &Value) -> Result<Value, CommandError> {
-    let started = std::time::Instant::now();
+    let started = fsc_core::time::Instant::now();
     let id = owner(s, target(s, args)?);
     let c = character_of(s.scene.get(id).expect("checked"))?;
     let mut eyes = eyes_of(c).ok_or_else(|| no_eyes(id))?;

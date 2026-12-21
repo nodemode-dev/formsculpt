@@ -2,7 +2,7 @@
 //! gravity on the posed body, kept as sculpted detail) and the stylised head on frg-toon (a generated toon head
 //! with eyeballs in its apertures and its painted mouth).
 
-use std::time::Instant;
+use fsc_core::time::Instant;
 
 use frg_body::{Options, Pose};
 use frg_look::eye::EyeLook;

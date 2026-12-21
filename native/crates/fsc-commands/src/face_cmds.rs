@@ -231,7 +231,7 @@ pub(crate) fn photo_schema() -> Value {
 /// form3d-vision pack, run by frg-photofit's own reader), fits the head pose and then the face basis to the
 /// landmarks over a few rounds, and makes that the character's sculpted face. One undo step.
 pub(crate) fn fit_photo(s: &mut Session, args: &Value) -> Result<Value, CommandError> {
-    let started = std::time::Instant::now();
+    let started = fsc_core::time::Instant::now();
     let id = target(s, args)?;
     let bytes = match (args.get("png_base64").and_then(Value::as_str), args.get("path").and_then(Value::as_str)) {
         (Some(b), None) => base64::Engine::decode(&base64::engine::general_purpose::STANDARD, b.trim()).map_err(|e| bad(format!("png_base64 is not base64: {e}")))?,

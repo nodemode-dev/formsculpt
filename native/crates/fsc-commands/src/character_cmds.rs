@@ -493,7 +493,7 @@ pub(crate) fn add_schema() -> Value {
 /// Adds a Character: the body evaluated from the sliders, with its UVs, skeleton and skin weights, standing on the
 /// floor at the origin.
 pub(crate) fn add(s: &mut Session, args: &Value) -> Result<Value, CommandError> {
-    let started = std::time::Instant::now();
+    let started = fsc_core::time::Instant::now();
     let base = args.get("base").and_then(Value::as_str).unwrap_or("mhr").to_string();
     let m = model(s, &base)?;
     let t = table(s)?;
