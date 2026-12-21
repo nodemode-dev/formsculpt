@@ -35,6 +35,7 @@ mod sim_cmds;
 mod skin_cmds;
 pub mod spotlight_cmds;
 mod texture_cmds;
+mod tissue_cmds;
 mod topo_cmds;
 mod uv_data_cmds;
 mod uv_density_cmds;
@@ -1547,6 +1548,61 @@ pub static COMMANDS: &[Command] = &[
         hints: hints(false, false, true, false),
         schema: parts_cmds::export_hair_schema,
         run: parts_cmds::export_hair,
+    },
+    Command {
+        id: "face.photo",
+        mcp: "fit_photo",
+        group: Group::Character,
+        label: "Fit Photo",
+        description: "Fit a Character's face to a front photograph (PNG) of a neutral face: the face found and its landmarks read by MediaPipe's models from the form3d-vision pack (run by frg-photofit's own reader, nothing leaves the computer), then the head pose and the face's own shapes fitted to them. One undo step, with the reprojection error before and after.",
+        keys: &[],
+        hints: WRITE,
+        schema: face_cmds::photo_schema,
+        run: face_cmds::fit_photo,
+    },
+    Command {
+        id: "face.muscles",
+        mcp: "set_face_muscles",
+        group: Group::Character,
+        label: "Face Muscles",
+        description: "Facial tissue: contract a Character's face muscle cables (0 to 1) on frg-tissue's two-layer tissue cage over the BodyParts3D skull from the form3d-anatomy pack, registered to this head; the skin follows the tissue. One undo step.",
+        keys: &[],
+        hints: WRITE,
+        schema: face_cmds::muscles_schema,
+        run: face_cmds::set_muscles,
+    },
+    Command {
+        id: "face.list_muscles",
+        mcp: "list_face_muscles",
+        group: Group::Character,
+        label: "List Face Muscles",
+        description: "The face muscle cables facial tissue can contract, and a Character's activations now.",
+        keys: &[],
+        hints: READ,
+        schema: face_cmds::markers_schema,
+        run: face_cmds::list_muscles,
+    },
+    Command {
+        id: "tissue.body",
+        mcp: "settle_body_tissue",
+        group: Group::Character,
+        label: "Body Tissue",
+        description: "Let a Character's soft tissue (breasts, glutes, belly, thighs, upper arms) settle under gravity on its current pose, by frg-tissue's implicit soft-tissue solve; the result is kept as sculpted detail. One undo step.",
+        keys: &[],
+        hints: WRITE,
+        schema: tissue_cmds::body_schema,
+        run: tissue_cmds::settle_body,
+    },
+    Command {
+        id: "toon.head",
+        mcp: "add_stylised_head",
+        group: Group::Character,
+        label: "Stylised Head",
+        description: "Add a stylised head from frg-toon (proportions in head heights, almond eye apertures, nose, ears and neck, a painted mouth), with textured eyeballs in its apertures. One undo step.",
+        keys: &[],
+        hints: WRITE,
+        schema: tissue_cmds::toon_schema,
+        run: tissue_cmds::add_toon_head,
     },
     Command {
         id: "look.skin",

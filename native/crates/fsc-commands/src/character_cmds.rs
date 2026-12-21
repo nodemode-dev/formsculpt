@@ -85,8 +85,21 @@ fn record_of(library: &str) -> Result<Value, CommandError> {
     match library {
         "bodies" => Ok(record()),
         "groom" => Ok(serde_json::from_str(GROOM_RECORD).unwrap_or(Value::Null)),
-        other => Err(bad(format!("there is no data pack {other}; bodies or groom"))),
+        "anatomy" => Ok(serde_json::from_str(include_str!("../../../form3d-anatomy.json")).unwrap_or(Value::Null)),
+        "vision" => Ok(serde_json::from_str(include_str!("../../../form3d-vision.json")).unwrap_or(Value::Null)),
+        other => Err(bad(format!("there is no data pack {other}; bodies, groom, anatomy or vision"))),
     }
+}
+
+/// A file of an installed data pack other than the bodies (groom, anatomy, vision).
+pub(crate) fn read_pack(library: &str, name: &str) -> Result<Vec<u8>, CommandError> {
+    let r = record_of(library)?;
+    let missing = || CommandError::new(match library { "anatomy" => "no_anatomy_pack", "vision" => "no_vision_pack", _ => "no_groom_pack" }, format!("the form3d-{library} pack is not downloaded yet: character_pack with library {library} and action download fetches it ({} KB) once", r["bytes"].as_u64().unwrap_or(0) / 1024));
+    if !installed(&r) {
+        return Err(missing());
+    }
+    let path = pack_dir(&r).ok_or_else(missing)?.join(name);
+    std::fs::read(&path).map_err(|e| CommandError::new("io_failed", format!("could not read {}: {e}", path.display())))
 }
 
 fn no_groom() -> CommandError {
@@ -418,7 +431,7 @@ pub(crate) fn pack_schema() -> Value {
         "type": "object",
         "properties": {
             "action": {"type": "string", "enum": ["status", "download"], "default": "status", "description": "status says whether the pack is on this computer and where; download fetches it once through the engine service, checked against the SHA-256 the engine carries."},
-            "library": {"type": "string", "enum": ["bodies", "groom"], "default": "bodies", "description": "bodies: the form3d-bodies pack (144 MB) Characters are made from; groom: the form3d-groom library (100 KB) of 12 brow, 8 lash and 26 hairstyles."}
+            "library": {"type": "string", "enum": ["bodies", "groom", "anatomy", "vision"], "default": "bodies", "description": "bodies: the form3d-bodies pack (144 MB) Characters are made from; groom: the form3d-groom library (100 KB) of 12 brow, 8 lash and 26 hairstyles; anatomy: the form3d-anatomy skull (620 KB, BodyParts3D, CC BY 4.0) facial tissue is built on; vision: the form3d-vision face models (1.5 MB, MediaPipe, Apache-2.0) photo fitting runs."}
         },
         "required": [],
         "additionalProperties": false
@@ -434,7 +447,7 @@ pub(crate) fn pack(_: &mut Session, args: &Value) -> Result<Value, CommandError>
     if action == "download" && !ready {
         return Err(CommandError::new("needs_service", format!("the engine service downloads the packs; start formsculpt's service, or run ./formsculpt packs {library}")));
     }
-    if library == "groom" {
+    if library != "bodies" {
         return Ok(json!({
             "installed": ready, "library": r["library"], "version": r["version"], "bytes": r["bytes"], "styles": r["styles"],
             "folder": pack_dir(&r).map(|d| d.to_string_lossy().to_string()),

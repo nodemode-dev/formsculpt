@@ -169,7 +169,7 @@ fn turn(gaze: [f32; 2]) -> Quat {
 /// The eyeball in its own frame (centre at the origin, +Z the line of sight, +X the character's left): a sphere
 /// whose front within the limbus rises onto the cornea's smaller sphere, and corner UVs on frg-look's front-hemisphere
 /// projection (texture radius 0.5 at 90 degrees off axis; the back half sits on that rim).
-fn eyeball(look: &EyeLook, radius: f32) -> Mesh {
+pub(crate) fn eyeball(look: &EyeLook, radius: f32) -> Mesh {
     let e = look.clamped();
     let limbus = e.cornea.size * PI;
     let (s, c) = limbus.sin_cos();
@@ -220,7 +220,7 @@ fn eyeball(look: &EyeLook, radius: f32) -> Mesh {
 }
 
 /// The eye texture as paint: colour from frg-look (linear RGB), a glossy cornea over the iris and a softer sclera.
-fn texture(s: &mut Session, look: &EyeLook, size: usize, mesh: &Mesh) -> Texture {
+pub(crate) fn texture(s: &mut Session, look: &EyeLook, size: usize, mesh: &Mesh) -> Texture {
     let e = look.clamped();
     let key = (e.seed, e.iris.pattern, size);
     let bands = match &s.bodies.iris {

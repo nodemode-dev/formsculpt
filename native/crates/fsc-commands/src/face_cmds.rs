@@ -70,11 +70,13 @@ struct FaceState {
     expression: BTreeMap<String, f32>,
     jaw: JawEdit,
     fair: f32,
+    /// Facial tissue: muscle cable activations by name (0..1), solved on frg-tissue's cage over the skull.
+    muscles: BTreeMap<String, f32>,
 }
 
 impl Default for FaceState {
     fn default() -> Self {
-        FaceState { coefficients: Vec::new(), handles: Vec::new(), precision_strength: 1.0, expression: BTreeMap::new(), jaw: JawEdit::default(), fair: 0.0 }
+        FaceState { coefficients: Vec::new(), handles: Vec::new(), precision_strength: 1.0, expression: BTreeMap::new(), jaw: JawEdit::default(), fair: 0.0, muscles: BTreeMap::new() }
     }
 }
 
@@ -112,6 +114,15 @@ pub(crate) fn face_offsets(m: &BodyModel, kit: &FaceKit, shape: &Shape, text: &s
             *l += d;
         }
     }
+    if f.muscles.values().any(|a| *a > 0.0) {
+        let tissue = tissue_for(m, shape)?;
+        let (offsets, _) = tissue.solve(&f.muscles);
+        if offsets.len() == layer.len() {
+            for (l, o) in layer.iter_mut().zip(offsets) {
+                *l += o;
+            }
+        }
+    }
     if f.fair > 0.0 {
         let mut faired = layer.clone();
         kit.fairing(m).apply(&mut faired);
@@ -136,6 +147,124 @@ pub(crate) fn face_input(text: &str) -> Result<FaceInput, CommandError> {
     Ok(FaceInput { expression: f.expression, jaw: f.jaw.clamped(), ..Default::default() })
 }
 
+/// The facial tissue of a base at a shape: frg-tissue's cage between the skin and the form3d-anatomy skull
+/// registered to this head. Building it takes a while, so the last one is kept by its base and shape.
+pub(crate) fn tissue_for(m: &BodyModel, shape: &Shape) -> Result<Arc<frg_tissue::FaceTissue>, CommandError> {
+    static LAST: std::sync::Mutex<Option<(String, Arc<frg_tissue::FaceTissue>)>> = std::sync::Mutex::new(None);
+    let key = format!("{}|{}", m.name, serde_json::to_string(shape).unwrap_or_default());
+    if let Some((k, t)) = LAST.lock().ok().and_then(|l| l.clone()) {
+        if k == key {
+            return Ok(t);
+        }
+    }
+    let atlas = frg_tissue::SkullAtlas::from_bytes(&crate::character_cmds::read_pack("anatomy", "anatomy/skull.f3anat")?).map_err(failed)?;
+    let reg = frg_tissue::register(m, shape, &atlas).map_err(failed)?;
+    let t = Arc::new(frg_tissue::FaceTissue::new(m, shape, &atlas, &reg, &frg_tissue::CageSpec::default()).map_err(failed)?);
+    if let Ok(mut l) = LAST.lock() {
+        *l = Some((key, t.clone()));
+    }
+    Ok(t)
+}
+
+pub(crate) fn muscles_schema() -> Value {
+    id_schema(json!({
+        "activations": {"type": "object", "additionalProperties": {"type": "number", "minimum": 0, "maximum": 1}, "description": "Muscle cable activations by name (list_face_muscles names the 27), merged over the face's own; 0 relaxes one."},
+        "reset": {"type": "boolean", "default": false, "description": "Relax every muscle first."}
+    }))
+}
+
+/// Facial tissue: contracts the face's muscle cables on frg-tissue's two-layer cage over the registered skull, a
+/// quasi-static solve whose skin offsets join the face layer. One undo step.
+pub(crate) fn set_muscles(s: &mut Session, args: &Value) -> Result<Value, CommandError> {
+    let id = target(s, args)?;
+    let reset = args.get("reset").and_then(Value::as_bool).unwrap_or(false);
+    let given: BTreeMap<String, f32> = match args.get("activations").filter(|v| !v.is_null()) {
+        Some(v) => serde_json::from_value(v.clone()).map_err(|e| bad(format!("activations are names to numbers: {e}")))?,
+        None => BTreeMap::new(),
+    };
+    let c = character_of(s.scene.get(id).expect("checked"))?.clone();
+    let m = model(s, &c.base)?;
+    let t = crate::character_cmds::table(s)?;
+    let sh = crate::character_cmds::shaped(&m, &t, &c)?;
+    let names = tissue_for(&m, &sh.shape)?.cable_names();
+    if let Some(unknown) = given.keys().find(|k| !names.contains(k)) {
+        return Err(bad(format!("there is no muscle {unknown}; list_face_muscles names them")));
+    }
+    let mut reply = change(s, id, "Face Muscles", |f| {
+        if reset {
+            f.muscles.clear();
+        }
+        for (k, v) in given {
+            if v > 0.0 {
+                f.muscles.insert(k, v.clamp(0.0, 1.0));
+            } else {
+                f.muscles.remove(&k);
+            }
+        }
+        Ok(())
+    })?;
+    reply["muscles"] = json!(names);
+    Ok(reply)
+}
+
+/// The face's muscle cables (names from the form3d-anatomy pack) and their activations now.
+pub(crate) fn list_muscles(s: &mut Session, args: &Value) -> Result<Value, CommandError> {
+    let id = target(s, args)?;
+    let c = character_of(s.scene.get(id).expect("checked"))?.clone();
+    let m = model(s, &c.base)?;
+    let t = crate::character_cmds::table(s)?;
+    let sh = crate::character_cmds::shaped(&m, &t, &c)?;
+    let names = tissue_for(&m, &sh.shape)?.cable_names();
+    Ok(json!({"id": id, "muscles": names, "activations": state_of(&c.face)?.muscles}))
+}
+
+pub(crate) fn photo_schema() -> Value {
+    id_schema(json!({
+        "png_base64": {"type": "string", "description": "A front photograph of a face with a neutral expression, as a base64 PNG."},
+        "path": {"type": "string", "description": "A PNG file on the engine's machine, instead of png_base64."},
+        "fov_deg": {"type": "number", "minimum": 10, "maximum": 120, "default": 50, "description": "The camera's vertical field of view."},
+        "focal_mm": {"type": "number", "minimum": 10, "maximum": 300, "description": "The lens's 35 mm equivalent focal length, instead of fov_deg."}
+    }))
+}
+
+/// Photo fitting: finds the face in a photograph (MediaPipe's face detector and landmark model from the
+/// form3d-vision pack, run by frg-photofit's own reader), fits the head pose and then the face basis to the
+/// landmarks over a few rounds, and makes that the character's sculpted face. One undo step.
+pub(crate) fn fit_photo(s: &mut Session, args: &Value) -> Result<Value, CommandError> {
+    let started = std::time::Instant::now();
+    let id = target(s, args)?;
+    let bytes = match (args.get("png_base64").and_then(Value::as_str), args.get("path").and_then(Value::as_str)) {
+        (Some(b), None) => base64::Engine::decode(&base64::engine::general_purpose::STANDARD, b.trim()).map_err(|e| bad(format!("png_base64 is not base64: {e}")))?,
+        (None, Some(p)) => std::fs::read(p).map_err(|e| CommandError::new("io_failed", format!("could not read {p}: {e}")))?,
+        _ => return Err(bad("give exactly one of png_base64 or path")),
+    };
+    let (w, h, px) = fsc_paint::png_rgba_decode(&bytes).map_err(|e| bad(format!("the photo is not a readable PNG: {e}")))?;
+    let flat: Vec<u8> = px.iter().flatten().copied().collect();
+    let image = frg_photofit::Image::new(w, h, 4, &flat).map_err(failed)?;
+    let detector = frg_photofit::Detector::from_bytes(&crate::character_cmds::read_pack("vision", "models/face_detection_short_range.tflite")?).map_err(failed)?;
+    let landmarker = frg_photofit::Landmarker::from_bytes(&crate::character_cmds::read_pack("vision", "models/face_landmark.tflite")?).map_err(failed)?;
+    let found = detector.detect(&image).map_err(failed)?;
+    let det = found.first().ok_or_else(|| CommandError::new("no_face_found", "no face was found in the photo; use a clear front view"))?;
+    let marks = landmarker.landmarks(&image, det, 1).map_err(failed)?;
+    let camera = match args.get("focal_mm").and_then(Value::as_f64) {
+        Some(f) => frg_photofit::Camera::from_focal_35mm(w, h, f),
+        None => frg_photofit::Camera::from_fov(w, h, args.get("fov_deg").and_then(Value::as_f64).unwrap_or(50.0).clamp(10.0, 120.0)),
+    };
+    let c = character_of(s.scene.get(id).expect("checked"))?.clone();
+    let m = model(s, &c.base)?;
+    let k = kit(s, &c.base, &m)?;
+    let t = crate::character_cmds::table(s)?;
+    let sh = crate::character_cmds::shaped(&m, &t, &c)?;
+    let fit = frg_photofit::fit_face(&m, &sh.shape, &k.face, &marks, &camera, &frg_photofit::FitOptions::default()).map_err(failed)?;
+    let coefficients = fit.coefficients.clone();
+    let mut reply = change(s, id, "Fit Photo", |f| {
+        f.coefficients = coefficients;
+        Ok(())
+    })?;
+    reply["photo"] = json!({"width": w, "height": h, "faces": found.len(), "markers": fit.markers.len(), "error_before_px": fit.error_before_px, "error_after_px": fit.error_after_px, "ms": started.elapsed().as_millis()});
+    Ok(reply)
+}
+
 /// Runs a change to the face state as one undo step.
 fn change(s: &mut Session, id: ObjectId, label: &str, edit: impl FnOnce(&mut FaceState) -> Result<(), CommandError>) -> Result<Value, CommandError> {
     let mut f = state_of(&character_of(s.scene.get(id).expect("checked"))?.face)?;
@@ -150,7 +279,7 @@ fn summary(f: &FaceState) -> Value {
     json!({
         "sculpted": f.coefficients.iter().any(|c| *c != 0.0),
         "handles": f.handles.iter().enumerate().map(|(i, h)| json!({"handle": i, "vertex": h.vertex, "radius_mm": h.radius_mm, "offset_mm": h.offset_mm})).collect::<Vec<_>>(),
-        "precision_strength": f.precision_strength, "expression": f.expression, "jaw": f.jaw, "fair": f.fair
+        "precision_strength": f.precision_strength, "expression": f.expression, "jaw": f.jaw, "fair": f.fair, "muscles": f.muscles
     })
 }
 
