@@ -1949,3 +1949,58 @@ Hair stiffness, Hair damping and Wind only set what Settle Hair and Shake Test s
 2. Import brings in the mesh named by the DNA mesh number (0 by default) as an ordinary object. Export writes the active object into the template the person picks, at that mesh number, and saves the new .dna through the same save path as the other exports; it is off for a Character, whose topology is the form3d body's and cannot match a template.
 3. The rows are fixed nodes at the foot of the Character section and only their disabled state changes, so nothing moves; the pop-out is a Dialog in the overlay root.
 
+## formsculpt 1.56.0 · the round 4 fixes in the window
+
+### app.ts apply, skinOf, syncChecker · every textured object drawn with its texture
+- refers-to: frontend/src/app.ts :: apply, skins, skinOf, syncChecker; frontend/src/engine/service.ts :: ObjectSummary.texture_revision
+- kind: fix
+- logged: v1.56.0 · 2026-12-21
+1. S-formsculpt-010 and 017 in the viewport: a painted texture was drawn only on the active object (the UV copy and the picture followed the checker), so the eyes, always beside the active Character, showed a plain ball, and the lash cards showed solid black wedges where their coverage map should cut them into lashes (the "black slabs" of shot 32 were the lash cards; the brows' ribbons draw as hairs). Every visible object with UVs and a texture now gets its UV copy and picture in the same frame as its mesh; the checker leaving an object no longer drops a texture of its own.
+2. `skins` keeps each textured object's UV copy and decoded pictures by texture revision and mesh size, so an object that only moved (an eye turning in a gaze preview) is drawn again without fetching them; the entry goes when the summary shows no texture.
+
+### app.ts preview; ui/character-eyes.ts play · eye motion without the full refresh
+- refers-to: frontend/src/app.ts :: preview; frontend/src/ui/character-eyes.ts :: play; frontend/src/ui/character-panel.ts :: CharacterHost.preview
+- kind: fix
+- logged: v1.56.0 · 2026-12-21
+1. S-formsculpt-013: each of the 72 preview frames went through `run`, a full refresh (scene, history, selection sets, rig, the whole Character section with get_character), and frames the engine could not reach in time queued behind one another. A preview frame is now dispatched and followed only by get_scene and the meshes that changed, in the refresh queue, and a late frame is skipped for the one due now. Checked on SwiftShader with a debug engine: the page answered a script in 0.01 s throughout; the first two page captures took 15.6 and 11.5 s (the software GPU drawing), then 0.4 to 0.5 s.
+
+### styles/shell.css .field, .add-grid .btn, .char rows, .panel-note.char-hint, .panel-note.char-status · labels and buttons that fit
+- refers-to: frontend/src/styles/shell.css :: .field, .field > span:first-child, .field input[type="range"], .add-grid .btn, .char-group, .char.field, .field.char-slider, .field.char-tape, .panel-note.char-hint, .panel-note.char-status, .btn[aria-busy="true"]; frontend/src/ui/character-panel.ts :: constructor (the char class)
+- kind: fix
+- logged: v1.56.0 · 2026-12-21
+1. S-formsculpt-001 and 002, 003: the Character rows had fixed heights (24 and 26 px) and the button grid's buttons a fixed 30 px, so a label or button text that wrapped was drawn over the row below; the DNA buttons wrap to three lines in English. Rows now have a minimum height and grow, and every `.add-grid` button grows with its text (the rule the Add shapes had), so a row of buttons takes the tallest one's height.
+2. S-formsculpt-025: the German panel scrolled sideways because of other sections: a `.field` label column was `1fr` (its minimum the longest word, "Wiederholungsergebnis"), range inputs kept Chrome's 2 px side margin past their column, and tool and three-column button labels ("Alle zusammenfuehren", "Transformieren") ran out of their buttons. The label column is `minmax(0, 1fr)` with labels breaking anywhere, the range margin is zero and buttons wrap; measured afterwards, scrollWidth equals clientWidth in German and Japanese.
+3. S-formsculpt-007: static hints (the face hint, the iris palette hint) take their own height (`char-hint`) instead of the two-line scroll box the live notes use. S-formsculpt-016: live notes under the eyes, mouth to lashes, tissue and DNA rows hide while empty (`char-status`) and grow with their text; they change only on a discrete event (a pack arriving, a result), so nothing moves while working.
+
+### ui/character-panel.ts add, syncMeasures, syncMarkers, drawMarkers · framing, tapes and handles
+- refers-to: frontend/src/ui/character-panel.ts :: add, syncMeasures, syncMarkers, handles, drawMarkers, CharacterHost.frame, CharacterHost.refresh
+- kind: fix
+- logged: v1.56.0 · 2026-12-21
+1. S-formsculpt-004: Add Character frames the new Character, as the other Add buttons do (only when the active object changed to a Character). S-formsculpt-005: the tapes are drawn as soon as they arrive; before, only the view's next move drew them. S-formsculpt-009: the precision handles come with the markers and are drawn as small squares beside the round markers.
+
+### ui/character-hair.ts send, pump · grooming steps queue
+- refers-to: frontend/src/ui/character-hair.ts :: queue, send, pump, tool, runKey
+- kind: fix
+- logged: v1.56.0 · 2026-12-21
+1. S-formsculpt-019: a step pressed while another ran was dropped by the busy flag. Steps now queue in order and each pressed button shows busy (`aria-busy`, accent border) until its step is done; the exports still wait for the queue to be empty.
+
+### ui/character-tissue.ts fitPhoto, muscleName, press · photo result, muscle names, the stylised head
+- refers-to: frontend/src/ui/character-tissue.ts :: MUSCLES, SIDES, muscleName, fitPhoto, press, constructor (onLanguage)
+- kind: fix
+- logged: v1.56.0 · 2026-12-21
+1. S-formsculpt-022: Fit Photo is dispatched by the section and its result is told under the buttons: the markers fitted and the error before and after, no face found, or the engine's reason after a translated lead.
+2. S-formsculpt-021: the muscle list shows anatomical names with the side (the table's Left and Right) instead of the anatomy pack's ids; the names are the Latin terms anatomy uses everywhere, in every table under the same key so a translator can change them, and an id the table does not know is shown as it is. The names are composed in the window's language, so the list is made again when the language changes.
+3. S-formsculpt-023: Add Stylised Head frames the new head (the engine now places it beside the scene).
+
+### ui/character-dna.ts picked · DNA refusals next to the rows
+- refers-to: frontend/src/ui/character-dna.ts :: status, picked, DnaHost.refresh
+- kind: fix
+- logged: v1.56.0 · 2026-12-21
+1. S-formsculpt-024: an import or export the engine refuses is told under the DNA rows, a translated lead with the engine's own reason after it, instead of in the panel's top note.
+
+### app.ts render action; engine/service.ts localFile · Path render from the window's camera
+- refers-to: frontend/src/app.ts :: objectAction (render); frontend/src/engine/service.ts :: localFile
+- kind: fix
+- logged: v1.56.0 · 2026-12-21
+1. S-formsculpt-012: Path render sends the window's camera (yaw and pitch from the eye's direction, the target, the distance and the vertical field of view) with the render, through the service's view route or the browser engine's own get_view.
+

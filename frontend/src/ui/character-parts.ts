@@ -135,7 +135,7 @@ export class PartsPanel {
         this.nodes.push(row);
       }
     }
-    this.status = el('p', 'panel-note calm', '');
+    this.status = el('p', 'panel-note calm char-status', '');
     this.nodes.push(this.status);
   }
 

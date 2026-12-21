@@ -2176,7 +2176,7 @@ class SceneView {
       this.drawSkeleton();
       this.viewport.invalidate();
     });
-    shell.character.attach({ run: (name, args) => this.run(name, args), note: (text) => this.note(text), active: () => this.activeObject(), projector: () => this.projector(), save: (blob, name) => saveBlob(blob, name), objects: () => this.scene.objects, ray: (x, y) => this.viewport.rayAtClient(x, y) });
+    shell.character.attach({ run: (name, args) => this.run(name, args), preview: (name, args) => this.preview(name, args), frame: () => this.frameActive(), refresh: () => this.refresh(), note: (text) => this.note(text), active: () => this.activeObject(), projector: () => this.projector(), save: (blob, name) => saveBlob(blob, name), objects: () => this.scene.objects, ray: (x, y) => this.viewport.rayAtClient(x, y) });
     // With Edit face on, a press on a face marker (or a Ctrl-press on the head) is the Character section's.
     shell.canvas.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || !shell.character.pointerDown(e)) return;
@@ -6039,7 +6039,8 @@ class SceneView {
     if (textured && o) void this.syncTexture(o.id);
     if (want === this.checkerFor) return;
     const [oldId] = this.checkerFor.split(':');
-    if (oldId) this.viewport.renderer.setChecker(Number(oldId), null);
+    // An object with a texture of its own keeps its UV copy when the checker moves on.
+    if (oldId && !this.scene.objects.some((x) => x.id === Number(oldId) && x.uvs && (x.texture_size ?? null) !== null)) this.viewport.renderer.setChecker(Number(oldId), null);
     this.checkerFor = want;
     if (!want || !o) {
       if (this.shell.uvChecker.checked && o && !o.uvs) this.note(t('No UVs yet; Unwrap to make them'));
@@ -6058,6 +6059,20 @@ class SceneView {
 
   /** The texture revision last drawn, by object; refetched (at most 1024 px) when the engine's revision moves on. */
   private textureShown = new Map<number, number>();
+
+  /** Textured objects' UV copies and pictures, by object, kept for their texture revision and mesh size: an object
+   * that only moved (an eye turning) is drawn textured again without fetching them. */
+  private skins = new Map<number, { key: string; skin: { uvs: Float32Array; color?: HTMLImageElement; mr?: HTMLImageElement; revision: number } }>();
+
+  private async skinOf(o: ObjectSummary): Promise<{ uvs: Float32Array; color?: HTMLImageElement; mr?: HTMLImageElement; revision: number } | null> {
+    const rev = o.texture_revision ?? null;
+    const key = rev === null ? '' : `${rev}:${o.vertices}:${o.triangles}`;
+    const kept = this.skins.get(o.id);
+    if (key && kept?.key === key) return kept.skin;
+    const skin = await this.fetchSkin(o);
+    if (key && skin?.color) this.skins.set(o.id, { key, skin });
+    return skin;
+  }
 
   /** An object's UV copy and, when it has a texture, its pictures, fetched before its new mesh is shown. */
   private async fetchSkin(o: ObjectSummary): Promise<{ uvs: Float32Array; color?: HTMLImageElement; mr?: HTMLImageElement; revision: number } | null> {
@@ -6305,13 +6320,16 @@ class SceneView {
     // Under Live boolean its two objects are drawn as their result (renderer id 0) instead of themselves.
     const replaced = this.live ? [this.live.a, this.live.b] : [];
     for (const o of next.objects) {
+      if ((o.texture_revision ?? null) === null) this.skins.delete(o.id);
       if (o.visible && !replaced.includes(o.id) && !this.viewport.renderer.has(o.id, o.revision)) {
         const mesh = await fetchMesh(o.id, this.smoothPreview);
-        // An object drawn with its UV copy gets the copy and texture of the new revision in the same frame as the mesh.
-        const skin = mesh && o.uvs && this.checkerFor.startsWith(`${o.id}:`) ? await this.fetchSkin(o) : null;
+        // An object drawn with its UV copy (the checker's, or any object with a texture of its own) gets the copy and
+        // texture of the new revision in the same frame as the mesh.
+        const checked = this.checkerFor.startsWith(`${o.id}:`);
+        const skin = mesh && o.uvs && (checked || (o.texture_size ?? null) !== null) ? await this.skinOf(o) : null;
         if (mesh) this.viewport.setMesh(mesh);
         if (skin && this.viewport.renderer.setChecker(o.id, skin.uvs)) {
-          this.checkerFor = `${o.id}:${o.revision}`;
+          if (checked) this.checkerFor = `${o.id}:${o.revision}`;
           if (skin.color && this.viewport.renderer.setPaintTexture(o.id, skin.color, skin.mr)) this.textureShown.set(o.id, skin.revision);
         }
       }
@@ -6472,7 +6490,14 @@ class SceneView {
       // Larger pictures take fewer samples (the denoiser cleans them), so 4K stays near a minute rather than five.
       const [w, h] = this.shell.renderSize.value.split('x').map(Number);
       const samples = w * h > 4_000_000 ? 16 : w * h > 1_500_000 ? 32 : 64;
-      void this.download(`/api/engine/view?render=path&samples=${samples}&bounces=4&width=${w}&height=${h}&shading=${shading}&denoise=true`, `render-${w}x${h}.png`);
+      // The render looks from the window's own camera: its direction, target, distance and field of view.
+      const cam = this.viewport.camera;
+      const eye = cam.eye();
+      const d = [eye[0] - cam.target[0], eye[1] - cam.target[1], eye[2] - cam.target[2]];
+      const yaw = (Math.atan2(d[0], d[2]) * 180) / Math.PI;
+      const pitch = (Math.asin(Math.max(-1, Math.min(1, d[1] / Math.max(Math.hypot(d[0], d[1], d[2]), 1e-9)))) * 180) / Math.PI;
+      const view = `yaw=${yaw.toFixed(3)}&pitch=${pitch.toFixed(3)}&target=${cam.target.map((x) => x.toPrecision(7)).join(',')}&distance=${cam.distance.toPrecision(7)}&fov_deg=${((cam.fov * 180) / Math.PI).toFixed(2)}`;
+      void this.download(`/api/engine/view?render=path&samples=${samples}&bounces=4&width=${w}&height=${h}&shading=${shading}&denoise=true&${view}`, `render-${w}x${h}.png`);
       this.note(t('Path rendering {samples} samples per pixel at {size}; the picture downloads when it is done').replace('{samples}', String(samples)).replace('{size}', `${w} x ${h}`));
       return;
     }
@@ -7144,6 +7169,22 @@ class SceneView {
     if (reply.ok && name === 'undo' && reply.result) homeUndid(reply.result as { undone?: unknown; undo_depth?: unknown });
     this.note(reply.ok ? '' : reply.error.message);
     await this.refresh();
+  }
+
+  /** A command that moves meshes for a moment with no undo step: dispatched, then only the scene's meshes are drawn
+   * again, in the refresh queue; the panels, history and lists follow at the next full refresh. */
+  private async preview(name: string, args: Record<string, unknown>): Promise<void> {
+    const reply = await dispatch<unknown>(name, args);
+    if (!reply.ok) {
+      this.note(reply.error.message);
+      return;
+    }
+    const turn = this.refreshQueue.then(async () => {
+      const scene = await dispatch<SceneSummary>('get_scene');
+      if (scene.ok) await this.apply(scene.result);
+    });
+    this.refreshQueue = turn.catch(() => undefined);
+    await turn;
   }
 
   /** Retopology corners placed so far, and the retopology object the next quads go into. */

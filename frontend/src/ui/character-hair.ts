@@ -132,17 +132,19 @@ export class HairPanel {
 
   private async runKey(key: string): Promise<void> {
     const o = this.host.active();
-    if (!o?.character || this.busy) return;
+    if (!o?.character) return;
     if (key === 'abc' || key === 'fgroom') {
+      if (this.busy) return;
       const reply = await dispatch<{ base64: string }>('export_hair', { id: o.id, format: key });
       if (!reply.ok) return this.host.note(reply.error.message);
       const bytes = Uint8Array.from(atob(reply.result.base64), (c) => c.charCodeAt(0));
       this.host.save(new Blob([bytes], { type: 'application/octet-stream' }), `${o.name.replace(/[^A-Za-z0-9_-]+/g, '_') || 'character'}_hair.${key}`);
       return;
     }
-    if (key === 'still') return this.send('simulate_hair', { clear: true });
+    const b = this.tools.get(key) ?? null;
+    if (key === 'still') return this.send('simulate_hair', { clear: true }, b);
     const params = { stiffness: this.value('stiffness') / 100, damping: this.value('damping') / 100, wind: this.value('wind') / 100 };
-    this.send('simulate_hair', { test: key, params });
+    this.send('simulate_hair', { test: key, params }, b);
   }
 
   private value(key: string): number {
@@ -157,18 +159,37 @@ export class HairPanel {
       : key === 'soften' ? { op: 'refine', soften: 0.5 }
       : key === 'lighten' ? { op: 'tint', zone: 'tip', colour: [0.75, 0.62, 0.45], amount: 0.4 }
       : null;
-    if (key === 'remove') this.send('set_hairstyle', { remove: true });
-    else if (key === 'undo') this.send('groom_hair', { undo_last: true });
-    else if (edit) this.send('groom_hair', { edit });
+    const b = this.tools.get(key) ?? null;
+    if (key === 'remove') this.send('set_hairstyle', { remove: true }, b);
+    else if (key === 'undo') this.send('groom_hair', { undo_last: true }, b);
+    else if (edit) this.send('groom_hair', { edit }, b);
   }
 
-  private send(command: string, args: Json): void {
+  /** Steps pressed while another runs, in order, each with the button that asked for it. */
+  private readonly queue: { command: string; args: Json; button: HTMLButtonElement | null }[] = [];
+
+  /** Runs a step now, or after the ones already running and waiting; its button shows busy until it is done. */
+  private send(command: string, args: Json, button: HTMLButtonElement | null = null): void {
     const o = this.host.active();
-    if (!o?.character || this.busy) return;
+    if (!o?.character) return;
+    button?.setAttribute('aria-busy', 'true');
+    this.queue.push({ command, args: { id: o.id, ...args }, button });
+    if (!this.busy) void this.pump();
+  }
+
+  private async pump(): Promise<void> {
     this.busy = true;
-    void this.host.run(command, { id: o.id, ...args }).finally(() => {
+    try {
+      for (let job = this.queue.shift(); job; job = this.queue.shift()) {
+        try {
+          await this.host.run(job.command, job.args);
+        } finally {
+          if (!this.queue.some((q) => q.button === job!.button)) job.button?.removeAttribute('aria-busy');
+        }
+      }
+    } finally {
       this.busy = false;
-    });
+    }
   }
 
   sync(on: boolean, hair: Json | null, groom: boolean): void {

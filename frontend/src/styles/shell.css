@@ -148,14 +148,18 @@ button { font: inherit; color: inherit; }
 .consent-actions { display: flex; justify-content: flex-end; gap: var(--space-2); }
 .consent-actions .btn { min-width: 88px; }
 .btn[aria-pressed="true"] { border-color: var(--accent-color); background: var(--accent-color-dim); }
+.btn[aria-busy="true"] { border-color: var(--accent-color); background: var(--accent-color-dim); cursor: progress; }
 .add-grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .add-grid.after-fields { margin-top: var(--space-3); }
 .add-grid .btn.wide { grid-column: 1 / -1; }
-/* The Add shapes: a long name wraps onto a second line and the row grows, rather than being cut off. */
-.add-grid.shapes .btn { height: auto; min-height: 30px; padding-block: 4px; white-space: normal; line-height: 1.2; overflow-wrap: anywhere; }
+/* A button's long name (in any language) wraps onto more lines and its row grows, rather than spilling out of the
+   button or widening the panel. */
+.add-grid .btn { height: auto; min-height: 30px; padding-block: 4px; white-space: normal; line-height: 1.2; overflow-wrap: anywhere; }
 .fields { display: grid; gap: var(--space-2); margin-top: var(--space-3); }
-.field { display: grid; grid-template-columns: 1fr 120px; align-items: center; gap: var(--space-2); color: var(--text-secondary); font-size: 12px; }
-.field input[type="range"] { width: 100%; accent-color: var(--accent-color); }
+.field { display: grid; grid-template-columns: minmax(0, 1fr) 120px; align-items: center; gap: var(--space-2); color: var(--text-secondary); font-size: 12px; }
+/* A label longer than its column (long words in some languages) wraps inside it instead of widening the panel. */
+.field > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.field input[type="range"] { width: 100%; min-width: 0; margin-inline: 0; accent-color: var(--accent-color); }
 .field input[type="checkbox"] { justify-self: end; accent-color: var(--accent-color); }
 .field input[type="number"] { width: 64px; justify-self: end; height: 24px; background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0 var(--space-1); font: 12px var(--font-mono); }
 .field input[type="color"] { justify-self: end; width: 48px; height: 24px; padding: 0 2px; background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); }
@@ -202,10 +206,14 @@ button { font: inherit; color: inherit; }
 /* A fixed three-line box: notes of any length never move the sections below (a longer one scrolls inside it). */
 .panel-note { margin: var(--space-2) 0 0; height: 48px; line-height: 16px; overflow-y: auto; font-size: 12px; color: var(--warn-color); }
 .panel-note.calm { height: 32px; color: var(--text-secondary); }
-.char-group { margin-top: var(--space-2); height: 18px; font-size: 11px; color: var(--text-tertiary, var(--text-secondary)); text-transform: uppercase; letter-spacing: 0.04em; }
-.field.char-slider { grid-template-columns: 1fr 96px 36px; height: 24px; }
+.char-group { margin-top: var(--space-2); min-height: 18px; font-size: 11px; color: var(--text-tertiary, var(--text-secondary)); text-transform: uppercase; letter-spacing: 0.04em; overflow-wrap: anywhere; }
+.char.field > span:first-child { padding-block: 2px; line-height: 1.25; }
+.panel-note.char-hint { height: auto; overflow: visible; }
+.panel-note.char-status { height: auto; overflow: visible; }
+.panel-note.calm.char-status:empty { display: none; }
+.field.char-slider { grid-template-columns: minmax(0, 1fr) 96px 36px; min-height: 24px; }
 .field.char-slider .char-value { justify-self: end; font: 12px var(--font-mono); color: var(--text-primary); }
-.field.char-tape { grid-template-columns: 1fr 72px 20px; height: 26px; }
+.field.char-tape { grid-template-columns: minmax(0, 1fr) 72px 20px; min-height: 26px; }
 .char-pad { position: relative; width: 192px; height: 168px; margin: var(--space-2) auto 0; }
 .char-pad svg { position: absolute; left: 16px; top: 8px; width: 160px; height: 140px; touch-action: none; cursor: crosshair; }
 .char-pad-area { fill: var(--bg-tertiary); stroke: var(--border-color); stroke-width: 1; }

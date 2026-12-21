@@ -28,8 +28,8 @@ const FIELDS: [string, string, [string, string], number, number, number][] = [
 ];
 
 const GAZE: [string, string, number][] = [
-  ['yaw', 'Look left', 45],
-  ['pitch', 'Look up', 35],
+  ['yaw', 'Look left', 30],
+  ['pitch', 'Look up', 25],
 ];
 
 const SELECTS: [string, string][] = [
@@ -51,6 +51,7 @@ interface EyesState {
 
 export interface EyesHost {
   run(name: string, args: Record<string, unknown>): Promise<void>;
+  preview(name: string, args: Record<string, unknown>): Promise<void>;
   note(text: string): void;
   active(): ObjectSummary | undefined;
 }
@@ -60,7 +61,7 @@ export interface EyesHost {
  * the start at a fixed size and is patched in place. */
 export class EyesPanel {
   readonly nodes: HTMLElement[] = [];
-  private host: EyesHost = { run: async () => undefined, note: () => undefined, active: () => undefined };
+  private host: EyesHost = { run: async () => undefined, preview: async () => undefined, note: () => undefined, active: () => undefined };
   private readonly add: HTMLButtonElement;
   private readonly preview: HTMLButtonElement;
   private readonly pattern: HTMLSelectElement;
@@ -89,7 +90,7 @@ export class EyesPanel {
     this.needEyes.push(this.preview);
     grid.append(this.add, this.preview);
     this.nodes.push(grid);
-    this.status = el('p', 'panel-note calm', '');
+    this.status = el('p', 'panel-note calm char-status', '');
     this.nodes.push(this.status);
 
     const pad = el('div', 'eye-pad');
@@ -120,7 +121,7 @@ export class EyesPanel {
     });
     pad.append(svg);
     this.nodes.push(pad);
-    this.nodes.push(el('p', 'panel-note calm', 'Click the palette for the iris colour; Shift-click for the second colour'));
+    this.nodes.push(el('p', 'panel-note calm char-hint', 'Click the palette for the iris colour; Shift-click for the second colour'));
 
     this.pattern = this.select(SELECTS[0][1], PATTERNS, (v) => void this.send({ iris: { pattern: Number(v) } }));
     this.spread = this.select(SELECTS[1][1], SPREADS, (v) => void this.send({ iris: { blend_method: v } }));
@@ -227,11 +228,18 @@ export class EyesPanel {
     this.playing = true;
     setText(this.preview, t('Playing...'));
     try {
+      const frames = reply.result.frames;
       const start = performance.now();
-      for (const f of reply.result.frames) {
-        const wait = start + f.t * 1000 - performance.now();
+      // A frame the engine cannot reach in time is skipped for the one due now, so a slow engine plays fewer frames
+      // over the same six seconds instead of falling behind.
+      for (let i = 0; i < frames.length; ) {
+        const wait = start + frames[i].t * 1000 - performance.now();
         if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-        await this.host.run('set_gaze', { id: o.id, left: [f.left.yaw, f.left.pitch], right: [f.right.yaw, f.right.pitch], preview: true });
+        const f = frames[i];
+        await this.host.preview('set_gaze', { id: o.id, left: [f.left.yaw, f.left.pitch], right: [f.right.yaw, f.right.pitch], preview: true });
+        const now = (performance.now() - start) / 1000;
+        i++;
+        while (i < frames.length - 1 && frames[i + 1].t <= now) i++;
       }
     } finally {
       await this.host.run('set_gaze', { id: o.id, left: kept.left, right: kept.right, preview: true });

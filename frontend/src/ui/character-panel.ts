@@ -227,6 +227,12 @@ interface PackStatus {
 
 export interface CharacterHost {
   run(name: string, args: Record<string, unknown>): Promise<void>;
+  /** A command that only moves what is drawn (no undo step): the scene's meshes are redrawn, nothing else. */
+  preview(name: string, args: Record<string, unknown>): Promise<void>;
+  /** Frames the active object in the view, as the other Add buttons do. */
+  frame(): void;
+  /** Reads the scene and every panel again, after a command dispatched without run. */
+  refresh(): Promise<void>;
   note(text: string): void;
   active(): ObjectSummary | undefined;
   projector(): (p: Point) => [number, number] | null;
@@ -247,7 +253,7 @@ function onPlane(ray: { origin: Point; dir: Point }, at: Point, normal: Point): 
 }
 
 const SVG = 'http://www.w3.org/2000/svg';
-/** The radial pad's corners in its 160 by 140 box: the character, donor A, donor B. */
+/** The triangle pad's corners in its 160 by 140 box: the character, donor A, donor B. */
 const CORNERS: [number, number][] = [[80, 12], [12, 128], [148, 128]];
 
 function barycentric(x: number, y: number): [number, number, number] {
@@ -276,7 +282,7 @@ export class CharacterPanel {
   private busy = false;
   private shownFor = '';
 
-  private host: CharacterHost = { run: async () => undefined, note: () => undefined, active: () => undefined, projector: () => () => null, save: () => undefined, objects: () => [], ray: () => null };
+  private host: CharacterHost = { run: async () => undefined, preview: async () => undefined, frame: () => undefined, refresh: async () => undefined, note: () => undefined, active: () => undefined, projector: () => () => null, save: () => undefined, objects: () => [], ray: () => null };
   private readonly editFace: HTMLInputElement;
   private readonly pose: HTMLSelectElement;
   private readonly poseAmount: HTMLInputElement;
@@ -538,7 +544,7 @@ export class CharacterPanel {
     });
     this.needCharacterInputs.push(this.editFace);
     this.nodes.push(this.row('Edit face', this.editFace));
-    this.nodes.push(el('p', 'panel-note calm', 'Drag a marker to sculpt the face; Shift moves it in depth; Ctrl-drag on the head adds a precision handle'));
+    this.nodes.push(el('p', 'panel-note calm char-hint', 'Drag a marker to sculpt the face; Shift moves it in depth; Ctrl-drag on the head adds a precision handle'));
     const [, radiusLabel] = RADIUS;
     this.handleRadius = this.number(radiusLabel, '22', '4', '90', '1');
     this.nodes.push(this.row(radiusLabel, this.handleRadius));
@@ -591,6 +597,7 @@ export class CharacterPanel {
     faceGrid.append(resetFace);
     this.nodes.push(faceGrid);
     this.nodes.push(...this.eyes.nodes, ...this.parts.nodes, ...this.hair.nodes, ...this.look.nodes, ...this.tissue.nodes, ...this.dna.nodes);
+    for (const n of this.nodes) n.classList.add('char');
   }
 
   /** With Edit face on: a press within 8 pixels of a marker drags it (Shift: in depth), and a Ctrl-press on the
@@ -662,13 +669,22 @@ export class CharacterPanel {
     if (key === this.markersFor) return;
     this.markersFor = key;
     let marks: { name: string; position: Point }[] = [];
+    let handles: Point[] = [];
     if (key && o) {
-      const reply = await dispatch<{ markers: { name: string; position: Point | null }[] }>('list_face_markers', { id: o.id });
+      const reply = await dispatch<{ markers: { name: string; position: Point | null }[]; handles?: { position: Point | null }[] }>('list_face_markers', { id: o.id });
       if (this.markersFor !== key) return;
-      if (reply.ok) marks = reply.result.markers.filter((m): m is { name: string; position: Point } => !!m.position);
+      if (reply.ok) {
+        marks = reply.result.markers.filter((m): m is { name: string; position: Point } => !!m.position);
+        handles = (reply.result.handles ?? []).map((h) => h.position).filter((p): p is Point => !!p);
+      }
     }
     this.markers = marks;
+    this.handles = handles;
+    this.draw();
   }
+
+  /** The precision handles' places on the shown mesh, drawn as small squares with the markers. */
+  private handles: Point[] = [];
 
   /** Writes the face state into the expression, jaw and fairing controls in place. */
   private paintFace(): void {
@@ -788,6 +804,10 @@ export class CharacterPanel {
       const q = project(m.position);
       if (q) d += dot(q, 4);
     }
+    for (const h of this.handles) {
+      const q = project(h);
+      if (q) d += `M${(q[0] - 3).toFixed(1)},${(q[1] - 3).toFixed(1)}h6v6h-6z`;
+    }
     const drag = this.drag;
     const start = drag ? project(drag.at) : null;
     if (drag && start) {
@@ -811,6 +831,8 @@ export class CharacterPanel {
       m = reply.ok ? reply.result : null;
     }
     this.measured = m;
+    // The tapes are drawn as they arrive, not at the view's next move.
+    this.draw();
     for (const [tape, row] of this.tapeRows) {
       const r = m?.tapes.find((x) => x.tape === tape);
       const v = r ? r.cm.toFixed(1) : '';
@@ -859,7 +881,11 @@ export class CharacterPanel {
     if (this.busy) return;
     this.busy = true;
     try {
-      if (await this.fetchPack()) await this.host.run('add_character', { base: this.base.value });
+      if (!(await this.fetchPack())) return;
+      const before = this.host.active()?.id;
+      await this.host.run('add_character', { base: this.base.value });
+      const now = this.host.active();
+      if (now?.character && now.id !== before) this.host.frame();
     } finally {
       this.busy = false;
     }
