@@ -29,18 +29,20 @@ fsc-topo = { path = "crates/fsc-topo", default-features = false }
 fsc-paint = { path = "crates/fsc-paint", default-features = false }
 fsc-io = { path = "crates/fsc-io" }
 fsc-commands = { path = "crates/fsc-commands", default-features = false }
-frg-body = { path = "../vendor/form3d-0.13.0/crates/frg-body" }
-frg-core = { path = "../vendor/form3d-0.13.0/crates/frg-core" }
-frg-drive = { path = "../vendor/form3d-0.13.0/crates/frg-drive" }
-frg-face = { path = "../vendor/form3d-0.13.0/crates/frg-face" }
-frg-facesolve = { path = "../vendor/form3d-0.13.0/crates/frg-facesolve" }
-frg-groom = { path = "../vendor/form3d-0.13.0/crates/frg-groom" }
-frg-layers = { path = "../vendor/form3d-0.13.0/crates/frg-layers" }
-frg-look = { path = "../vendor/form3d-0.13.0/crates/frg-look" }
-frg-measure = { path = "../vendor/form3d-0.13.0/crates/frg-measure" }
-frg-mouth = { path = "../vendor/form3d-0.13.0/crates/frg-mouth" }
-frg-skin = { path = "../vendor/form3d-0.13.0/crates/frg-skin" }
-frg-weights = { path = "../vendor/form3d-0.13.0/crates/frg-weights" }
+form3d-export = { path = "../vendor/form3d-0.14.0/crates/form3d-export" }
+frg-body = { path = "../vendor/form3d-0.14.0/crates/frg-body" }
+frg-core = { path = "../vendor/form3d-0.14.0/crates/frg-core" }
+frg-drive = { path = "../vendor/form3d-0.14.0/crates/frg-drive" }
+frg-face = { path = "../vendor/form3d-0.14.0/crates/frg-face" }
+frg-facesolve = { path = "../vendor/form3d-0.14.0/crates/frg-facesolve" }
+frg-groom = { path = "../vendor/form3d-0.14.0/crates/frg-groom" }
+frg-hairsim = { path = "../vendor/form3d-0.14.0/crates/frg-hairsim" }
+frg-layers = { path = "../vendor/form3d-0.14.0/crates/frg-layers" }
+frg-look = { path = "../vendor/form3d-0.14.0/crates/frg-look" }
+frg-measure = { path = "../vendor/form3d-0.14.0/crates/frg-measure" }
+frg-mouth = { path = "../vendor/form3d-0.14.0/crates/frg-mouth" }
+frg-skin = { path = "../vendor/form3d-0.14.0/crates/frg-skin" }
+frg-weights = { path = "../vendor/form3d-0.14.0/crates/frg-weights" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 

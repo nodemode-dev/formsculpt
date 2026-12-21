@@ -139,6 +139,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "form3d-export"
+version = "0.14.0"
+dependencies = [
+ "frg-body",
+ "frg-core",
+ "frg-groom",
+ "frg-look",
+ "frg-measure",
+ "frg-motion",
+ "frg-mouth",
+ "frg-pose",
+ "frg-weights",
+ "glam 0.34.1",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "frg-analyze"
 version = "0.17.1"
 dependencies = [
@@ -219,6 +237,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "frg-hairsim"
+version = "0.10.0"
+dependencies = [
+ "frg-groom",
+ "glam 0.34.1",
+ "serde",
+]
+
+[[package]]
 name = "frg-layers"
 version = "0.6.0"
 dependencies = [
@@ -248,11 +275,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "frg-motion"
+version = "0.13.0"
+dependencies = [
+ "frg-pose",
+ "glam 0.34.1",
+]
+
+[[package]]
 name = "frg-mouth"
 version = "0.9.0"
 dependencies = [
  "frg-body",
  "frg-facesolve",
+ "glam 0.34.1",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "frg-pose"
+version = "0.7.0"
+dependencies = [
+ "frg-body",
  "glam 0.34.1",
  "serde",
  "serde_json",
@@ -283,12 +328,14 @@ name = "fsc-commands"
 version = "1.52.0"
 dependencies = [
  "base64",
+ "form3d-export",
  "frg-body",
  "frg-core",
  "frg-drive",
  "frg-face",
  "frg-facesolve",
  "frg-groom",
+ "frg-hairsim",
  "frg-layers",
  "frg-look",
  "frg-measure",

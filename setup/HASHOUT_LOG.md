@@ -69,3 +69,11 @@ The eyes need frg-look (form3d 0.11.0) and frg-face's eye motion; 1.50.0 to 1.54
 - kind: rationale
 - logged: v1.50.0 · 2026-12-20
 Brows and lashes (and, from 1.52.0, hairstyles) are styles in form3d-groom, a 100 KB data pack of `.fgroom` recipes, so they are fetched exactly like the bodies: the record is the packed one byte for byte (`cmp`), the engine carries it, `character_pack` takes `library` (bodies by default, or groom) and the service downloads the one named, `./formsculpt packs groom` does the same from a terminal and `FORM3D_GROOM_ARCHIVE` installs a local copy. Nothing is fetched before someone asks. Checked here with the packed archive through `FORM3D_GROOM_ARCHIVE` into a scratch data folder.
+
+## formsculpt 1.53.0 · form3d 0.14.0
+
+### native/form3d.json, native/Cargo.toml · the pin moves to 0.14.0 for the Alembic writer
+- refers-to: native/form3d.json; native/Cargo.toml :: workspace.dependencies; native/crates/fsc-commands/Cargo.toml; NOTICE.md
+- kind: rationale
+- logged: v1.53.0 · 2026-12-20
+The hair exports of 1.53.0 need form3d-export's Alembic (Ogawa) writer and its hair curves, which arrived in form3d 0.14.0, now packed; it is also the pin the round ends on, so the pin moves here rather than at 1.55.0 (the 1.49.0 entry expected 1.55.0). The record is the packed one byte for byte (`cmp`; it differs from 0.13.0's only in version, archive, form3d-export and form3d-view versions, source commit and the pack's NOTICE hash), and every crate already linked keeps its version. frg-hairsim and form3d-export are added; form3d-export brings frg-pose and frg-motion, so frg-pose's MHR joint limits are now compiled in and NOTICE.md carries their notice and change list as form3d's notice asks. No crates.io dependency is new (the lock adds only the four path crates), so `THIRD-PARTY-NOTICES.txt` is unchanged and `setup/notices.py --check` passes.

@@ -12,13 +12,13 @@ This file is the human list: what each component is and why it is there. The ful
 | NodeMode design system tokens | MIT | `frontend/src/styles/tokens.css` (values) |
 | formlit and formsurface terminal dock, chat pane, markdown, Claude Code and chat services, build_app (nodemode-ai) | Apache-2.0 | `frontend/src/ui/{terminal-dock,chat-pane,markdown}.ts`, `frontend/src/io/`, `frontend/src/styles/dock.css`, `backend/app/services/{terminal,cmd_terminal,claude_code,cmd_chat,commands,events}.py`, `build_app` (adapted) |
 | formvis command registry, menus, palette and interface languages (nodemode-ai) | Apache-2.0 | `frontend/src/ui/{commands,menu,command-palette,i18n}.ts`, `frontend/src/ui/i18n/langs.ts` (adapted) |
-| form3d 0.13.0 pack record (nodemode-ai, from formai-binaries) | Apache-2.0 | `native/form3d.json`, copied unchanged; `setup/form3d.py` fetches the archive it names |
+| form3d 0.14.0 pack record (nodemode-ai, from formai-binaries) | Apache-2.0 | `native/form3d.json`, copied unchanged; `setup/form3d.py` fetches the archive it names |
 | form3d-bodies 0.3.0 pack record (nodemode-ai, from formai-binaries) | Apache-2.0 | `native/form3d-bodies.json`, copied unchanged; the engine carries it, `backend/app/services/packs.py` and `setup/form3d_data.py` fetch the archive it names |
 | form3d-groom 0.1.0 pack record (nodemode-ai, from formai-binaries) | Apache-2.0 | `native/form3d-groom.json`, copied unchanged; the engine carries it, `backend/app/services/packs.py` and `setup/form3d_data.py` fetch the archive it names |
 
 ## Built from the form3d pack
 
-The rig, skin, body and look crates come from form3d 0.13.0 (Apache-2.0, Copyright 2026 NodeAgentc, Inc., FormRig's own crates as published from nodemode-dev/formai-binaries, origin FormRig `native/crates` at ed87c64, with form3d's own body and look crates). The archive is downloaded by `setup/form3d.py`, checked against the SHA-256 in `native/form3d.json` and unpacked to `vendor/form3d-0.13.0/`, which git ignores; its `LICENSE`, `NOTICE.md` and `THIRD-PARTY-NOTICES.txt` travel inside it. The engine links these crates unedited through Cargo path dependencies:
+The rig, skin, body, look, hair and export crates come from form3d 0.14.0 (Apache-2.0, Copyright 2026 NodeAgentc, Inc., FormRig's own crates as published from nodemode-dev/formai-binaries, origin FormRig `native/crates` at ed87c64, with form3d's own body and look crates). The archive is downloaded by `setup/form3d.py`, checked against the SHA-256 in `native/form3d.json` and unpacked to `vendor/form3d-0.14.0/`, which git ignores; its `LICENSE`, `NOTICE.md` and `THIRD-PARTY-NOTICES.txt` travel inside it. The engine links these crates unedited through Cargo path dependencies:
 
 | Crate | License | Why it is there |
 | --- | --- | --- |
@@ -28,6 +28,8 @@ The rig, skin, body and look crates come from form3d 0.13.0 (Apache-2.0, Copyrig
 | frg-look 0.11.0 | Apache-2.0 | the eye material (iris palette, procedural iris atlas, sclera vessels, the eye texture), the spectral skin pigment with its regional modifiers and subsurface colour, makeup masks on the face chart, and the look record FormShot renders. Its methods and their published sources (Donner and Jensen 2006, Wyman, Sloan and Shirley 2013, and others) are listed in the crate's README and HASHOUT log; no measured spectral table is used or shipped |
 | frg-mouth 0.9.0 | Apache-2.0 | the mouth: procedural teeth from form3d's own crown templates, gums, the occlusion contact, crown shadow and tints, the tongue, the lip strips and contour, and the placement in the head |
 | frg-groom 0.10.0 | Apache-2.0 | hairstyles grown from recipes on the head with their followers and every grooming edit as a replayable record, brows as hair ribbons and lashes as cards with coverage maps, from the form3d-groom styles, and the `.fgroom` reader |
+| frg-hairsim 0.10.0 | Apache-2.0 | hair dynamics: implicit mass-spring guides at 1/120 s with head, body and capsule contact, hair-to-hair contact, wind, balance pins and the shake test (not position-based dynamics; the crate's HASHOUT log holds its patent record) |
+| form3d-export 0.14.0 (with frg-pose and frg-motion, which it links) | Apache-2.0 | the Alembic (Ogawa) writer and hair curves from fibres and guides, written with form3d's own code; the Alembic layout was learned from ogawa-rs (MIT OR Apache-2.0) and the Alembic library's source (BSD-3-Clause) read as format documentation, and neither is copied or linked |
 | frg-layers 0.6.0 | Apache-2.0 | edit layers on a body (proportions, contours, arm section, shin, back, foot, breasts, glutes) and the moved joints they imply |
 | frg-measure 0.5.0 | Apache-2.0 | the fourteen tape measures, the staged solve to pinned measurements and the fat adjustment with tapes held |
 | frg-core 0.17.1 | Apache-2.0 | the skeleton, joint and skin set types the rig adapter builds |
@@ -35,7 +37,13 @@ The rig, skin, body and look crates come from form3d 0.13.0 (Apache-2.0, Copyrig
 | frg-skin 0.17.1 (with frg-analyze 0.17.1) | Apache-2.0 | auto weights |
 | frg-weights 0.17.1 | Apache-2.0 | weight strokes, smoothing, mirroring, normalising and limits |
 
-frg-facefit and frg-pose are not linked, so the ICT-FaceKit Light face template (MIT) and the Momentum Human Rig joint limits (`frg-pose/data/mhr.json`, Apache-2.0) in the pack are neither built nor shipped; a release that links either adds its notice and change list here and in `THIRD-PARTY-NOTICES.txt`. form3d-view is not linked either, so none of wgpu's crates are built. The linked crates' crates.io dependencies (glam, serde, serde_json) are already in `native/Cargo.lock` and listed below.
+Since 1.53.0 form3d-export links `frg-pose`, so its Momentum Human Rig joint limits are compiled in and their notice is carried here, as form3d's notice asks:
+
+| Work | License | What it is |
+| --- | --- | --- |
+| Momentum Human Rig v1.2.2 joint limits and twist shares, Copyright (c) Meta Platforms, Inc. and affiliates, https://github.com/facebookresearch/MHR | Apache-2.0 | `vendor/form3d-0.14.0/crates/frg-pose/data/mhr.json`, compiled into the engine. Changes (made in form3d): the per-model-parameter limits (`limit_min`, `limit_max`, `limit_parameter_index`) and the `parameter_transform` of the release's `rig.npz` were converted to per-joint Euler ranges in degrees and to twist shares for the `*_proc` joints; nothing else of the rig is included. The licence text travels in the pack's `LICENSE` |
+
+frg-pose's stance library and MPFB2 joint ranges and form3d-export's game skeleton table are form3d's own (Apache-2.0). frg-facefit is not linked, so the ICT-FaceKit Light face template (MIT) in the pack is neither built nor shipped; a release that links it adds its notice and change list here and in `THIRD-PARTY-NOTICES.txt`. form3d-view is not linked, so none of wgpu's crates are built. The linked crates' crates.io dependencies (glam, serde, serde_json) are already in `native/Cargo.lock` and listed below.
 
 ## Downloaded on request: the form3d-bodies pack
 
