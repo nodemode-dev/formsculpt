@@ -31,6 +31,9 @@ pub struct Character {
     pub face: String,
     /// The eyes as JSON: the eye material, the two eye objects, their radius and the gaze; empty with no eyes.
     pub eyes: String,
+    /// The mouth (teeth, gums, tongue), the lips, the brows and the lashes as JSON: their settings and objects; empty
+    /// with none.
+    pub parts: String,
     /// The body the character evaluated to last, at rest, in scene units. What the rig's rest differs from it by is
     /// sculpted detail, carried onto the next evaluation.
     pub body: Arc<Vec<[f32; 3]>>,

@@ -28,6 +28,8 @@ pub struct Bodies {
     pub(crate) faces: HashMap<String, Arc<crate::face_cmds::FaceKit>>,
     /// The last iris structure built (seed, pattern, texture size), so a colour change reshades without new noise.
     pub(crate) iris: Option<((u32, u32, usize), Arc<frg_look::eye::IrisBands>)>,
+    /// Mouths built this session, by their settings.
+    pub(crate) mouths: HashMap<String, Arc<crate::parts_cmds::MouthParts>>,
 }
 
 impl std::fmt::Debug for Bodies {
@@ -74,6 +76,31 @@ pub(crate) fn lock_check(s: &Session, command: &str, args: &Value) -> Result<(),
 
 fn record() -> Value {
     serde_json::from_str(RECORD).unwrap_or(Value::Null)
+}
+
+const GROOM_RECORD: &str = include_str!("../../../form3d-groom.json");
+
+/// A data pack's record by the name `./formsculpt packs` uses: bodies (the default) or groom.
+fn record_of(library: &str) -> Result<Value, CommandError> {
+    match library {
+        "bodies" => Ok(record()),
+        "groom" => Ok(serde_json::from_str(GROOM_RECORD).unwrap_or(Value::Null)),
+        other => Err(bad(format!("there is no data pack {other}; bodies or groom"))),
+    }
+}
+
+fn no_groom() -> CommandError {
+    CommandError::new("no_groom_pack", "the brow, lash and hairstyle library is not downloaded yet: character_pack with library groom and action download fetches the form3d-groom pack (100 KB) once")
+}
+
+/// A file of the form3d-groom pack, which must be installed.
+pub(crate) fn read_groom(name: &str) -> Result<Vec<u8>, CommandError> {
+    let r = record_of("groom")?;
+    if !installed(&r) {
+        return Err(no_groom());
+    }
+    let path = pack_dir(&r).ok_or_else(no_groom)?.join(name);
+    std::fs::read(&path).map_err(|e| CommandError::new("io_failed", format!("could not read {}: {e}", path.display())))
 }
 
 /// The data folder's packs folder: FSC_PACKS, else packs/ in FSC_DATA_DIR or Formsculpt in the home folder (where
@@ -160,6 +187,8 @@ pub(crate) struct Made {
     pub limited: BTreeMap<String, f32>,
     /// Metres per model unit on this body (the height pin's scale).
     pub metres_per_unit: f32,
+    /// The evaluation itself (metres), for parts grown on the head.
+    pub evaluated: frg_body::Evaluated,
 }
 
 /// What a Character's state makes before it is evaluated: the sliders' shape and height, fitted to the pinned tapes
@@ -277,7 +306,7 @@ pub(crate) fn make(m: &BodyModel, sh: &Shaped, k: f32, kit: Option<&crate::face_
         j.inverse_bind = w.inverse().to_cols_array();
     }
     let lists: Vec<Vec<(u16, f32)>> = (0..positions.len()).map(|v| m.influences_of(v).into_iter().map(|(j, w)| (j as u16, w)).collect()).collect();
-    Ok(Made { positions, indices: ev.indices, uvs, joints, skin: Skin::from_lists(&lists), height_m: ev.height_m, age_years: sh.age_years, limited: sh.limited.clone(), metres_per_unit: ev.scale })
+    Ok(Made { positions, indices: ev.indices.clone(), uvs, joints, skin: Skin::from_lists(&lists), height_m: ev.height_m, age_years: sh.age_years, limited: sh.limited.clone(), metres_per_unit: ev.scale, evaluated: ev })
 }
 
 /// Slider values given as the person sees them (most -100 to 100, height in centimetres, age in years), checked
@@ -377,7 +406,7 @@ pub(crate) fn reshape(s: &mut Session, id: ObjectId, label: &str, change: impl F
     o.revision += 1;
     s.scene.active = Some(id);
     let step = Edit::Character { label: label.to_string(), object: id, character: old_character, rig: old_rig, positions };
-    let step = crate::eye_cmds::with_eyes(s, id, step);
+    let step = crate::eye_cmds::with_eyes(s, id, step, true);
     s.history.push(step);
     let o = s.scene.get(id).expect("checked");
     let c = o.character.as_deref().expect("set");
@@ -388,20 +417,29 @@ pub(crate) fn pack_schema() -> Value {
     json!({
         "type": "object",
         "properties": {
-            "action": {"type": "string", "enum": ["status", "download"], "default": "status", "description": "status says whether the bodies are on this computer and where; download fetches the form3d-bodies pack (144 MB, once) through the engine service, checked against the SHA-256 the engine carries."}
+            "action": {"type": "string", "enum": ["status", "download"], "default": "status", "description": "status says whether the pack is on this computer and where; download fetches it once through the engine service, checked against the SHA-256 the engine carries."},
+            "library": {"type": "string", "enum": ["bodies", "groom"], "default": "bodies", "description": "bodies: the form3d-bodies pack (144 MB) Characters are made from; groom: the form3d-groom library (100 KB) of 12 brow, 8 lash and 26 hairstyles."}
         },
         "required": [],
         "additionalProperties": false
     })
 }
 
-/// The bodies pack: installed or not, where, and the record the service downloads it by.
+/// A data pack: installed or not, where, and the record the service downloads it by.
 pub(crate) fn pack(_: &mut Session, args: &Value) -> Result<Value, CommandError> {
-    let r = record();
+    let library = args.get("library").and_then(Value::as_str).unwrap_or("bodies");
+    let r = record_of(library)?;
     let action = args.get("action").and_then(Value::as_str).unwrap_or("status");
     let ready = installed(&r);
     if action == "download" && !ready {
-        return Err(CommandError::new("needs_service", "the engine service downloads the bodies; start formsculpt's service, or run ./formsculpt packs bodies"));
+        return Err(CommandError::new("needs_service", format!("the engine service downloads the packs; start formsculpt's service, or run ./formsculpt packs {library}")));
+    }
+    if library == "groom" {
+        return Ok(json!({
+            "installed": ready, "library": r["library"], "version": r["version"], "bytes": r["bytes"], "styles": r["styles"],
+            "folder": pack_dir(&r).map(|d| d.to_string_lossy().to_string()),
+            "record": {"library": r["library"], "version": r["version"], "asset": r["asset"], "url": r["url"], "sha256": r["sha256"]}
+        }));
     }
     if action != "status" && action != "download" {
         return Err(bad("action is status or download"));
@@ -743,6 +781,7 @@ pub(crate) fn get(s: &mut Session, args: &Value) -> Result<Value, CommandError> 
         "layers": serde_json::from_str::<Value>(&c.layers).unwrap_or(Value::Null),
         "face": serde_json::from_str::<Value>(&c.face).unwrap_or(Value::Null),
         "eyes": crate::eye_cmds::state(s, &c),
+        "parts": crate::parts_cmds::state(s, &c),
         "blend": if blend.is_empty() { Value::Null } else { json!({"self": {"head": own[0], "torso": own[1], "arms": own[2], "legs": own[3]}, "donors": blend}) }
     }))
 }

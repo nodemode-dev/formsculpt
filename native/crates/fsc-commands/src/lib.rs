@@ -22,6 +22,7 @@ mod model_cmds;
 mod multires_cmds;
 mod object_cmds;
 mod paint_layer_cmds;
+mod parts_cmds;
 mod patch_cmds;
 mod place_cmds;
 mod repeat_cmds;
@@ -1435,6 +1436,72 @@ pub static COMMANDS: &[Command] = &[
         hints: hints(false, false, true, false),
         schema: eye_cmds::motion_schema,
         run: eye_cmds::motion,
+    },
+    Command {
+        id: "mouth.set",
+        mcp: "set_mouth",
+        group: Group::Character,
+        label: "Mouth",
+        description: "Give a Character its mouth or change it: procedural upper and lower teeth seated by their exact occlusion contact, scalloped gums, a crown shadow and tooth, gum and tongue tints, and a tongue fitted behind the teeth, placed in the head; the lower teeth and tongue ride the jaw. One undo step.",
+        keys: &[],
+        hints: WRITE,
+        schema: parts_cmds::mouth_schema,
+        run: parts_cmds::set_mouth,
+    },
+    Command {
+        id: "mouth.lips",
+        mcp: "set_lips",
+        group: Group::Character,
+        label: "Lips",
+        description: "Paint a Character's lips from the lip strips (lip lines, pigment variation, the pale rim, roughness and the wet band from a seed) inside its lip contour, in a lip colour. One undo step.",
+        keys: &[],
+        hints: WRITE,
+        schema: parts_cmds::lips_schema,
+        run: parts_cmds::set_lips,
+    },
+    Command {
+        id: "mouth.lip_maps",
+        mcp: "export_lip_maps",
+        group: Group::Character,
+        label: "Export Lip Maps",
+        description: "The Character's lip strips as two RGBA PNGs (R height, G pigment variation, B roughness, A wetness), returned or written to files, for texturing elsewhere.",
+        keys: &[],
+        hints: hints(false, false, true, false),
+        schema: parts_cmds::lip_maps_schema,
+        run: parts_cmds::export_lip_maps,
+    },
+    Command {
+        id: "groom.brows",
+        mcp: "set_brows",
+        group: Group::Character,
+        label: "Brows",
+        description: "Grow brows on a Character from a brow style of the form3d-groom library, as tapered hair ribbons that ride the head, with a hair colour; or remove them. One undo step.",
+        keys: &[],
+        hints: WRITE,
+        schema: parts_cmds::brows_schema,
+        run: parts_cmds::set_brows,
+    },
+    Command {
+        id: "groom.lashes",
+        mcp: "set_lashes",
+        group: Group::Character,
+        label: "Lashes",
+        description: "Grow lashes on a Character from a lash style of the form3d-groom library, as cards along the lid lines with a coverage texture, with a hair colour; or remove them. One undo step.",
+        keys: &[],
+        hints: WRITE,
+        schema: parts_cmds::lashes_schema,
+        run: parts_cmds::set_lashes,
+    },
+    Command {
+        id: "groom.styles",
+        mcp: "list_groom_styles",
+        group: Group::Character,
+        label: "Groom Styles",
+        description: "The form3d-groom library's styles (26 hairstyles, 12 brows, 8 lashes): kind, id, name, description and, for hair, length and texture.",
+        keys: &[],
+        hints: READ,
+        schema: parts_cmds::styles_schema,
+        run: parts_cmds::list_styles,
     },
     Command {
         id: "object.groom",

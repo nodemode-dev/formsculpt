@@ -285,9 +285,11 @@ fn follow(s: &mut Session, id: ObjectId) -> Vec<Edit> {
     out
 }
 
-/// A step on a character with the steps that move its eyes after it, as one undo step.
-pub(crate) fn with_eyes(s: &mut Session, id: ObjectId, step: Edit) -> Edit {
-    let moved = follow(s, id);
+/// A step on a character with the steps that move its eyes and parts after it, as one undo step; `reshaped` when
+/// the body itself changed, so the parts grown on it grow again.
+pub(crate) fn with_eyes(s: &mut Session, id: ObjectId, step: Edit, reshaped: bool) -> Edit {
+    let mut moved = follow(s, id);
+    moved.extend(crate::parts_cmds::follow(s, id, reshaped));
     if moved.is_empty() {
         return step;
     }

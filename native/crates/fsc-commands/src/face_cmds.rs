@@ -130,6 +130,12 @@ pub(crate) fn face_offsets(m: &BodyModel, kit: &FaceKit, shape: &Shape, text: &s
     }
 }
 
+/// The face rig's input (expression controls and jaw edit) a Character's face state gives, for the mouth's jaw.
+pub(crate) fn face_input(text: &str) -> Result<FaceInput, CommandError> {
+    let f = state_of(text)?;
+    Ok(FaceInput { expression: f.expression, jaw: f.jaw.clamped(), ..Default::default() })
+}
+
 /// Runs a change to the face state as one undo step.
 fn change(s: &mut Session, id: ObjectId, label: &str, edit: impl FnOnce(&mut FaceState) -> Result<(), CommandError>) -> Result<Value, CommandError> {
     let mut f = state_of(&character_of(s.scene.get(id).expect("checked"))?.face)?;
