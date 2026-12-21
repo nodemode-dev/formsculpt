@@ -2,6 +2,22 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.46.0 · 2026-12-21
+
+Measurements: tape measures on every Character, pins that hold while you shape, a fat adjustment and CSV.
+
+### Added
+
+- Fourteen tape measures on a Character in centimetres: height, shoulder width, inseam, shoulder height, arm length, and the neck, chest, waist, hip, upper arm, thigh, calf, wrist and head girths.
+- Pins: type a value or tick a tape to pin it. The body is fitted to the pinned tapes in stages (the frame, the torso, the limbs, then the hands and head) with the height held exactly, and pinned tapes keep their values while the sliders move.
+- Fat adjustment: soft tissue over the whole body, added or taken away with the height, the shoulder height, the neck and every pinned tape held.
+- Show tapes draws the tapes over the viewport; Export CSV saves them.
+- For agents and scripts: `body_measurements` (with CSV text and, with `lines`, the tape polylines), `pin_measurement`, `adjust_fat` and `export_measurements`.
+
+### Changed
+
+- The engine links frg-measure from form3d 0.9.0.
+
 ## 1.45.0 · 2026-12-21
 
 Characters: adult human bodies made from the Momentum Human Rig or the MakeHuman base, shaped with 30 body sliders and handed to FormFabric to dress.
