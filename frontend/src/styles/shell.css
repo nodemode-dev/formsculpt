@@ -214,6 +214,10 @@ button { font: inherit; color: inherit; }
 .char-pad-labels .top { left: 50%; top: -6px; transform: translateX(-50%); }
 .char-pad-labels .left { left: 0; bottom: 0; }
 .char-pad-labels .right { right: 0; bottom: 0; }
+.eye-pad { width: 160px; height: 96px; margin: var(--space-2) auto 0; }
+.eye-pad svg { display: block; width: 160px; height: 96px; border: 1px solid var(--border-color); border-radius: 4px; touch-action: none; cursor: crosshair; background: var(--bg-tertiary); }
+.eye-pad-dot { fill: none; stroke: var(--text-primary); stroke-width: 2; }
+.eye-pad-dot.second { stroke-dasharray: 3 2; }
 
 .status { grid-area: status; position: relative; z-index: var(--z-chrome); display: flex; align-items: center; gap: var(--space-4); padding-inline: var(--space-3); background: var(--bg-secondary); border-top: 1px solid var(--border-color); color: var(--text-secondary); font: 11px/1 var(--font-mono); font-variant-numeric: tabular-nums; }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--text-muted); margin-right: var(--space-2); vertical-align: 0; }

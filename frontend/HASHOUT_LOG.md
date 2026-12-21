@@ -1887,3 +1887,13 @@ The engine's eleven rig commands reach the window through the catalogue like eve
 1. With Edit face on, the 23 markers are dots in the stage overlay (one path, reprojected every frame from list_face_markers, fetched once per revision), and a press within 8 pixels of one is taken before any stroke starts, the same capture-phase rule the skeleton's joints use. The drag draws a line to the pointer; the release turns the screen move into a scene move on the plane through the marker facing the view, and sends one drag_face_marker (Shift: depth only, up is towards the viewer). A Ctrl-press on the head picks the surface and the release adds a precision handle there with that move as its offset and the Precision radius as its reach.
 2. Expression (a built-in pose and its amount), the eight jaw edits, Face fairing and Reset Face sit under it as fixed rows; each change is one command and one undo step, and the face state from get_character is written back in place.
 
+## formsculpt 1.49.0 · eyes in the Character section
+
+### ui/character-eyes.ts EyesPanel; ui/character-panel.ts sync · the iris palette pad, eye material, gaze and the motion preview
+- refers-to: frontend/src/ui/character-eyes.ts :: EyesPanel, PATTERNS, SPREADS, FIELDS, GAZE, play, sync; frontend/src/ui/character-panel.ts :: eyes, eyesState, attach, sync; frontend/src/styles/shell.css :: .eye-pad
+- kind: rationale
+- logged: v1.49.0 · 2026-12-20
+1. The Eyes rows live in their own class beside the Character panel (it was past 900 lines) and append their nodes to the same section; the panel hands them the host and the eyes part of the get_character reply it already fetches when the character's revision moves, so there is no extra round trip per refresh. Every row exists from the start, disabled until the active character has eyes, and values are patched in place.
+2. The palette pad is the engine's own palette (iris_palette, fetched once as a PNG, sRGB encoded from frg-look's linear colours) drawn as an SVG image with two ring markers; a click sets the iris's main colour at that place, a Shift-click the second, so the window never recomputes the palette. Pattern, colour spread, seven sliders (shown as whole numbers, scaled back to the schema's units) and the seed each send one set_eye_material.
+3. Preview Eye Motion asks generate_eye_motion for six seconds at 12 frames a second with the iris seed, then turns the eyes frame by frame with preview gaze calls on their timestamps and puts the kept gaze back at the end, so the undo history is untouched; the button reads Playing... meanwhile and the rows stay disabled.
+
