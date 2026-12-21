@@ -5031,6 +5031,14 @@ class SceneView {
     this.checkerFor = '';
     this.textureShown.clear();
     void this.syncChecker();
+    for (const o of this.scene.objects) {
+      if (!o.visible || !o.uvs || (o.texture_size ?? null) === null || o.id === this.scene.active) continue;
+      void this.fetchSkin(o).then((skin) => {
+        if (!skin || !r.has(o.id, o.revision)) return;
+        this.showSkin(o, skin, false);
+        this.viewport.invalidate();
+      });
+    }
   }
 
   private async loadCatalogue(): Promise<void> {
@@ -6060,21 +6068,16 @@ class SceneView {
   /** The texture revision last drawn, by object; refetched (at most 1024 px) when the engine's revision moves on. */
   private textureShown = new Map<number, number>();
 
-  /** Textured objects' UV copies and pictures, by object, kept for their texture revision and mesh size: an object
-   * that only moved (an eye turning) is drawn textured again without fetching them. */
-  private skins = new Map<number, { key: string; skin: { uvs: Float32Array; color?: HTMLImageElement; mr?: HTMLImageElement; revision: number } }>();
-
-  private async skinOf(o: ObjectSummary): Promise<{ uvs: Float32Array; color?: HTMLImageElement; mr?: HTMLImageElement; revision: number } | null> {
-    const rev = o.texture_revision ?? null;
-    const key = rev === null ? '' : `${rev}:${o.vertices}:${o.triangles}`;
-    const kept = this.skins.get(o.id);
-    if (key && kept?.key === key) return kept.skin;
-    const skin = await this.fetchSkin(o);
-    if (key && skin?.color) this.skins.set(o.id, { key, skin });
-    return skin;
+  /** Shows an object's UV copy and, unless the renderer still holds this revision of it, its texture. */
+  private showSkin(o: ObjectSummary, skin: { uvs: Float32Array; color?: HTMLImageElement; mr?: HTMLImageElement; revision: number }, checked: boolean): void {
+    const r = this.viewport.renderer;
+    if (!r.setChecker(o.id, skin.uvs)) return;
+    if (checked) this.checkerFor = `${o.id}:${o.revision}`;
+    if (skin.color && r.setPaintTexture(o.id, skin.color, skin.mr)) this.textureShown.set(o.id, skin.revision);
   }
 
-  /** An object's UV copy and, when it has a texture, its pictures, fetched before its new mesh is shown. */
+  /** An object's UV copy and, when it has a texture the renderer does not hold yet, its pictures, fetched before its
+   * new mesh is shown: an object that only moved (an eye turning) sends its UVs alone. */
   private async fetchSkin(o: ObjectSummary): Promise<{ uvs: Float32Array; color?: HTMLImageElement; mr?: HTMLImageElement; revision: number } | null> {
     const reply = await dispatch<{ uvs: string }>('get_uvs', { id: o.id });
     if (!reply.ok) return null;
@@ -6083,6 +6086,8 @@ class SceneView {
     for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
     const uvs = new Float32Array(bytes.buffer);
     if ((o.texture_size ?? null) === null) return { uvs, revision: 0 };
+    const shown = this.textureShown.get(o.id);
+    if (shown !== undefined && shown === o.texture_revision && this.viewport.renderer.hasPaintTexture(o.id)) return { uvs, revision: shown };
     try {
       const picture = async (png: string): Promise<HTMLImageElement> => {
         const img = new Image();
@@ -6320,18 +6325,15 @@ class SceneView {
     // Under Live boolean its two objects are drawn as their result (renderer id 0) instead of themselves.
     const replaced = this.live ? [this.live.a, this.live.b] : [];
     for (const o of next.objects) {
-      if ((o.texture_revision ?? null) === null) this.skins.delete(o.id);
       if (o.visible && !replaced.includes(o.id) && !this.viewport.renderer.has(o.id, o.revision)) {
         const mesh = await fetchMesh(o.id, this.smoothPreview);
         // An object drawn with its UV copy (the checker's, or any object with a texture of its own) gets the copy and
         // texture of the new revision in the same frame as the mesh.
         const checked = this.checkerFor.startsWith(`${o.id}:`);
-        const skin = mesh && o.uvs && (checked || (o.texture_size ?? null) !== null) ? await this.skinOf(o) : null;
+        const skin = mesh && o.uvs && (checked || (o.texture_size ?? null) !== null) ? await this.fetchSkin(o) : null;
         if (mesh) this.viewport.setMesh(mesh);
-        if (skin && this.viewport.renderer.setChecker(o.id, skin.uvs)) {
-          if (checked) this.checkerFor = `${o.id}:${o.revision}`;
-          if (skin.color && this.viewport.renderer.setPaintTexture(o.id, skin.color, skin.mr)) this.textureShown.set(o.id, skin.revision);
-        }
+        if (mesh && (o.texture_size ?? null) === null) this.viewport.renderer.setPaintTexture(o.id, null);
+        if (skin) this.showSkin(o, skin, checked);
       }
     }
     const keep = new Set(next.objects.filter((o) => o.visible && !replaced.includes(o.id)).map((o) => o.id));
@@ -6734,6 +6736,7 @@ class SceneView {
   private forgetScene(): void {
     homeSceneReplaced();
     sceneSettled();
+    this.textureShown.clear();
     this.locked.clear();
     this.previous = null;
     this.groupPick = null;
@@ -7185,6 +7188,7 @@ class SceneView {
     });
     this.refreshQueue = turn.catch(() => undefined);
     await turn;
+    await this.viewport.drawn();
   }
 
   /** Retopology corners placed so far, and the retopology object the next quads go into. */

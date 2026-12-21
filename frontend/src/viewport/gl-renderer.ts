@@ -652,6 +652,10 @@ export class GlRenderer {
     const gl = this.gl;
     // New geometry replaces any gizmo preview in the same frame, so the object never jumps back.
     this.previews.delete(mesh.id);
+    // The painted texture outlives the mesh it was on: sending its pixels again for a mesh that only moved stalls.
+    const old = this.meshes.get(mesh.id);
+    const [paintTexture, paintMr] = [old?.paintTexture ?? null, old?.paintMr ?? null];
+    if (old) old.paintTexture = old.paintMr = null;
     this.remove(mesh.id);
     const vao = gl.createVertexArray();
     gl.bindVertexArray(vao);
@@ -698,7 +702,7 @@ export class GlRenderer {
         if (x > hi[c]) hi[c] = x;
       }
     }
-    const gpu: GpuMesh = { vao, buffers: paintBuf ? [pos, nrm, idx, msk, paintBuf] : [pos, nrm, idx, msk], count: drawn.length, revision: mesh.revision, cpu, paintBuf, drawn, drawnTris, expanded: null, checker: null, paintTexture: null, paintMr: null, lo, hi, lines: null, vroom: cpu.mask.length, troom: drawn.length / 3, dirty: null, cornersOf: null, serial: ++this.uploads, edits: 0 };
+    const gpu: GpuMesh = { vao, buffers: paintBuf ? [pos, nrm, idx, msk, paintBuf] : [pos, nrm, idx, msk], count: drawn.length, revision: mesh.revision, cpu, paintBuf, drawn, drawnTris, expanded: null, checker: null, paintTexture, paintMr, lo, hi, lines: null, vroom: cpu.mask.length, troom: drawn.length / 3, dirty: null, cornersOf: null, serial: ++this.uploads, edits: 0 };
     this.meshes.set(mesh.id, gpu);
     if (this.showGroups && groups) gpu.expanded = this.expand(gpu);
   }
@@ -808,6 +812,24 @@ export class GlRenderer {
     m.expanded.buffers.forEach((b) => this.gl.deleteBuffer(b));
     this.gl.deleteVertexArray(m.expanded.vao);
     m.expanded = null;
+  }
+
+  /** A check that turns true once the GPU has finished everything sent so far (or the context is lost). */
+  fence(): () => boolean {
+    const gl = this.gl;
+    let sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    return () => {
+      if (!sync || gl.isContextLost()) return true;
+      if (gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.SIGNALED) return false;
+      gl.deleteSync(sync);
+      sync = null;
+      return true;
+    };
+  }
+
+  hasPaintTexture(id: number): boolean {
+    return !!this.meshes.get(id)?.paintTexture;
   }
 
   /**
