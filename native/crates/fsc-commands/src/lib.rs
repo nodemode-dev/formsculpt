@@ -5,6 +5,7 @@ mod build_cmds;
 mod character_cmds;
 mod curve_cmds;
 mod cut_cmds;
+mod dna_cmds;
 mod exchange;
 mod eye_cmds;
 mod face_cmds;
@@ -1603,6 +1604,50 @@ pub static COMMANDS: &[Command] = &[
         hints: WRITE,
         schema: tissue_cmds::toon_schema,
         run: tissue_cmds::add_toon_head,
+    },
+    Command {
+        id: "dna.warning",
+        mcp: "dna_warning",
+        group: Group::Character,
+        label: "DNA Warning",
+        description: "The warning to show the person, word for word, before each bring-your-own MetaHuman import or DNA export. Every DNA command needs the text they accepted, passed as accepted_warning, each time.",
+        keys: &[],
+        hints: READ,
+        schema: dna_cmds::warning_text_schema,
+        run: dna_cmds::warning_text,
+    },
+    Command {
+        id: "dna.inspect",
+        mcp: "inspect_dna",
+        group: Group::Character,
+        label: "Inspect DNA",
+        description: "List what a DNA file the person chose holds (its version, meshes with vertex and face counts, joints), once they accepted the import warning for it. Nothing is kept.",
+        keys: &[],
+        hints: READ,
+        schema: dna_cmds::inspect_schema,
+        run: dna_cmds::inspect,
+    },
+    Command {
+        id: "dna.import",
+        mcp: "import_dna",
+        group: Group::Character,
+        label: "Import MetaHuman DNA",
+        description: "Bring meshes of a DNA file the person chose (made with Epic Games' MetaHuman, theirs to use) into the scene as sculptable objects with their texture coordinates, once they accepted the import warning for it. Nothing of the file is included in or sent by the app. One undo step.",
+        keys: &[],
+        hints: WRITE,
+        schema: dna_cmds::import_schema,
+        run: dna_cmds::import,
+    },
+    Command {
+        id: "dna.export",
+        mcp: "export_dna",
+        group: Group::Character,
+        label: "Export MetaHuman DNA",
+        description: "Write an object's shape as the neutral of one mesh of a DNA template the person supplied (same vertex count and order, as a sculpted imported DNA mesh keeps), at the template's version, once they accepted the export warning for it. Joints, weights, blend shapes and the other layers stay as the template has them.",
+        keys: &[],
+        hints: hints(false, false, true, false),
+        schema: dna_cmds::export_schema,
+        run: dna_cmds::export,
     },
     Command {
         id: "look.skin",

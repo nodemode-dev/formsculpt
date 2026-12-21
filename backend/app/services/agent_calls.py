@@ -25,6 +25,12 @@ PATH_ARGS: dict[str, dict[str, str]] = {
     "record_history": {"path": "write"},
     "export_measurements": {"path": "write"},
     "generate_eye_motion": {"path": "write"},
+    "export_hair": {"path": "write"},
+    "export_look": {"path": "write"},
+    "fit_photo": {"path": "png"},
+    "inspect_dna": {"path": "read"},
+    "import_dna": {"path": "read"},
+    "export_dna": {"template_path": "read", "path": "write"},
     "bake_maps": {"path": "folder"},
     "send_to_substance": {"folder": "folder"},
     "substance_sync": {"folder": "pictures", "color": "read"},
@@ -35,6 +41,10 @@ WINDOW_ONLY: dict[str, str] = {
                    "To hand a mesh over, export_mesh into formsculpt's Agent folder instead.",
     "gof_send": "gof_send keeps the files it writes in the GoF folder and updates them later, so only the formsculpt window "
                 "can send with GoF. To hand a mesh over, export_mesh into formsculpt's Agent folder instead.",
+}
+
+BASE64_ONLY: dict[str, str] = {
+    "export_lip_maps": "export_lip_maps writes two files beside a path, so an agent gets the strips as base64: call it without path.",
 }
 
 STORED_PATHS: dict[str, str] = {
@@ -70,6 +80,8 @@ def asked(tool: str, args: dict, granted: list[Path]) -> Question:
     files a write puts beside them), any stored paths the tool uses, and what each argument names now. Nothing is
     opened or read, so nothing about a file reaches the agent unasked. Raises PathRefused for an argument that is not
     a full, exact path."""
+    if tool in BASE64_ONLY and "path" in args:
+        raise PathRefused(BASE64_ONLY[tool])
     out = Question([STORED_PATHS[tool]] if tool in STORED_PATHS else [], granted=list(granted))
     for arg, kind in PATH_ARGS.get(tool, {}).items():
         if arg not in args:

@@ -830,3 +830,12 @@ Chaquopy imports `formsculpt_android` and calls `start(home, key)`: the same ser
 - kind: feat
 - logged: v1.45.0 · 2026-12-20
 The engine knows the bodies record and where it reads the pack but has no network, so `character_pack` with `download` is the one engine command the service acts on before dispatching: it asks the engine for the status (the record, the folder), downloads and checks the archive into that folder's parent when it is missing, then lets the engine answer, which now reports it installed. A failed download comes back as an ordinary error reply (`download_failed`), never an exception, so MCP, the window and scripts all see the same thing. The fetch runs outside the engine lock, so the window stays responsive during the 144 MB download. `packs.py` is also what `./formsculpt packs` runs, and `<LIBRARY>_ARCHIVE` (here `FORM3D_BODIES_ARCHIVE`) installs from a local copy, still hashed.
+
+## formsculpt 1.55.0 · bring-your-own MetaHuman
+
+### app/services/agent_calls.py PATH_ARGS, BASE64_ONLY · the character round's file arguments go through the staging
+- refers-to: app/services/agent_calls.py :: PATH_ARGS, BASE64_ONLY, asked
+- kind: fix
+- logged: v1.55.0 · 2026-12-21
+1. An agent's path argument the service does not know reaches the engine as given, past the file question and the private staging copy. `import_dna`, `inspect_dna` and `export_dna` (its template read, its output written) join `PATH_ARGS` with this release, and so do the round's earlier file arguments that were missing: `export_hair` and `export_look` write, `fit_photo` reads a PNG and gets it as base64.
+2. `export_lip_maps` writes two files named from a path without an extension, which the staging cannot publish by name, so an agent's call with `path` is refused with the reason and the strips come back as base64 without it. The window still writes them.
