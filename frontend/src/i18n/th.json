@@ -2016,5 +2016,18 @@
  "Hair stiffness": "ความแข็งของผม",
  "Settle Hair": "ปล่อยผมให้นิ่ง",
  "Shake Test": "ทดสอบการเขย่า",
- "Wind": "ลม"
+ "Wind": "ลม",
+ "Add Stylised Head": "เพิ่มศีรษะแบบการ์ตูน",
+ "Body Tissue": "เนื้อเยื่อร่างกาย",
+ "Download Face Models": "ดาวน์โหลดโมเดลใบหน้า",
+ "Download Skull": "ดาวน์โหลดกะโหลก",
+ "Downloading...": "กำลังดาวน์โหลด...",
+ "Face muscle": "กล้ามเนื้อใบหน้า",
+ "Face Muscles": "กล้ามเนื้อใบหน้า",
+ "Fit Photo": "ปรับตามภาพถ่าย",
+ "List Face Muscles": "รายการกล้ามเนื้อใบหน้า",
+ "Muscle amount": "ความแรงของกล้ามเนื้อ",
+ "Photo and tissue": "ภาพถ่ายและเนื้อเยื่อ",
+ "Settle Tissue": "ปล่อยเนื้อเยื่อให้นิ่ง",
+ "Stylised Head": "ศีรษะแบบการ์ตูน"
 }

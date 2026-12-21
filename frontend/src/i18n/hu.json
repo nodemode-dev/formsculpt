@@ -2016,5 +2016,18 @@
  "Hair stiffness": "Haj merevsége",
  "Settle Hair": "Haj leülepítése",
  "Shake Test": "Rázáspróba",
- "Wind": "Szél"
+ "Wind": "Szél",
+ "Add Stylised Head": "Stilizált fej hozzáadása",
+ "Body Tissue": "Testszövet",
+ "Download Face Models": "Arcmodellek letöltése",
+ "Download Skull": "Koponya letöltése",
+ "Downloading...": "Letöltés...",
+ "Face muscle": "Arcizom",
+ "Face Muscles": "Arcizmok",
+ "Fit Photo": "Illesztés fotóhoz",
+ "List Face Muscles": "Arcizmok listája",
+ "Muscle amount": "Izom ereje",
+ "Photo and tissue": "Fotó és szövet",
+ "Settle Tissue": "Szövet ülepítése",
+ "Stylised Head": "Stilizált fej"
 }

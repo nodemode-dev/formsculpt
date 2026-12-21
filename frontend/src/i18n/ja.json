@@ -2016,5 +2016,18 @@
  "Hair stiffness": "髪の硬さ",
  "Settle Hair": "髪を落ち着かせる",
  "Shake Test": "揺れテスト",
- "Wind": "風"
+ "Wind": "風",
+ "Add Stylised Head": "デフォルメ頭部を追加",
+ "Body Tissue": "体の軟部組織",
+ "Download Face Models": "顔モデルをダウンロード",
+ "Download Skull": "頭蓋骨をダウンロード",
+ "Downloading...": "ダウンロード中...",
+ "Face muscle": "表情筋",
+ "Face Muscles": "表情筋",
+ "Fit Photo": "写真に合わせる",
+ "List Face Muscles": "表情筋の一覧",
+ "Muscle amount": "筋肉の強さ",
+ "Photo and tissue": "写真と組織",
+ "Settle Tissue": "組織を落ち着かせる",
+ "Stylised Head": "デフォルメ頭部"
 }

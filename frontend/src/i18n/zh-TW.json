@@ -2016,5 +2016,18 @@
  "Hair stiffness": "頭髮硬度",
  "Settle Hair": "讓頭髮自然垂落",
  "Shake Test": "搖晃測試",
- "Wind": "風"
+ "Wind": "風",
+ "Add Stylised Head": "新增風格化頭部",
+ "Body Tissue": "身體軟組織",
+ "Download Face Models": "下載臉部模型",
+ "Download Skull": "下載顱骨",
+ "Downloading...": "正在下載...",
+ "Face muscle": "臉部肌肉",
+ "Face Muscles": "臉部肌肉群",
+ "Fit Photo": "比對照片",
+ "List Face Muscles": "列出臉部肌肉",
+ "Muscle amount": "肌肉強度",
+ "Photo and tissue": "照片與組織",
+ "Settle Tissue": "沉降軟組織",
+ "Stylised Head": "風格化頭部"
 }

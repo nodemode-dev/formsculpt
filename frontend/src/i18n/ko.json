@@ -2016,5 +2016,18 @@
  "Hair stiffness": "머리 강성",
  "Settle Hair": "머리 가라앉히기",
  "Shake Test": "흔들기 테스트",
- "Wind": "바람"
+ "Wind": "바람",
+ "Add Stylised Head": "스타일 머리 추가",
+ "Body Tissue": "몸 연조직",
+ "Download Face Models": "얼굴 모델 다운로드",
+ "Download Skull": "두개골 다운로드",
+ "Downloading...": "다운로드 중...",
+ "Face muscle": "얼굴 근육",
+ "Face Muscles": "얼굴 근육",
+ "Fit Photo": "사진에 맞추기",
+ "List Face Muscles": "얼굴 근육 목록",
+ "Muscle amount": "근육 강도",
+ "Photo and tissue": "사진과 조직",
+ "Settle Tissue": "조직 가라앉히기",
+ "Stylised Head": "스타일 머리"
 }

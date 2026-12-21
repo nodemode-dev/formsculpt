@@ -4,6 +4,7 @@ import { Dialog } from './dialog';
 import { fromHtml, patchList, q, setDisabled, setText } from './dom';
 import { t } from './i18n';
 import { thirdPartyNotices } from './notices';
+import { dispatch } from '../engine/service';
 import { persistShortcuts } from './prefs';
 
 export class ShortcutsDialog extends Dialog {
@@ -173,12 +174,24 @@ export class AboutDialog extends Dialog {
     this.body.appendChild(fromHtml('<p class="fs-note" translate="no">by nodemode.ai</p>'));
     this.body.appendChild(fromHtml(`<p class="fs-note">${t('3D sculpting and modeling in the NodeMode design system.')}</p>`));
     this.body.appendChild(fromHtml(`<p class="fs-note">${t('Apache License 2.0. Copyright 2026 nodemode-ai.')}</p>`));
+    this.body.appendChild(this.credits);
     this.body.appendChild(thirdPartyNotices());
     this.button('Close', 'primary', () => this.close());
   }
 
+  private readonly credits = fromHtml<HTMLParagraphElement>('<p class="fs-note" translate="no" hidden></p>');
+
+  /** Opens once the data packs on this computer are known, so a pack's credit line (BodyParts3D's, which its
+   * licence asks for wherever the skull is used) is in place before the dialog shows. */
   show(): void {
-    this.open();
+    void dispatch<{ installed: boolean }>('character_pack', { library: 'anatomy', action: 'status' })
+      .then((r) => {
+        const on = r.ok && r.result.installed;
+        setText(this.credits, on ? 'Facial tissue: BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International' : '');
+        this.credits.hidden = !on;
+      })
+      .catch(() => undefined)
+      .finally(() => this.open());
   }
 }
 

@@ -2016,5 +2016,18 @@
  "Hair stiffness": "Haarsteifigkeit",
  "Settle Hair": "Haare fallen lassen",
  "Shake Test": "Schütteltest",
- "Wind": "Wind"
+ "Wind": "Wind",
+ "Add Stylised Head": "Stilisierten Kopf hinzufügen",
+ "Body Tissue": "Körpergewebe",
+ "Download Face Models": "Gesichtsmodelle laden",
+ "Download Skull": "Schädel laden",
+ "Downloading...": "Wird geladen...",
+ "Face muscle": "Gesichtsmuskel",
+ "Face Muscles": "Gesichtsmuskeln",
+ "Fit Photo": "An Foto anpassen",
+ "List Face Muscles": "Gesichtsmuskeln auflisten",
+ "Muscle amount": "Muskelstärke",
+ "Photo and tissue": "Foto und Gewebe",
+ "Settle Tissue": "Gewebe absetzen lassen",
+ "Stylised Head": "Stilisierter Kopf"
 }

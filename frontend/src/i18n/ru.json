@@ -2016,5 +2016,18 @@
  "Hair stiffness": "Жёсткость волос",
  "Settle Hair": "Уложить под весом",
  "Shake Test": "Тест встряхивания",
- "Wind": "Ветер"
+ "Wind": "Ветер",
+ "Add Stylised Head": "Добавить стилизованную голову",
+ "Body Tissue": "Мягкие ткани тела",
+ "Download Face Models": "Загрузить модели лица",
+ "Download Skull": "Загрузить череп",
+ "Downloading...": "Загрузка...",
+ "Face muscle": "Мышца лица",
+ "Face Muscles": "Мышцы лица",
+ "Fit Photo": "Подогнать по фото",
+ "List Face Muscles": "Список мышц лица",
+ "Muscle amount": "Сила мышцы",
+ "Photo and tissue": "Фото и ткани",
+ "Settle Tissue": "Осадить ткани",
+ "Stylised Head": "Стилизованная голова"
 }

@@ -2016,5 +2016,18 @@
  "Hair stiffness": "Hårstivhet",
  "Settle Hair": "La håret legge seg",
  "Shake Test": "Ristetest",
- "Wind": "Vind"
+ "Wind": "Vind",
+ "Add Stylised Head": "Legg til stilisert hode",
+ "Body Tissue": "Kroppsvev",
+ "Download Face Models": "Last ned ansiktsmodeller",
+ "Download Skull": "Last ned hodeskalle",
+ "Downloading...": "Laster ned...",
+ "Face muscle": "Ansiktsmuskel",
+ "Face Muscles": "Ansiktsmuskler",
+ "Fit Photo": "Tilpass til foto",
+ "List Face Muscles": "Vis ansiktsmuskler",
+ "Muscle amount": "Muskelstyrke",
+ "Photo and tissue": "Foto og vev",
+ "Settle Tissue": "La vevet legge seg",
+ "Stylised Head": "Stilisert hode"
 }

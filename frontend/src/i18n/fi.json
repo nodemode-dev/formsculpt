@@ -2016,5 +2016,18 @@
  "Hair stiffness": "Hiusten jäykkyys",
  "Settle Hair": "Asettele hiukset",
  "Shake Test": "Ravistustesti",
- "Wind": "Tuuli"
+ "Wind": "Tuuli",
+ "Add Stylised Head": "Lisää tyylitelty pää",
+ "Body Tissue": "Kehon kudos",
+ "Download Face Models": "Lataa kasvomallit",
+ "Download Skull": "Lataa kallo",
+ "Downloading...": "Ladataan...",
+ "Face muscle": "Kasvolihas",
+ "Face Muscles": "Kasvolihakset",
+ "Fit Photo": "Sovita valokuvaan",
+ "List Face Muscles": "Luettele kasvolihakset",
+ "Muscle amount": "Lihaksen voima",
+ "Photo and tissue": "Valokuva ja kudos",
+ "Settle Tissue": "Asettele kudos",
+ "Stylised Head": "Tyylitelty pää"
 }
