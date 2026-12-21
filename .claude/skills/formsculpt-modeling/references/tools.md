@@ -1,6 +1,6 @@
 # formsculpt tools
 
-Generated from the engine's command registry (formsculpt 1.50.0) by `./formsculpt agents sync`; do not edit by hand.
+Generated from the engine's command registry (formsculpt 1.51.0) by `./formsculpt agents sync`; do not edit by hand.
 
 ## Contents
 
@@ -14,7 +14,7 @@ Generated from the engine's command registry (formsculpt 1.50.0) by `./formsculp
 - Sculpting: `sculpt_stroke`, `brush_reach`, `alpha_load`, `vdm_stamp`, `vdm_capture`
 - Files: `send_to_substance`, `substance_sync`, `save_project`, `open_project`, `import_mesh`, `export_mesh`, `bridge_send`, `bridge_sync`, `gof_send`, `link_pull`, `link_push`, `print_check`, `set_real_size`
 - Rigging: `create_rig`, `get_rig`, `delete_rig`, `auto_weights`, `paint_weights`, `smooth_weights`, `mirror_weights`, `normalize_weights`, `set_skinning`, `reset_pose`, `joint_weights`
-- Characters: `character_pack`, `list_body_controls`, `add_character`, `set_body_shape`, `get_character`, `detach_character`, `body_measurements`, `pin_measurement`, `adjust_fat`, `export_measurements`, `edit_body_layers`, `blend_bodies`, `list_face_markers`, `drag_face_marker`, `face_precision`, `fair_face`, `set_expression`, `edit_jaw`, `reset_face`, `add_eyes`, `set_eye_material`, `iris_palette`, `set_gaze`, `generate_eye_motion`, `set_mouth`, `set_lips`, `export_lip_maps`, `set_brows`, `set_lashes`, `list_groom_styles`
+- Characters: `character_pack`, `list_body_controls`, `add_character`, `set_body_shape`, `get_character`, `detach_character`, `body_measurements`, `pin_measurement`, `adjust_fat`, `export_measurements`, `edit_body_layers`, `blend_bodies`, `list_face_markers`, `drag_face_marker`, `face_precision`, `fair_face`, `set_expression`, `edit_jaw`, `reset_face`, `add_eyes`, `set_eye_material`, `iris_palette`, `set_gaze`, `generate_eye_motion`, `set_mouth`, `set_lips`, `export_lip_maps`, `set_brows`, `set_lashes`, `list_groom_styles`, `set_skin`, `set_makeup`, `export_look`
 - Masking: `mask_invert`, `mask_clear`, `mask_blur`, `mask_sharpen`, `mask_cavity`, `mask_by_color`, `mask_grow`, `mask_topology`, `mask_shape`, `mask_by_group`, `extract_mask`, `extrude_mask`, `inset_mask`
 - Face groups: `group_from_mask`, `group_from_outline`, `group_paint`, `group_auto`, `group_clear`, `hide_faces`, `hide_shape`
 - Layers: `layer_add`, `surface_noise`, `layer_select`, `layer_set_strength`, `layer_delete`, `layer_apply`, `layer_set`, `layer_offset`, `layer_bake`, `layer_extract`
@@ -1383,6 +1383,35 @@ The form3d-groom library's styles (26 hairstyles, 12 brows, 8 lashes): kind, id,
 - `kind`: string (hair | brow | lash); Only styles of this kind; every style when omitted.
 
 Note: read-only.
+
+## set_skin
+
+Set a Character's skin: the spectral pigment (melanin and its eumelanin share, epidermis, blood, oxygenation; or a preset from fair to deep), the regional modifiers (flush, joint redness, under-eye, mottling, sun, patches, T-zone oil, sweat, fuzz) and the subsurface; the body is painted with it and its lips and makeup over it, for the viewport and the path tracer. One undo step.
+
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `modifiers`: object; Regional strengths 0 to 1: flush, joint_redness, under_eye, mottling, sun, patches (freckle-like), t_zone_oil, sweat, fuzz; mottling_scale_m, patch_scale_m, patch_density, seed.
+- `pigment`: object; melanin (0 to 0.5), eumelanin (its share, 0 to 1, the rest pheomelanin), epidermis_um (35 to 160), hemoglobin (0.001 to 0.1), oxygenation (0 to 1).
+- `preset`: string (fair | light | medium | olive | brown | deep); Start from a pigment preset of ours, fair to deep.
+- `reset`: boolean; default false
+- `subsurface`: object; scale (0 to 5) of how far light travels in the skin, spread per channel.
+
+## set_makeup
+
+Add, remove or clear a Character's makeup layers (foundation, concealer, blush, contour, highlight, bronzer, eyeshadow, eyeliner, brow tint, lipstick, lip gloss), each with a colour and opacity on a mask fitted to its face. One undo step.
+
+- `add`: object; A layer on top of the others, with the kind's built-in mask fitted to this face.; fields color, kind, opacity
+- `clear`: boolean; default false; Take away every layer.
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `remove`: integer; range 0 to inf; Take away the layer at this index.
+
+## export_look
+
+A Character's look record (skin, eye material, face chart, makeup) as FormShot renders it, with its OpenPBR mapping; returned, or written as .json or .f3look.
+
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `path`: string; Write the look record here: .json as JSON, .f3look as bytes. Returned as JSON when omitted.
+
+Note: safe to repeat.
 
 ## groom_fibers
 

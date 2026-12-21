@@ -2,6 +2,18 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.51.0 · 2026-12-21
+
+Skin and makeup on every Character, previewed in the app's own path tracer and handed to FormShot as a look record.
+
+### Added
+
+- Skin: a preset from fair to deep, then melanin, blood, flush, sun, freckles, skin oil and subsurface. The colour comes from a spectral model of skin pigment, with regional flush on the cheeks, nose and ears, redness at the elbows and knees, darker under-eyes, mottling and an oilier T-zone.
+- Makeup: foundation, concealer, blush, contour, highlight, bronzer, eyeshadow, eyeliner, brow tint, lipstick and lip gloss as layers with a colour and opacity, each mask fitted to the face; layers stack in order.
+- The body is painted with the skin, the lips and the makeup, and takes the skin's subsurface colour, so the viewport and the path render show it.
+- Export Look saves the look record (skin, eye material, face chart, makeup) FormShot renders; GoF entries carry it too.
+- For agents and scripts: `set_skin`, `set_makeup` and `export_look`.
+
 ## 1.50.0 · 2026-12-21
 
 The mouth, lips, brows and lashes of every Character.
