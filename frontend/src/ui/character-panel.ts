@@ -105,6 +105,56 @@ const TAPES: [string, string][] = [
   ['head', 'Head girth'],
 ];
 
+/** frg-layers' body segments, by their names in the layer records. */
+const SEGMENTS: [string, string][] = [
+  ['pelvis', 'Pelvis'],
+  ['abdomen', 'Abdomen'],
+  ['chest', 'Chest'],
+  ['neck', 'Neck'],
+  ['head', 'Head'],
+  ['clavicle_l', 'Left clavicle'],
+  ['clavicle_r', 'Right clavicle'],
+  ['upper_arm_l', 'Left upper arm'],
+  ['upper_arm_r', 'Right upper arm'],
+  ['forearm_l', 'Left forearm'],
+  ['forearm_r', 'Right forearm'],
+  ['hand_l', 'Left hand'],
+  ['hand_r', 'Right hand'],
+  ['thigh_l', 'Left thigh'],
+  ['thigh_r', 'Right thigh'],
+  ['shin_l', 'Left shin'],
+  ['shin_r', 'Right shin'],
+  ['foot_l', 'Left foot'],
+  ['foot_r', 'Right foot'],
+];
+
+/** One number on a layer, set on both sides where the layer has sides: [key, label, layer, path inside a side or
+ * the layer, default, min, max]. */
+const LAYER_FIELDS: [string, string, string, string[], number, number, number][] = [
+  ['breast_projection', 'Breast projection mm', 'breasts', ['projection_mm'], 0, -40, 60],
+  ['breast_lift', 'Breast lift mm', 'breasts', ['lift_mm'], 0, -40, 40],
+  ['glute_projection', 'Glute projection mm', 'glutes', ['projection_mm'], 0, -40, 60],
+  ['glute_lift', 'Glute lift mm', 'glutes', ['lift_mm'], 0, -40, 40],
+  ['upper_arm_width', 'Upper arm width %', 'arm_section', ['upper_arm', 'width_pct'], 100, 70, 140],
+  ['forearm_width', 'Forearm width %', 'arm_section', ['forearm', 'width_pct'], 100, 70, 140],
+  ['shin_crest', 'Shin crest mm', 'shin_relief', ['crest_mm'], 0, -10, 10],
+  ['calf', 'Calf mm', 'shin_relief', ['calf_mm'], 0, -20, 30],
+  ['spine_groove', 'Spine groove mm', 'back_surface', ['spine_groove_mm'], 0, -10, 15],
+  ['scapula', 'Shoulder blades mm', 'back_surface', ['scapula_mm'], 0, -10, 15],
+  ['lumbar', 'Lumbar hollow mm', 'back_surface', ['lumbar_mm'], 0, -15, 20],
+  ['arch', 'Foot arch mm', 'foot_profile', ['arch_mm'], 0, -10, 15],
+];
+const SIDED = new Set(['breasts', 'glutes', 'arm_section', 'shin_relief', 'foot_profile']);
+
+const REGIONS: [string, string][] = [
+  ['all', 'Whole body'],
+  ['head', 'Head'],
+  ['torso', 'Torso'],
+  ['arms', 'Arms'],
+  ['legs', 'Legs'],
+];
+
+type Json = Record<string, any>;
 type Point = [number, number, number];
 
 interface Measured {
@@ -133,6 +183,23 @@ export interface CharacterHost {
   active(): ObjectSummary | undefined;
   projector(): (p: Point) => [number, number] | null;
   save(blob: Blob, name: string): void;
+  objects(): ObjectSummary[];
+}
+
+const SVG = 'http://www.w3.org/2000/svg';
+/** The radial pad's corners in its 160 by 140 box: the character, donor A, donor B. */
+const CORNERS: [number, number][] = [[80, 12], [12, 128], [148, 128]];
+
+function barycentric(x: number, y: number): [number, number, number] {
+  const [[ax, ay], [bx, by], [cx, cy]] = CORNERS;
+  const d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+  let a = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / d;
+  let b = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / d;
+  a = Math.max(0, a);
+  b = Math.max(0, b);
+  let c = Math.max(0, 1 - a - b);
+  const s = a + b + c;
+  return [a / s, b / s, c / s];
 }
 
 /** The Character section: base, add, the body pack, the 30 sliders in their five groups, reset, the FormFabric
@@ -149,7 +216,18 @@ export class CharacterPanel {
   private busy = false;
   private shownFor = '';
 
-  private host: CharacterHost = { run: async () => undefined, note: () => undefined, active: () => undefined, projector: () => () => null, save: () => undefined };
+  private host: CharacterHost = { run: async () => undefined, note: () => undefined, active: () => undefined, projector: () => () => null, save: () => undefined, objects: () => [] };
+  private readonly segment: HTMLSelectElement;
+  private readonly segmentScale: HTMLInputElement[] = [];
+  private readonly layerInputs = new Map<string, HTMLInputElement>();
+  private readonly keepHeight: HTMLInputElement;
+  private readonly region: HTMLSelectElement;
+  private readonly donorPick: HTMLSelectElement[] = [];
+  private readonly padDot: SVGCircleElement;
+  private readonly needCharacterInputs: (HTMLInputElement | HTMLSelectElement)[] = [];
+  private layers: Json = {};
+  /** Pad weights per region for the character, donor A and donor B. */
+  private pad: Record<string, [number, number, number]> = {};
   private readonly tapeRows = new Map<string, { value: HTMLInputElement; pin: HTMLInputElement }>();
   private readonly fatRange: HTMLInputElement;
   private readonly fatValue: HTMLSpanElement;
@@ -251,6 +329,184 @@ export class CharacterPanel {
     this.needMeasured.push(clear, csv);
     measureGrid.append(clear, csv);
     this.nodes.push(measureGrid);
+
+    this.nodes.push(el('div', 'char-group', 'Body layers'));
+    this.segment = el('select');
+    this.segment.setAttribute('aria-label', 'Segment');
+    for (const [value, text] of SEGMENTS) {
+      const option = el('option', '', text);
+      option.value = value;
+      this.segment.append(option);
+    }
+    this.segment.addEventListener('change', () => this.paintLayers());
+    this.nodes.push(this.row('Segment', this.segment));
+    for (const [key, label] of [['length_pct', 'Length %'], ['width_pct', 'Width %'], ['depth_pct', 'Depth %']]) {
+      const n = this.number(label, '100', '50', '160', '1');
+      n.addEventListener('change', () => {
+        const seg = this.segment.value;
+        const segments = { ...(this.layers.proportions?.segments ?? {}) };
+        segments[seg] = { ...(segments[seg] ?? {}), [key]: Number(n.value) };
+        void this.sendLayers({ proportions: { ...(this.layers.proportions ?? {}), segments } });
+      });
+      this.segmentScale.push(n);
+      this.nodes.push(this.row(label, n));
+    }
+    for (const [key, label, layer, path, def, min, max] of LAYER_FIELDS) {
+      const n = this.number(label, String(def), String(min), String(max), '0.5');
+      n.addEventListener('change', () => {
+        const value = Number(n.value);
+        if (!Number.isFinite(value)) return;
+        const set = (into: Json): Json => {
+          const out = { ...into };
+          if (path.length === 2) out[path[0]] = { ...(out[path[0]] ?? {}), [path[1]]: value };
+          else out[path[0]] = value;
+          return out;
+        };
+        const own: Json = this.layers[layer] ?? {};
+        void this.sendLayers({ [layer]: SIDED.has(layer) ? { left: set(own.left ?? {}), right: set(own.right ?? {}) } : set(own) });
+      });
+      this.layerInputs.set(key, n);
+      this.nodes.push(this.row(label, n));
+    }
+    this.keepHeight = el('input');
+    this.keepHeight.type = 'checkbox';
+    this.keepHeight.setAttribute('aria-label', 'Keep height');
+    this.keepHeight.addEventListener('change', () => void this.sendLayers({ keep_height: this.keepHeight.checked }));
+    this.needCharacterInputs.push(this.keepHeight);
+    this.nodes.push(this.row('Keep height', this.keepHeight));
+    const layerGrid = el('div', 'add-grid two');
+    const resetLayers = this.button(el('button', 'btn', 'Reset Layers'), () => void this.onCharacter((id) => this.host.run('edit_body_layers', { id, reset: true })));
+    this.needCharacter.push(resetLayers);
+    layerGrid.append(resetLayers);
+    this.nodes.push(layerGrid);
+
+    this.nodes.push(el('div', 'char-group', 'Body blend'));
+    this.region = el('select');
+    this.region.setAttribute('aria-label', 'Region');
+    for (const [value, text] of REGIONS) {
+      const option = el('option', '', text);
+      option.value = value;
+      this.region.append(option);
+    }
+    this.region.addEventListener('change', () => this.paintPad());
+    this.nodes.push(this.row('Region', this.region));
+    for (const label of ['Donor A', 'Donor B']) {
+      const pick = el('select');
+      pick.setAttribute('aria-label', label);
+      pick.append(Object.assign(el('option', '', 'None'), { value: '' }));
+      this.donorPick.push(pick);
+      this.needCharacterInputs.push(pick);
+      this.nodes.push(this.row(label, pick));
+    }
+    const padBox = el('div', 'char-pad');
+    const svg = document.createElementNS(SVG, 'svg');
+    svg.setAttribute('viewBox', '0 0 160 140');
+    svg.setAttribute('aria-label', 'Body blend');
+    const tri = document.createElementNS(SVG, 'path');
+    tri.setAttribute('class', 'char-pad-area');
+    tri.setAttribute('d', `M${CORNERS.map((c) => c.join(',')).join('L')}Z`);
+    this.padDot = document.createElementNS(SVG, 'circle');
+    this.padDot.setAttribute('class', 'char-pad-dot');
+    this.padDot.setAttribute('r', '6');
+    svg.append(tri, this.padDot);
+    const labels = el('div', 'char-pad-labels');
+    labels.append(el('span', 'top', 'This body'), el('span', 'left', 'Donor A'), el('span', 'right', 'Donor B'));
+    padBox.append(svg, labels);
+    let dragging = false;
+    const place = (e: PointerEvent): [number, number, number] => {
+      const r = svg.getBoundingClientRect();
+      const w = barycentric(((e.clientX - r.left) / r.width) * 160, ((e.clientY - r.top) / r.height) * 140);
+      this.putDot(w);
+      return w;
+    };
+    svg.addEventListener('pointerdown', (e) => {
+      if (!this.host.active()?.character || this.donorPick.every((p) => p.value === '')) return;
+      dragging = true;
+      svg.setPointerCapture(e.pointerId);
+      place(e);
+    });
+    svg.addEventListener('pointermove', (e) => {
+      if (dragging) place(e);
+    });
+    svg.addEventListener('pointerup', (e) => {
+      if (!dragging) return;
+      dragging = false;
+      const w = place(e);
+      for (const r of this.region.value === 'all' ? ['head', 'torso', 'arms', 'legs'] : [this.region.value]) this.pad[r] = w;
+      void this.sendBlend();
+    });
+    this.nodes.push(padBox);
+    const blendGrid = el('div', 'add-grid two');
+    const clearBlend = this.button(el('button', 'btn', 'Clear Blend'), () => void this.onCharacter((id) => this.host.run('blend_bodies', { id, clear: true })));
+    this.needCharacter.push(clearBlend);
+    blendGrid.append(clearBlend);
+    this.nodes.push(blendGrid);
+  }
+
+  private row(label: string, control: HTMLInputElement | HTMLSelectElement): HTMLLabelElement {
+    const row = el('label', 'field');
+    row.append(el('span', '', label), control);
+    return row;
+  }
+
+  private number(label: string, value: string, min: string, max: string, step: string): HTMLInputElement {
+    const n = el('input');
+    Object.assign(n, { type: 'number', value, min, max, step, disabled: true });
+    n.setAttribute('aria-label', label);
+    this.needCharacterInputs.push(n);
+    return n;
+  }
+
+  private async sendLayers(layers: Json): Promise<void> {
+    await this.onCharacter((id) => this.host.run('edit_body_layers', { id, layers }));
+  }
+
+  private async sendBlend(): Promise<void> {
+    const regions = ['head', 'torso', 'arms', 'legs'];
+    const weight = (k: number): Json => Object.fromEntries(regions.map((r) => [r, (this.pad[r] ?? [1, 0, 0])[k]]));
+    const donors = this.donorPick.map((p, k) => ({ id: Number(p.value), weight: weight(k + 1) })).filter((d) => d.id > 0);
+    if (!donors.length) return;
+    await this.onCharacter((id) => this.host.run('blend_bodies', { id, donors, self: weight(0) }));
+  }
+
+  private putDot(w: [number, number, number]): void {
+    const x = CORNERS.reduce((s, c, k) => s + c[0] * w[k], 0);
+    const y = CORNERS.reduce((s, c, k) => s + c[1] * w[k], 0);
+    setAttr(this.padDot, 'cx', x.toFixed(1));
+    setAttr(this.padDot, 'cy', y.toFixed(1));
+  }
+
+  private paintPad(): void {
+    const r = this.region.value === 'all' ? 'torso' : this.region.value;
+    this.putDot(this.pad[r] ?? [1, 0, 0]);
+  }
+
+  /** Writes the active character's layers into the inputs; a field the person is typing in keeps its text. */
+  private paintLayers(): void {
+    const put = (n: HTMLInputElement, v: unknown, def: number): void => {
+      const text = String(typeof v === 'number' ? v : def);
+      if (n.value !== text && document.activeElement !== n) n.value = text;
+    };
+    const seg: Json = this.layers.proportions?.segments?.[this.segment.value] ?? {};
+    ['length_pct', 'width_pct', 'depth_pct'].forEach((k, i) => put(this.segmentScale[i], seg[k], 100));
+    for (const [key, , layer, path, def] of LAYER_FIELDS) {
+      const own: Json = (SIDED.has(layer) ? this.layers[layer]?.left : this.layers[layer]) ?? {};
+      put(this.layerInputs.get(key)!, path.length === 2 ? own[path[0]]?.[path[1]] : own[path[0]], def);
+    }
+    this.keepHeight.checked = !!this.layers.keep_height;
+  }
+
+  /** The donor lists: the other Characters on the active one's base, rewritten only when they change. */
+  private paintDonors(o: ObjectSummary | undefined): void {
+    const others = o?.character ? this.host.objects().filter((x) => x.id !== o.id && x.character?.base === o.character?.base) : [];
+    const key = others.map((x) => `${x.id}:${x.name}`).join('\n');
+    for (const pick of this.donorPick) {
+      if (pick.dataset.key === key) continue;
+      const keep = pick.value;
+      pick.replaceChildren(Object.assign(el('option', '', 'None'), { value: '' }), ...others.map((x) => Object.assign(el('option', '', x.name), { value: String(x.id) })));
+      pick.value = others.some((x) => String(x.id) === keep) ? keep : '';
+      pick.dataset.key = key;
+    }
   }
 
   /** Draws the active character's tapes over the view while Show tapes is on, one path, attributes only. */
@@ -374,15 +630,30 @@ export class CharacterPanel {
     const o = this.host.active();
     const on = !!o?.character && o.character.fits && this.installed === true;
     for (const b of this.needCharacter) b.disabled = !o?.character;
+    this.paintDonors(o);
     const key = on && o ? `${o.id}:${o.revision}` : '';
     if (key !== this.shownFor) {
       this.shownFor = key;
       let values: Record<string, number> = {};
+      this.layers = {};
+      this.pad = {};
       if (on && o) {
-        const reply = await dispatch<{ sliders: Record<string, number> | null }>('get_character', { id: o.id });
+        const reply = await dispatch<{ sliders: Record<string, number> | null; layers: Json | null; blend: { self: Json; donors: { weights: Json }[] } | null }>('get_character', { id: o.id });
         if (this.shownFor !== key) return;
         values = (reply.ok && reply.result.sliders) || {};
+        this.layers = (reply.ok && reply.result.layers) || {};
+        const blend = reply.ok ? reply.result.blend : null;
+        if (blend) {
+          for (const r of ['head', 'torso', 'arms', 'legs']) {
+            const w: [number, number, number] = [blend.self[r] ?? 0, blend.donors[0]?.weights[r] ?? 0, blend.donors[1]?.weights[r] ?? 0];
+            const s = w[0] + w[1] + w[2] || 1;
+            this.pad[r] = [w[0] / s, w[1] / s, w[2] / s];
+          }
+        }
       }
+      this.paintLayers();
+      this.paintPad();
+      for (const n of this.needCharacterInputs) n.disabled = !on;
       for (const { range, value, control } of this.inputs.values()) {
         const v = String(Math.round(values[control.id] ?? control.default));
         if (range.value !== v) range.value = v;

@@ -205,6 +205,14 @@ button { font: inherit; color: inherit; }
 .field.char-slider { grid-template-columns: 1fr 96px 36px; height: 24px; }
 .field.char-slider .char-value { justify-self: end; font: 12px var(--font-mono); color: var(--text-primary); }
 .field.char-tape { grid-template-columns: 1fr 72px 20px; height: 26px; }
+.char-pad { position: relative; width: 192px; height: 168px; margin: var(--space-2) auto 0; }
+.char-pad svg { position: absolute; left: 16px; top: 8px; width: 160px; height: 140px; touch-action: none; cursor: crosshair; }
+.char-pad-area { fill: var(--bg-tertiary); stroke: var(--border-color); stroke-width: 1; }
+.char-pad-dot { fill: var(--accent-color); stroke: var(--text-primary); stroke-width: 1.5; }
+.char-pad-labels span { position: absolute; font-size: 11px; color: var(--text-secondary); white-space: nowrap; }
+.char-pad-labels .top { left: 50%; top: -6px; transform: translateX(-50%); }
+.char-pad-labels .left { left: 0; bottom: 0; }
+.char-pad-labels .right { right: 0; bottom: 0; }
 
 .status { grid-area: status; position: relative; z-index: var(--z-chrome); display: flex; align-items: center; gap: var(--space-4); padding-inline: var(--space-3); background: var(--bg-secondary); border-top: 1px solid var(--border-color); color: var(--text-secondary); font: 11px/1 var(--font-mono); font-variant-numeric: tabular-nums; }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--text-muted); margin-right: var(--space-2); vertical-align: 0; }

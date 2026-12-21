@@ -2175,7 +2175,7 @@ class SceneView {
       this.drawSkeleton();
       this.viewport.invalidate();
     });
-    shell.character.attach({ run: (name, args) => this.run(name, args), note: (text) => this.note(text), active: () => this.activeObject(), projector: () => this.projector(), save: (blob, name) => saveBlob(blob, name) });
+    shell.character.attach({ run: (name, args) => this.run(name, args), note: (text) => this.note(text), active: () => this.activeObject(), projector: () => this.projector(), save: (blob, name) => saveBlob(blob, name), objects: () => this.scene.objects });
     shell.rigSkinning.addEventListener('change', () => {
       const id = this.scene.active;
       if (id !== null) void this.run('set_skinning', { id, mode: shell.rigSkinning.value });

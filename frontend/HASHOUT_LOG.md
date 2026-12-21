@@ -1868,3 +1868,13 @@ The engine's eleven rig commands reach the window through the catalogue like eve
 2. The tapes over the view are one SVG path in the stage overlay, redrawn each frame from body_measurements' polylines through the view's own projector, hidden by attribute when off: nothing is added or removed.
 3. Export CSV saves the reading's CSV text through the window's own download, so it works in the browser engine too; agents use export_measurements with a path.
 
+## formsculpt 1.47.0 · body layers and the blend pad
+
+### ui/character-panel.ts LAYER_FIELDS, paintLayers, sendLayers, paintDonors, the radial pad · layers and blend in the section
+- refers-to: frontend/src/ui/character-panel.ts :: SEGMENTS, LAYER_FIELDS, SIDED, REGIONS, CORNERS, barycentric, paintLayers, sendLayers, sendBlend, paintDonors, paintPad, putDot, CharacterHost.objects; frontend/src/styles/shell.css :: .char-pad*; frontend/src/app.ts :: attach (objects)
+- kind: rationale
+- logged: v1.47.0 · 2026-12-20
+1. The window shows the layer values people reach for most (a segment's length, width and depth, breast and glute projection and lift, arm widths, shin crest and calf, spine groove, shoulder blades, lumbar hollow, foot arch, keep height), each a number set on both sides at once; every other layer value is reachable through edit_body_layers. A change sends the whole layer it belongs to, built over the layer as get_character last gave it, so values set elsewhere (spread, a contour) are kept.
+2. The radial pad is a fixed 160 by 140 SVG with the character at the top corner and donors A and B below; a press drags the dot, and the release turns its place into barycentric weights for the chosen region (or all four) and sends one blend_bodies. The dot is placed from the stored weights when a character is picked, and the donor lists are rewritten only when the other Characters on that base change.
+3. Nothing moves: every row, the pad and its labels exist from the first paint; enabled states and values change in place.
+
