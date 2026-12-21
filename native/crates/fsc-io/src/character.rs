@@ -1,11 +1,24 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use fsc_core::character::Donor;
 use fsc_core::Character;
 use serde_json::{json, Value};
 
 pub fn character_json(c: &Character) -> Value {
-    json!({"base": c.base, "sliders": c.sliders, "pins": c.pins, "fat": c.fat})
+    let layers: Value = serde_json::from_str(&c.layers).unwrap_or(Value::Null);
+    let blend: Vec<Value> = c.blend.iter().map(|d| json!({"name": d.name, "sliders": d.sliders, "weights": d.weights})).collect();
+    json!({"base": c.base, "sliders": c.sliders, "pins": c.pins, "fat": c.fat, "layers": layers, "blend": blend, "blend_self": c.blend_self})
+}
+
+fn weights(v: &Value) -> [f32; 4] {
+    let mut w = [1.0; 4];
+    if let Some(a) = v.as_array().filter(|a| a.len() == 4) {
+        for (o, x) in w.iter_mut().zip(a) {
+            *o = x.as_f64().filter(|f| f.is_finite() && *f >= 0.0).unwrap_or(0.0) as f32;
+        }
+    }
+    w
 }
 
 fn numbers(v: &Value) -> BTreeMap<String, f32> {
@@ -23,5 +36,10 @@ fn numbers(v: &Value) -> BTreeMap<String, f32> {
 pub fn character_from(v: &Value, body: Vec<[f32; 3]>) -> Result<Character, String> {
     let base = v["base"].as_str().filter(|b| fsc_core::character::BASES.iter().any(|(n, _)| n == b)).ok_or("a character names no base this version knows")?;
     let fat = v["fat"].as_f64().filter(|f| f.is_finite()).unwrap_or(0.0) as f32;
-    Ok(Character { base: base.to_string(), sliders: numbers(&v["sliders"]), pins: numbers(&v["pins"]), fat, body: Arc::new(body) })
+    let layers = if v["layers"].is_object() { v["layers"].to_string() } else { String::new() };
+    let blend = v["blend"]
+        .as_array()
+        .map(|a| a.iter().take(8).map(|d| Donor { name: d["name"].as_str().unwrap_or("Donor").chars().take(120).collect(), sliders: numbers(&d["sliders"]), weights: weights(&d["weights"]) }).collect())
+        .unwrap_or_default();
+    Ok(Character { base: base.to_string(), sliders: numbers(&v["sliders"]), pins: numbers(&v["pins"]), fat, layers, blend, blend_self: weights(&v["blend_self"]), body: Arc::new(body) })
 }

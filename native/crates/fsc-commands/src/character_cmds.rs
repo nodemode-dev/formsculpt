@@ -6,10 +6,11 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use frg_body::{BodyModel, Options, Pose, Shape, SliderTable, SliderValues};
+use frg_body::{BodyModel, Options, Pose, RegionWeights, Shape, SliderTable, SliderValues};
+use frg_layers::Layers;
 use frg_measure::{FatOptions, Measurer, SolveOptions};
 use fsc_core::{Character, Mesh, Object, ObjectId, Rig, RigJoint, Skin, Xform};
-use glam::{Mat4, Quat, Vec3};
+use glam::{Mat4, Vec3};
 use serde_json::{json, Value};
 
 use crate::history::Edit;
@@ -167,12 +168,45 @@ pub(crate) struct Shaped {
     pub fit: Value,
     /// The sliders' shape the tapes are resolved on.
     pub prior: Shape,
+    pub layers: String,
+}
+
+fn region_weights(w: [f32; 4]) -> RegionWeights {
+    RegionWeights { head: w[0], torso: w[1], arms: w[2], legs: w[3] }
+}
+
+/// The edit layers a Character keeps as JSON, checked; None when there are none or they change nothing.
+fn layers_of(text: &str) -> Result<Option<Layers>, CommandError> {
+    if text.is_empty() {
+        return Ok(None);
+    }
+    let layers: Layers = serde_json::from_str(text).map_err(|e| bad(format!("the edit layers are not readable: {e}")))?;
+    layers.check().map_err(bad)?;
+    Ok((layers != Layers::default()).then_some(layers))
 }
 
 pub(crate) fn shaped(m: &BodyModel, t: &SliderTable, c: &Character) -> Result<Shaped, CommandError> {
-    let body = t.apply(m, &SliderValues { values: c.sliders.clone() }).map_err(failed)?;
-    let (mut shape, mut height_m) = (body.shape.clone(), body.height_m);
+    let mut body = t.apply(m, &SliderValues { values: c.sliders.clone() }).map_err(failed)?;
     let mut fit = json!({});
+    // A blend mixes the character's own slider body with its donors by region (frg-body projects the mix back onto
+    // the model's values); the height is the donors' heights weighted by their mean region weight.
+    if !c.blend.is_empty() {
+        let mut donors = vec![(body.shape.clone(), region_weights(c.blend_self), body.height_m)];
+        for d in &c.blend {
+            let b = t.apply(m, &SliderValues { values: d.sliders.clone() }).map_err(failed)?;
+            donors.push((b.shape, region_weights(d.weights), b.height_m));
+        }
+        let mix: Vec<(Shape, RegionWeights)> = donors.iter().map(|(s, w, _)| (s.clone(), *w)).collect();
+        let blended = m.blend(&mix).map_err(failed)?;
+        let share = |w: &RegionWeights| (w.head + w.torso + w.arms + w.legs) / 4.0;
+        let total: f32 = donors.iter().map(|(_, w, _)| share(w)).sum();
+        if total > 0.0 {
+            body.height_m = donors.iter().map(|(_, w, h)| share(w) * h).sum::<f32>() / total;
+        }
+        fit["blend"] = json!({"rms_mm": blended.rms_mm, "max_mm": blended.max_mm});
+        body.shape = blended.shape;
+    }
+    let (mut shape, mut height_m) = (body.shape.clone(), body.height_m);
     // One set of tapes, resolved on the sliders' own body, measures the pins, the fat adjustment's held tapes and
     // the readings, so a pinned value reads back as the value it was pinned to.
     let measurer = Measurer::new(m, &body.shape).map_err(failed)?;
@@ -191,39 +225,33 @@ pub(crate) fn shaped(m: &BodyModel, t: &SliderTable, c: &Character) -> Result<Sh
         shape = adjusted.shape;
         height_m = adjusted.height_m;
     }
-    Ok(Shaped { shape, height_m, age_years: body.age_years, limited: body.limited, fit, prior: body.shape })
+    Ok(Shaped { shape, height_m, age_years: body.age_years, limited: body.limited, fit, prior: body.shape, layers: c.layers.clone() })
 }
 
 pub(crate) fn make(m: &BodyModel, sh: &Shaped, k: f32) -> Result<Made, CommandError> {
     let opts = Options { height_m: Some(sh.height_m), ..Default::default() };
-    let ev = m.evaluate(&sh.shape, &Pose::default(), &opts).map_err(failed)?;
-    let doc = m.rigged(&sh.shape, &opts).map_err(failed)?;
-    let mut positions: Vec<[f32; 3]> = ev.positions.iter().map(|p| [p[0] * k, p[1] * k, p[2] * k]).collect();
-    // The rigged document's vertices are where its skeleton was placed; the welded body takes them, so the joints sit
-    // exactly where they bind.
-    if let Some(mesh) = doc.meshes.first() {
-        for (r, &(v, _)) in m.seam_map().iter().enumerate() {
-            if let (Some(p), Some(out)) = (mesh.positions.get(r), positions.get_mut(v as usize)) {
-                *out = [p[0] * k, p[1] * k, p[2] * k];
-            }
+    let ev = match layers_of(&sh.layers)? {
+        Some(layers) => {
+            let applied = layers.apply(m, &sh.shape, &opts).map_err(failed)?;
+            m.evaluate_layered(&sh.shape, &Pose::default(), &opts, &applied.offsets, &applied.joints).map_err(failed)?
         }
-    }
+        None => m.evaluate(&sh.shape, &Pose::default(), &opts).map_err(failed)?,
+    };
+    let positions: Vec<[f32; 3]> = ev.positions.iter().map(|p| [p[0] * k, p[1] * k, p[2] * k]).collect();
     let rm = m.render_mesh(&ev);
     let uvs = if rm.indices.len() == ev.indices.len() { rm.indices.iter().map(|&i| rm.uvs[i as usize]).collect() } else { Vec::new() };
-    let skel = doc.skeleton.as_ref().ok_or_else(|| failed("the body has no skeleton"))?;
-    let mut joints: Vec<RigJoint> = skel
-        .joints
-        .iter()
-        .enumerate()
-        .map(|(i, j)| {
-            let n = &doc.nodes[j.node];
-            let s = n.scale[0];
-            RigJoint {
-                name: j.name.clone(),
-                parent: m.parents.get(i).copied().flatten().map(|p| p as u16),
-                rest: Xform { t: (Vec3::from(n.translation) * k).to_array(), r: Quat::from_array(n.rotation).normalize().to_array(), s: [s; 3] },
-                inverse_bind: Mat4::IDENTITY.to_cols_array(),
-            }
+    // The skeleton is the evaluation's own (moved by any layers), so the joints sit where the body was built round
+    // them; each rest local is the joint's world matrix in its parent's, with translations in scene units.
+    if ev.joints.len() != m.joints.len() {
+        return Err(failed("the body's evaluation has no skeleton"));
+    }
+    let mut joints: Vec<RigJoint> = (0..m.joints.len())
+        .map(|i| {
+            let parent = m.parents.get(i).copied().flatten();
+            let local = parent.map_or(ev.joints[i], |p| ev.joints[p].inverse() * ev.joints[i]);
+            let mut rest = Xform::from_matrix(local);
+            rest.t = (Vec3::from(rest.t) * k).to_array();
+            RigJoint { name: m.joints[i].clone(), parent: parent.map(|p| p as u16), rest, inverse_bind: Mat4::IDENTITY.to_cols_array() }
         })
         .collect();
     let probe = Rig::new(joints.clone(), Vec::new());
@@ -552,6 +580,101 @@ pub(crate) fn fat(s: &mut Session, args: &Value) -> Result<Value, CommandError> 
     reshape(s, id, "Adjust Fat", |c| c.fat = next.clamp(-2.0, 2.0))
 }
 
+pub(crate) fn layers_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "id": {"type": "integer", "minimum": 1, "description": "Character object id; the active object when omitted."},
+            "layers": {"type": "object", "description": "Edit layers merged over the character's own by top-level key, in bind space so they survive posing and re-shaping: proportions {segments: {pelvis|abdomen|chest|neck|head|clavicle_l|clavicle_r|upper_arm_l|upper_arm_r|forearm_l|forearm_r|hand_l|hand_r|thigh_l|thigh_r|shin_l|shin_r|foot_l|foot_r: {length_pct, width_pct, depth_pct}}, landmarks: [{segment, end, shift_mm: [x,y,z], radius_mm}]}; contours [{segment, samples (mm out from the axis every 2 cm), facing: all|front|back|outer|inner}]; arm_section {left, right: {upper_arm, forearm: {width_pct, depth_pct}}}; shin_relief {left, right: {crest_mm, calf_mm, calf_height, calf_balance}}; back_surface {spine_groove_mm, scapula_mm, lumbar_mm, erector_mm}; foot_profile {left, right: {arch_mm, instep_mm, heel_width_pct, ball_width_pct}}; breasts and glutes {left, right: {projection_mm, lift_mm, spread_mm, radius_mm, upper_pole, centre_mm: [u,v], fold_mm}}; keep_height."},
+            "reset": {"type": "boolean", "default": false, "description": "Remove every edit layer first."}
+        },
+        "required": [],
+        "additionalProperties": false
+    })
+}
+
+/// Sets a Character's edit layers: the given top-level layers replace its own, checked by frg-layers before the
+/// body is evaluated again.
+pub(crate) fn set_layers(s: &mut Session, args: &Value) -> Result<Value, CommandError> {
+    let id = target(s, args)?;
+    let own = character_of(s.scene.get(id).expect("checked"))?.layers.clone();
+    let mut merged: serde_json::Map<String, Value> = if args.get("reset").and_then(Value::as_bool).unwrap_or(false) || own.is_empty() {
+        serde_json::Map::new()
+    } else {
+        serde_json::from_str(&own).unwrap_or_default()
+    };
+    if let Some(v) = args.get("layers").filter(|v| !v.is_null()) {
+        let map = v.as_object().ok_or_else(|| bad("layers is an object of layer name to its settings"))?;
+        for (k, x) in map {
+            merged.insert(k.clone(), x.clone());
+        }
+    }
+    let text = Value::Object(merged).to_string();
+    let parsed = layers_of(&text)?;
+    let text = if parsed.is_some() { text } else { String::new() };
+    let mut reply = reshape(s, id, "Edit Layers", |c| c.layers = text.clone())?;
+    reply["layers"] = serde_json::from_str(&text).unwrap_or(Value::Null);
+    Ok(reply)
+}
+
+pub(crate) fn blend_schema() -> Value {
+    let region = json!({"oneOf": [{"type": "number", "minimum": 0}, {"type": "object", "properties": {"head": {"type": "number", "minimum": 0}, "torso": {"type": "number", "minimum": 0}, "arms": {"type": "number", "minimum": 0}, "legs": {"type": "number", "minimum": 0}}, "additionalProperties": false}]});
+    json!({
+        "type": "object",
+        "properties": {
+            "id": {"type": "integer", "minimum": 1, "description": "Character object id; the active object when omitted."},
+            "donors": {"type": "array", "maxItems": 4, "items": {"type": "object", "properties": {"id": {"type": "integer", "minimum": 1}, "weight": region}, "required": ["id"], "additionalProperties": false}, "description": "Other Characters on the same base to mix in, each with a weight (one number, or per region: head, torso, arms, legs). Their slider values are taken now; later changes to them do not follow."},
+            "self": region,
+            "clear": {"type": "boolean", "default": false, "description": "Remove the blend: the body is its own sliders again."}
+        },
+        "required": [],
+        "additionalProperties": false
+    })
+}
+
+fn region_arg(v: Option<&Value>, default: f32) -> Result<[f32; 4], CommandError> {
+    let num = |x: &Value| x.as_f64().filter(|f| f.is_finite() && *f >= 0.0).map(|f| f as f32);
+    match v {
+        None | Some(Value::Null) => Ok([default; 4]),
+        Some(Value::Object(m)) => Ok(["head", "torso", "arms", "legs"].map(|r| m.get(r).and_then(num).unwrap_or(default))),
+        Some(x) => num(x).map(|w| [w; 4]).ok_or_else(|| bad("a blend weight is a number of at least 0, or one per region")),
+    }
+}
+
+/// Mixes other Characters' bodies into this one by region (the three corners of the window's radial pad are the
+/// character and two donors). One undo step.
+pub(crate) fn blend(s: &mut Session, args: &Value) -> Result<Value, CommandError> {
+    let id = target(s, args)?;
+    let base = character_of(s.scene.get(id).expect("checked"))?.base.clone();
+    if args.get("clear").and_then(Value::as_bool).unwrap_or(false) {
+        return reshape(s, id, "Body Blend", |c| {
+            c.blend.clear();
+            c.blend_self = [1.0; 4];
+        });
+    }
+    let mut donors = Vec::new();
+    for d in args.get("donors").and_then(Value::as_array).ok_or_else(|| bad("donors lists the Characters to mix in"))? {
+        let did = d.get("id").and_then(Value::as_u64).and_then(|i| ObjectId::try_from(i).ok()).ok_or_else(|| bad("each donor needs an id"))?;
+        if did == id {
+            return Err(bad("a Character is its own first donor; give its weight as self"));
+        }
+        let o = s.scene.get(did).ok_or_else(|| CommandError::new("not_found", format!("no object {did}")))?;
+        let c = o.character.as_deref().ok_or_else(|| bad(format!("object {did} is not a Character")))?;
+        if c.base != base {
+            return Err(bad(format!("object {did} is on the {} base; a blend mixes bodies of one base", c.base)));
+        }
+        donors.push(fsc_core::character::Donor { name: o.name.clone(), sliders: c.sliders.clone(), weights: region_arg(d.get("weight"), 1.0)? });
+    }
+    let own = region_arg(args.get("self"), 1.0)?;
+    if own.iter().enumerate().any(|(r, w)| w + donors.iter().map(|d| d.weights[r]).sum::<f32>() <= 0.0) {
+        return Err(bad("every region needs some weight on a donor or on the character itself"));
+    }
+    reshape(s, id, "Body Blend", |c| {
+        c.blend = donors;
+        c.blend_self = own;
+    })
+}
+
 pub(crate) fn export_schema() -> Value {
     json!({
         "type": "object",
@@ -591,7 +714,14 @@ pub(crate) fn get(s: &mut Session, args: &Value) -> Result<Value, CommandError> 
     let c = o.character.as_deref().ok_or_else(|| CommandError::new("no_character", format!("object {id} is not a Character")))?.clone();
     let fits = o.character_fits();
     let t = table(s).ok();
-    Ok(json!({"id": id, "base": c.base, "file": c.file(), "fits": fits, "stored": c.sliders, "sliders": t.map(|t| slider_state(&t, &c))}))
+    let blend: Vec<Value> = c.blend.iter().map(|d| json!({"name": d.name, "weights": {"head": d.weights[0], "torso": d.weights[1], "arms": d.weights[2], "legs": d.weights[3]}})).collect();
+    let own = c.blend_self;
+    Ok(json!({
+        "id": id, "base": c.base, "file": c.file(), "fits": fits, "stored": c.sliders, "sliders": t.map(|t| slider_state(&t, &c)),
+        "pins": c.pins, "fat": (c.fat * 1000.0).round() / 10.0,
+        "layers": serde_json::from_str::<Value>(&c.layers).unwrap_or(Value::Null),
+        "blend": if blend.is_empty() { Value::Null } else { json!({"self": {"head": own[0], "torso": own[1], "arms": own[2], "legs": own[3]}, "donors": blend}) }
+    }))
 }
 
 pub(crate) fn detach(s: &mut Session, args: &Value) -> Result<Value, CommandError> {

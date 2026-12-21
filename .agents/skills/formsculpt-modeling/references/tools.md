@@ -14,7 +14,7 @@ Generated from the engine's command registry (formsculpt 1.46.0) by `./formsculp
 - Sculpting: `sculpt_stroke`, `brush_reach`, `alpha_load`, `vdm_stamp`, `vdm_capture`
 - Files: `send_to_substance`, `substance_sync`, `save_project`, `open_project`, `import_mesh`, `export_mesh`, `bridge_send`, `bridge_sync`, `gof_send`, `link_pull`, `link_push`, `print_check`, `set_real_size`
 - Rigging: `create_rig`, `get_rig`, `delete_rig`, `auto_weights`, `paint_weights`, `smooth_weights`, `mirror_weights`, `normalize_weights`, `set_skinning`, `reset_pose`, `joint_weights`
-- Characters: `character_pack`, `list_body_controls`, `add_character`, `set_body_shape`, `get_character`, `detach_character`, `body_measurements`, `pin_measurement`, `adjust_fat`, `export_measurements`
+- Characters: `character_pack`, `list_body_controls`, `add_character`, `set_body_shape`, `get_character`, `detach_character`, `body_measurements`, `pin_measurement`, `adjust_fat`, `export_measurements`, `edit_body_layers`, `blend_bodies`
 - Masking: `mask_invert`, `mask_clear`, `mask_blur`, `mask_sharpen`, `mask_cavity`, `mask_by_color`, `mask_grow`, `mask_topology`, `mask_shape`, `mask_by_group`, `extract_mask`, `extrude_mask`, `inset_mask`
 - Face groups: `group_from_mask`, `group_from_outline`, `group_paint`, `group_auto`, `group_clear`, `hide_faces`, `hide_shape`
 - Layers: `layer_add`, `surface_noise`, `layer_select`, `layer_set_strength`, `layer_delete`, `layer_apply`, `layer_set`, `layer_offset`, `layer_bake`, `layer_extract`
@@ -1180,6 +1180,23 @@ Write a Character's tape measures to a .csv file: tape, label, group, centimetre
 - `path`: string; required; The .csv file to write: tape, label, group, centimetres and the pin, one row a tape.
 
 Note: safe to repeat.
+
+## edit_body_layers
+
+Set a Character's edit layers, merged over its own by layer (reset removes them all first): proportions (length, width and depth percent per body segment, landmark shifts in mm), contours along a segment, arm section, shin relief, back surface, foot profile, breasts and glutes, and keep_height. They are in bind space, so they survive posing and moving the sliders; a lengthened segment moves its joints. The reply gives the layers as stored. One undo step.
+
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `layers`: object; Edit layers merged over the character's own by top-level key, in bind space so they survive posing and re-shaping: proportions {segments: {pelvis|abdomen|chest|neck|head|clavicle_l|clavicle_r|upper_arm_l|upper_arm_r|forearm_l|forearm_r|hand_l|hand_r|thigh_l|thigh_r|shin_l|shin_r|foot_l|foot_r: {length_pct, width_pct, depth_pct}}, landmarks: [{segment, end, shift_mm: [x,y,z], radius_mm}]}; contours [{segment, samples (mm out from the axis every 2 cm), facing: all|front|back|outer|inner}]; arm_section {left, right: {upper_arm, forearm: {width_pct, depth_pct}}}; shin_relief {left, right: {crest_mm, calf_mm, calf_height, calf_balance}}; back_surface {spine_groove_mm, scapula_mm, lumbar_mm, erector_mm}; foot_profile {left, right: {arch_mm, instep_mm, heel_width_pct, ball_width_pct}}; breasts and glutes {left, right: {projection_mm, lift_mm, spread_mm, radius_mm, upper_pole, centre_mm: [u,v], fold_mm}}; keep_height.
+- `reset`: boolean; default false; Remove every edit layer first.
+
+## blend_bodies
+
+Mix other Characters of the same base into this one by region (head, torso, arms, legs): each donor and the character itself (self) take a weight, one number or one per region, normalised per region. The mix is projected back onto the body's own values, so the result is still a clean body; the reply gives the fit in mm. Donors' slider values are taken when the blend is made; the character's own sliders keep working on its share. clear removes the blend. One undo step.
+
+- `clear`: boolean; default false; Remove the blend: the body is its own sliders again.
+- `donors`: array of object; Other Characters on the same base to mix in, each with a weight (one number, or per region: head, torso, arms, legs). Their slider values are taken now; later changes to them do not follow.
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `self`: value
 
 ## groom_fibers
 

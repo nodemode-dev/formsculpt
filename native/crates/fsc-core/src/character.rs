@@ -19,9 +19,25 @@ pub struct Character {
     /// The fat adjustment, in units of the Body fat slider's change from 0 to 100, made with the height, the
     /// shoulder height, the neck and every pinned tape held.
     pub fat: f32,
+    /// The edit layers (proportions, contours, arm section, shin, back, foot, breasts, glutes) as frg-layers' JSON;
+    /// empty when there are none.
+    pub layers: String,
+    /// Donor bodies mixed in by region, each kept as the slider values it had when it was taken; empty when the
+    /// body is not blended. The character's own sliders are the first donor, with `blend_self` as its weights.
+    pub blend: Vec<Donor>,
+    pub blend_self: [f32; 4],
     /// The body the character evaluated to last, at rest, in scene units. What the rig's rest differs from it by is
     /// sculpted detail, carried onto the next evaluation.
     pub body: Arc<Vec<[f32; 3]>>,
+}
+
+/// One donor of a body blend: its name when taken, its slider values, and its weight in the head, torso, arms and
+/// legs.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Donor {
+    pub name: String,
+    pub sliders: BTreeMap<String, f32>,
+    pub weights: [f32; 4],
 }
 
 impl Character {

@@ -1254,3 +1254,17 @@ A Character's body is a function of its state, evaluated in one fixed order ever
 - kind: rationale
 - logged: v1.46.0 · 2026-12-20
 The tapes are read on the body the state makes (frg-measure's own surface samples on the standing rest body, at the pinned height), not on the sculpted mesh: sculpting is detail on top, and a tape crossing a sculpted bump would make a pin chase the person's own strokes. The reading carries the CSV text, so the window saves it without a second command and agents can read it inline; `export_measurements` writes the same text to a `.csv` path, and the service treats that path as a write like save_project's. `lines` adds each tape's polyline in scene units for the window's overlay. `adjust_fat` takes `amount` (added) or `value` (set) in the Body fat slider's shown units, -100 to 100 being its whole change, kept within plus or minus two of those.
+
+## formsculpt 1.47.0 · edit layers and body blend
+
+### fsc-commands character_cmds.rs make, layers_of · the skeleton is the evaluation's own
+- refers-to: native/crates/fsc-commands/src/character_cmds.rs :: make, layers_of, Shaped::layers
+- kind: rationale
+- logged: v1.47.0 · 2026-12-20
+Edit layers move joints (a lengthened thigh moves the knee), and `BodyModel::rigged` builds its skeleton from the shape alone, so from this version a Character's rig comes from the evaluation itself: `evaluate_layered` (or `evaluate` with no layers) gives every joint's world matrix with the body, and each rest local is that matrix in its parent's frame, decomposed, with its translation taken to scene units. Inverse binds still come from the rig's own rest world, so an unposed rig skins to the rest exactly, and the body and its joints can no longer disagree. The 1.45.0 seam-map copy of the rigged document's vertices is gone with `rigged`. Layers are stored as frg-layers' own JSON (serde of `Layers`), checked by `Layers::check` before any evaluation, and dropped to empty when they equal the defaults. Tape measures stay on the unlayered body: they are the sliders, pins and fat, which is what the solve fits; a layer is a deliberate edit on top.
+
+### fsc-commands character_cmds.rs shaped, blend, set_layers; fsc-core character.rs Donor · the blend as state
+- refers-to: native/crates/fsc-commands/src/character_cmds.rs :: shaped, blend, region_arg, set_layers; native/crates/fsc-core/src/character.rs :: Donor, Character::blend, Character::blend_self, Character::layers; native/crates/fsc-io/src/character.rs :: character_json, character_from
+- kind: rationale
+- logged: v1.47.0 · 2026-12-20
+A blend keeps each donor's slider values as they were when it was taken (with its name and per-region weights), not a reference to the donor object: deleting or re-shaping a donor must not change this body, and a saved project must reopen to the same body without the donors in the scene. The character's own slider body is always the first donor (`blend_self`), so its sliders keep working on its share. frg-body's `blend` mixes by region and projects back onto the model's values; the blended shape then goes through the pins and fat as the sliders' shape did, so pins hold through a blend too. Height is not part of a shape: the blended body takes the donors' heights weighted by their mean region weight, the same rule the window's pad shows.
