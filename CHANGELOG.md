@@ -2,6 +2,22 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.54.0 · 2026-12-21
+
+Photo fitting, facial and body tissue, and the stylised head.
+
+### Added
+
+- Fit Photo fits a Character's face to a front photo of a neutral face. The face is found and its landmarks read on this computer by MediaPipe's models (downloaded once, 1.5 MB); nothing is uploaded.
+- Facial tissue: 27 face muscles contract on tissue between the skin and a real skull (BodyParts3D, downloaded once, 620 KB) registered to this head; the skull's credit shows in Help, About while it is on the computer.
+- Settle Tissue lets the soft tissue of the breasts, glutes, belly, thighs and upper arms settle under gravity in the current pose, kept as sculpted detail.
+- Add Stylised Head adds a cartoon-style head with eyes in its apertures and a painted mouth.
+- For agents and scripts: `fit_photo`, `set_face_muscles`, `list_face_muscles`, `settle_body_tissue` and `add_stylised_head`; `character_pack` takes `anatomy` and `vision`.
+
+### Changed
+
+- The engine links frg-photofit, frg-tissue and frg-toon from form3d 0.14.0.
+
 ## 1.53.0 · 2026-12-21
 
 Hair dynamics, and hair to Alembic and .fgroom.

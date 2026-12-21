@@ -1,6 +1,6 @@
 # formsculpt tools
 
-Generated from the engine's command registry (formsculpt 1.53.0) by `./formsculpt agents sync`; do not edit by hand.
+Generated from the engine's command registry (formsculpt 1.54.0) by `./formsculpt agents sync`; do not edit by hand.
 
 ## Contents
 
@@ -14,7 +14,7 @@ Generated from the engine's command registry (formsculpt 1.53.0) by `./formsculp
 - Sculpting: `sculpt_stroke`, `brush_reach`, `alpha_load`, `vdm_stamp`, `vdm_capture`
 - Files: `send_to_substance`, `substance_sync`, `save_project`, `open_project`, `import_mesh`, `export_mesh`, `bridge_send`, `bridge_sync`, `gof_send`, `link_pull`, `link_push`, `print_check`, `set_real_size`
 - Rigging: `create_rig`, `get_rig`, `delete_rig`, `auto_weights`, `paint_weights`, `smooth_weights`, `mirror_weights`, `normalize_weights`, `set_skinning`, `reset_pose`, `joint_weights`
-- Characters: `character_pack`, `list_body_controls`, `add_character`, `set_body_shape`, `get_character`, `detach_character`, `body_measurements`, `pin_measurement`, `adjust_fat`, `export_measurements`, `edit_body_layers`, `blend_bodies`, `list_face_markers`, `drag_face_marker`, `face_precision`, `fair_face`, `set_expression`, `edit_jaw`, `reset_face`, `add_eyes`, `set_eye_material`, `iris_palette`, `set_gaze`, `generate_eye_motion`, `set_mouth`, `set_lips`, `export_lip_maps`, `set_brows`, `set_lashes`, `list_groom_styles`, `set_hairstyle`, `groom_hair`, `simulate_hair`, `export_hair`, `set_skin`, `set_makeup`, `export_look`
+- Characters: `character_pack`, `list_body_controls`, `add_character`, `set_body_shape`, `get_character`, `detach_character`, `body_measurements`, `pin_measurement`, `adjust_fat`, `export_measurements`, `edit_body_layers`, `blend_bodies`, `list_face_markers`, `drag_face_marker`, `face_precision`, `fair_face`, `set_expression`, `edit_jaw`, `reset_face`, `add_eyes`, `set_eye_material`, `iris_palette`, `set_gaze`, `generate_eye_motion`, `set_mouth`, `set_lips`, `export_lip_maps`, `set_brows`, `set_lashes`, `list_groom_styles`, `set_hairstyle`, `groom_hair`, `simulate_hair`, `export_hair`, `fit_photo`, `set_face_muscles`, `list_face_muscles`, `settle_body_tissue`, `add_stylised_head`, `set_skin`, `set_makeup`, `export_look`
 - Masking: `mask_invert`, `mask_clear`, `mask_blur`, `mask_sharpen`, `mask_cavity`, `mask_by_color`, `mask_grow`, `mask_topology`, `mask_shape`, `mask_by_group`, `extract_mask`, `extrude_mask`, `inset_mask`
 - Face groups: `group_from_mask`, `group_from_outline`, `group_paint`, `group_auto`, `group_clear`, `hide_faces`, `hide_shape`
 - Layers: `layer_add`, `surface_noise`, `layer_select`, `layer_set_strength`, `layer_delete`, `layer_apply`, `layer_set`, `layer_offset`, `layer_bake`, `layer_extract`
@@ -1106,7 +1106,7 @@ Note: read-only.
 The bodies Characters are made from (the form3d-bodies pack: the Momentum Human Rig, Apache-2.0, and the MPFB2 base, CC0): status says whether they are on this computer and where; download fetches them once (144 MB) through the engine service, checked against the SHA-256 the engine carries. Nothing is downloaded until this is asked for.
 
 - `action`: string (status | download); default "status"; status says whether the pack is on this computer and where; download fetches it once through the engine service, checked against the SHA-256 the engine carries.
-- `library`: string (bodies | groom); default "bodies"; bodies: the form3d-bodies pack (144 MB) Characters are made from; groom: the form3d-groom library (100 KB) of 12 brow, 8 lash and 26 hairstyles.
+- `library`: string (bodies | groom | anatomy | vision); default "bodies"; bodies: the form3d-bodies pack (144 MB) Characters are made from; groom: the form3d-groom library (100 KB) of 12 brow, 8 lash and 26 hairstyles; anatomy: the form3d-anatomy skull (620 KB, BodyParts3D, CC BY 4.0) facial tissue is built on; vision: the form3d-vision face models (1.5 MB, MediaPipe, Apache-2.0) photo fitting runs.
 
 Note: safe to repeat.
 
@@ -1423,6 +1423,50 @@ Export a Character's hair as it stands: an Alembic (.abc) archive of curves (eve
 - `path`: string; Write the file here (.abc or .fgroom); returned as base64 when omitted.
 
 Note: safe to repeat.
+
+## fit_photo
+
+Fit a Character's face to a front photograph (PNG) of a neutral face: the face found and its landmarks read by MediaPipe's models from the form3d-vision pack (run by frg-photofit's own reader, nothing leaves the computer), then the head pose and the face's own shapes fitted to them. One undo step, with the reprojection error before and after.
+
+- `focal_mm`: number; range 10 to 300; The lens's 35 mm equivalent focal length, instead of fov_deg.
+- `fov_deg`: number; default 50; range 10 to 120; The camera's vertical field of view.
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `path`: string; A PNG file on the engine's machine, instead of png_base64.
+- `png_base64`: string; A front photograph of a face with a neutral expression, as a base64 PNG.
+
+## set_face_muscles
+
+Facial tissue: contract a Character's face muscle cables (0 to 1) on frg-tissue's two-layer tissue cage over the BodyParts3D skull from the form3d-anatomy pack, registered to this head; the skin follows the tissue. One undo step.
+
+- `activations`: object; Muscle cable activations by name (list_face_muscles names the 27), merged over the face's own; 0 relaxes one.
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `reset`: boolean; default false; Relax every muscle first.
+
+## list_face_muscles
+
+The face muscle cables facial tissue can contract, and a Character's activations now.
+
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+
+Note: read-only.
+
+## settle_body_tissue
+
+Let a Character's soft tissue (breasts, glutes, belly, thighs, upper arms) settle under gravity on its current pose, by frg-tissue's implicit soft-tissue solve; the result is kept as sculpted detail. One undo step.
+
+- `gravity`: array of number; World gravity in m/s^2; [0, -9.81, 0] when omitted.
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `regions`: array of string; The regions to settle; all nine when omitted.
+- `seconds`: number; default 1; range 0.1 to 3; How long the tissue settles under gravity from the body's current pose.
+
+## add_stylised_head
+
+Add a stylised head from frg-toon (proportions in head heights, almond eye apertures, nose, ears and neck, a painted mouth), with textured eyeballs in its apertures. One undo step.
+
+- `eyes`: boolean; default true; Put textured eyeballs in the eye apertures.
+- `name`: string
+- `params`: object; frg-toon's head settings over its defaults: height_m, width, depth, jaw, chin_forward, cheek, forehead, crown, ears, neck_length, neck_radius, eyes {...}, nose {...}, mouth {...}, rings, segments.
+- `skin`: array of number; Skin colour, linear RGB.
 
 ## set_skin
 
