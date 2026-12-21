@@ -146,8 +146,8 @@ fn opening(body: &[[f32; 3]], indices: &[u32], joint: Vec3, k: f32) -> Option<Ve
     let (nx, ny) = (72usize, 48usize);
     let lo = Vec2::new(joint.x - 18.0 * mm, joint.y - 12.0 * mm);
     let mut depth = vec![f32::NEG_INFINITY; nx * ny];
-    for t in indices.chunks_exact(3) {
-        let p = [0, 1, 2].map(|c| Vec3::from(body[t[c] as usize]));
+    for t in indices.as_chunks::<3>().0 {
+        let p = t.map(|i| Vec3::from(body[i as usize]));
         if p.iter().any(|q| (q.x - joint.x).abs() > 20.0 * mm || (q.y - joint.y).abs() > 14.0 * mm || q.z < joint.z - 5.0 * mm) {
             continue;
         }
