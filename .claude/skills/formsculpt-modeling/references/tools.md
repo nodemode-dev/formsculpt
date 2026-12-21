@@ -1,6 +1,6 @@
 # formsculpt tools
 
-Generated from the engine's command registry (formsculpt 1.54.0) by `./formsculpt agents sync`; do not edit by hand.
+Generated from the engine's command registry (formsculpt 1.55.0) by `./formsculpt agents sync`; do not edit by hand.
 
 ## Contents
 
@@ -14,7 +14,7 @@ Generated from the engine's command registry (formsculpt 1.54.0) by `./formsculp
 - Sculpting: `sculpt_stroke`, `brush_reach`, `alpha_load`, `vdm_stamp`, `vdm_capture`
 - Files: `send_to_substance`, `substance_sync`, `save_project`, `open_project`, `import_mesh`, `export_mesh`, `bridge_send`, `bridge_sync`, `gof_send`, `link_pull`, `link_push`, `print_check`, `set_real_size`
 - Rigging: `create_rig`, `get_rig`, `delete_rig`, `auto_weights`, `paint_weights`, `smooth_weights`, `mirror_weights`, `normalize_weights`, `set_skinning`, `reset_pose`, `joint_weights`
-- Characters: `character_pack`, `list_body_controls`, `add_character`, `set_body_shape`, `get_character`, `detach_character`, `body_measurements`, `pin_measurement`, `adjust_fat`, `export_measurements`, `edit_body_layers`, `blend_bodies`, `list_face_markers`, `drag_face_marker`, `face_precision`, `fair_face`, `set_expression`, `edit_jaw`, `reset_face`, `add_eyes`, `set_eye_material`, `iris_palette`, `set_gaze`, `generate_eye_motion`, `set_mouth`, `set_lips`, `export_lip_maps`, `set_brows`, `set_lashes`, `list_groom_styles`, `set_hairstyle`, `groom_hair`, `simulate_hair`, `export_hair`, `fit_photo`, `set_face_muscles`, `list_face_muscles`, `settle_body_tissue`, `add_stylised_head`, `set_skin`, `set_makeup`, `export_look`
+- Characters: `character_pack`, `list_body_controls`, `add_character`, `set_body_shape`, `get_character`, `detach_character`, `body_measurements`, `pin_measurement`, `adjust_fat`, `export_measurements`, `edit_body_layers`, `blend_bodies`, `list_face_markers`, `drag_face_marker`, `face_precision`, `fair_face`, `set_expression`, `edit_jaw`, `reset_face`, `add_eyes`, `set_eye_material`, `iris_palette`, `set_gaze`, `generate_eye_motion`, `set_mouth`, `set_lips`, `export_lip_maps`, `set_brows`, `set_lashes`, `list_groom_styles`, `set_hairstyle`, `groom_hair`, `simulate_hair`, `export_hair`, `fit_photo`, `set_face_muscles`, `list_face_muscles`, `settle_body_tissue`, `add_stylised_head`, `dna_warning`, `inspect_dna`, `import_dna`, `export_dna`, `set_skin`, `set_makeup`, `export_look`
 - Masking: `mask_invert`, `mask_clear`, `mask_blur`, `mask_sharpen`, `mask_cavity`, `mask_by_color`, `mask_grow`, `mask_topology`, `mask_shape`, `mask_by_group`, `extract_mask`, `extrude_mask`, `inset_mask`
 - Face groups: `group_from_mask`, `group_from_outline`, `group_paint`, `group_auto`, `group_clear`, `hide_faces`, `hide_shape`
 - Layers: `layer_add`, `surface_noise`, `layer_select`, `layer_set_strength`, `layer_delete`, `layer_apply`, `layer_set`, `layer_offset`, `layer_bake`, `layer_extract`
@@ -1467,6 +1467,46 @@ Add a stylised head from frg-toon (proportions in head heights, almond eye apert
 - `name`: string
 - `params`: object; frg-toon's head settings over its defaults: height_m, width, depth, jaw, chin_forward, cheek, forehead, crown, ears, neck_length, neck_radius, eyes {...}, nose {...}, mouth {...}, rings, segments.
 - `skin`: array of number; Skin colour, linear RGB.
+
+## dna_warning
+
+The warning to show the person, word for word, before each bring-your-own MetaHuman import or DNA export. Every DNA command needs the text they accepted, passed as accepted_warning, each time.
+
+- `export`: boolean; default false; The export warning instead of the import warning.
+
+Note: read-only.
+
+## inspect_dna
+
+List what a DNA file the person chose holds (its version, meshes with vertex and face counts, joints), once they accepted the import warning for it. Nothing is kept.
+
+- `accepted_warning`: string; required; The warning the person accepted for this import, word for word: You are importing files made with Epic Games' MetaHuman. Their use is governed by Epic's licence, not ours. You are responsible for having the right to use them, and for anything you make or share with them. Nothing from these files is included in or sent by this app.
+- `dna_base64`: string; The DNA file's bytes as base64, instead of path.
+- `path`: string; A DNA file the person chose, on the engine's machine.
+
+Note: read-only.
+
+## import_dna
+
+Bring meshes of a DNA file the person chose (made with Epic Games' MetaHuman, theirs to use) into the scene as sculptable objects with their texture coordinates, once they accepted the import warning for it. Nothing of the file is included in or sent by the app. One undo step.
+
+- `accepted_warning`: string; required; The warning the person accepted for this import, word for word: You are importing files made with Epic Games' MetaHuman. Their use is governed by Epic's licence, not ours. You are responsible for having the right to use them, and for anything you make or share with them. Nothing from these files is included in or sent by this app.
+- `dna_base64`: string; The DNA file's bytes as base64, instead of path.
+- `meshes`: array of ['integer', 'string']; The meshes to bring in, by index or name; the first mesh when omitted.
+- `path`: string; A DNA file the person chose, on the engine's machine.
+
+## export_dna
+
+Write an object's shape as the neutral of one mesh of a DNA template the person supplied (same vertex count and order, as a sculpted imported DNA mesh keeps), at the template's version, once they accepted the export warning for it. Joints, weights, blend shapes and the other layers stay as the template has them.
+
+- `accepted_warning`: string; required; The warning the person accepted for this export, word for word: You are exporting with templates made with Epic Games' MetaHuman. Their use is governed by Epic's licence, not ours. You are responsible for having the right to use them, and for anything you make or share with them. Nothing from these files is included in or sent by this app.
+- `id`: integer; range 1 to inf; The object whose shape becomes the template mesh's neutral; the active object when omitted.
+- `mesh`: integer; range 0 to inf; The index of the template mesh to replace (inspect_dna lists them); when omitted, the mesh the object was imported from in this session, else 0. It must have the object's vertex count.
+- `path`: string; Write the new DNA here (.dna); returned as base64 when omitted.
+- `template_base64`: string; The template's bytes as base64, instead of template_path.
+- `template_path`: string; The DNA template the person supplied, on the engine's machine.
+
+Note: safe to repeat.
 
 ## set_skin
 

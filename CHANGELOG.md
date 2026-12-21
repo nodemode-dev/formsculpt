@@ -2,6 +2,25 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.55.0 · 2026-12-21
+
+Bring your own MetaHuman.
+
+### Added
+
+- Import MetaHuman DNA brings a mesh of a DNA file you choose into the scene as an ordinary object to sculpt; Export MetaHuman DNA writes your shape into a DNA template you pick, joints and blend shapes left as the template has them.
+- Before every import and every export a warning pop-out says the files are made with Epic Games' MetaHuman, their use is governed by Epic's licence, you are responsible for having the right to use them and for what you make or share with them, and nothing from them is included in or sent by the app. Nothing happens unless you accept it, each time. The warning is in all 23 languages.
+- FormSculpt ships, downloads and links no MetaHuman files.
+- For agents and scripts: `dna_warning`, `inspect_dna`, `import_dna` and `export_dna`, each DNA call taking the accepted warning word for word.
+
+### Fixed
+
+- Agent calls to `export_hair`, `export_look`, `fit_photo` and the DNA commands now go through the file question and the private staging copy like the other file commands; `export_lip_maps` with a path is refused for agents (the strips come back without it).
+
+### Changed
+
+- The engine links frg-dna from form3d 0.14.0.
+
 ## 1.54.0 · 2026-12-21
 
 Photo fitting, facial and body tissue, and the stylised head.
