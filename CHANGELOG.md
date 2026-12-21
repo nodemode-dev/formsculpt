@@ -2,6 +2,23 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.48.0 · 2026-12-21
+
+The face: markers to drag in the viewport, precision handles, fairing, expressions and jaw edits on every Character.
+
+### Added
+
+- Edit face shows a Character's 23 face markers over the viewport. Dragging one sculpts the face through the body's own face shapes, with pinned markers held and the rest of the face kept as still as it can be; Shift moves it in depth.
+- Precision handles: Ctrl-drag on the head adds one; up to 256 handles move exactly the surface under them within their reach, solved together.
+- Face fairing smooths what was sculpted along the creases at the lids, lips and nostrils, never across them.
+- Expressions: 18 built-in expressions at any amount and 72 face controls on the Momentum Human Rig's expression shapes; jaw edits (opening, protrusion, sideways, width at the angles, angle height and the chin's projection, height and width), with expressions acting on the edited jaw.
+- The face is kept as settings on the Character, so it follows the sliders, pins, layers and blend and opens with the project.
+- For agents and scripts: `list_face_markers`, `drag_face_marker`, `face_precision`, `fair_face`, `set_expression`, `edit_jaw` and `reset_face`.
+
+### Changed
+
+- The engine links frg-facesolve (with frg-face) from form3d 0.9.0.
+
 ## 1.47.0 · 2026-12-21
 
 Body layers and body blend: edits on top of the sliders that survive posing, and bodies mixed by region on a radial pad.
