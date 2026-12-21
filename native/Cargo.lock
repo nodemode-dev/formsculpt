@@ -208,6 +208,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "frg-groom"
+version = "0.10.0"
+dependencies = [
+ "frg-body",
+ "frg-facesolve",
+ "glam 0.34.1",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "frg-layers"
 version = "0.6.0"
 dependencies = [
@@ -231,6 +242,17 @@ name = "frg-measure"
 version = "0.5.0"
 dependencies = [
  "frg-body",
+ "glam 0.34.1",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "frg-mouth"
+version = "0.9.0"
+dependencies = [
+ "frg-body",
+ "frg-facesolve",
  "glam 0.34.1",
  "serde",
  "serde_json",
@@ -266,9 +288,11 @@ dependencies = [
  "frg-drive",
  "frg-face",
  "frg-facesolve",
+ "frg-groom",
  "frg-layers",
  "frg-look",
  "frg-measure",
+ "frg-mouth",
  "frg-skin",
  "frg-weights",
  "fsc-core",

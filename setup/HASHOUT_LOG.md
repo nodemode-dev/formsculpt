@@ -61,3 +61,11 @@ The bodies are 144 MB and only a person who makes a character needs them, so unl
 - kind: rationale
 - logged: v1.49.0 · 2026-12-20
 The eyes need frg-look (form3d 0.11.0) and frg-face's eye motion; 1.50.0 to 1.54.0 need frg-mouth, frg-groom, frg-hairsim, frg-tissue, frg-photofit and frg-toon, which 0.13.0 carries, so the pin moves once more to the newest packed version and stays there until 1.55.0, which the brief pins to 0.14.0. The record is the packed one byte for byte (compared with `cmp`). The crates already linked keep their versions and behaviour (frg-body 0.5.0, frg-measure 0.5.0, frg-layers 0.6.0, frg-facesolve 0.8.0, FormRig's 0.17.1); frg-face (already built under frg-facesolve) and frg-look are added to the workspace table and to fsc-commands now. Neither brings a crates.io dependency the lock did not already have (glam, serde, serde_json), so `THIRD-PARTY-NOTICES.txt` does not change; `setup/notices.py --check` agrees.
+
+## formsculpt 1.50.0 · the groom library
+
+### form3d_data.py, engine.py _fetch_pack, character_cmds.rs record_of · a second data pack fetched on request
+- refers-to: native/form3d-groom.json; setup/form3d_data.py :: RECORDS; backend/app/services/engine.py :: _fetch_pack, dispatch; native/crates/fsc-commands/src/character_cmds.rs :: record_of, read_groom, pack; formsculpt :: usage; formsculpt.bat :: usage
+- kind: rationale
+- logged: v1.50.0 · 2026-12-20
+Brows and lashes (and, from 1.52.0, hairstyles) are styles in form3d-groom, a 100 KB data pack of `.fgroom` recipes, so they are fetched exactly like the bodies: the record is the packed one byte for byte (`cmp`), the engine carries it, `character_pack` takes `library` (bodies by default, or groom) and the service downloads the one named, `./formsculpt packs groom` does the same from a terminal and `FORM3D_GROOM_ARCHIVE` installs a local copy. Nothing is fetched before someone asks. Checked here with the packed archive through `FORM3D_GROOM_ARCHIVE` into a scratch data folder.

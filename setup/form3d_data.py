@@ -1,4 +1,4 @@
-"""./formsculpt packs [bodies]: fetches a form3d data pack against its record in native/ into the data folder's packs
+"""./formsculpt packs [bodies] [groom]: fetches a form3d data pack against its record in native/ into the data folder's packs
 folder (FSC_PACKS, or packs/ in FSC_DATA_DIR or ~/Formsculpt), the same place the engine reads it from. The window and
 agents fetch it on request through character_pack; this is the same step from the command line."""
 
@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT / "backend"))
 
 from app.services import packs  # noqa: E402
 
-RECORDS = {"bodies": ROOT / "native" / "form3d-bodies.json"}
+RECORDS = {"bodies": ROOT / "native" / "form3d-bodies.json", "groom": ROOT / "native" / "form3d-groom.json"}
 
 
 def main(argv: list[str]) -> int:
