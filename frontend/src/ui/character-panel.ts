@@ -6,6 +6,7 @@ import { PartsPanel } from './character-parts';
 import { LookPanel } from './character-look';
 import { HairPanel } from './character-hair';
 import { TissuePanel } from './character-tissue';
+import { DnaPanel } from './character-dna';
 
 /** The body sliders' English names by lowercased id (the pack's own names, Frame said as Skeletal frame because
  * the window already uses Frame for the view), shown and translated here. */
@@ -313,6 +314,7 @@ export class CharacterPanel {
   private lookState: Json | null = null;
   private readonly hair = new HairPanel();
   private readonly tissue = new TissuePanel();
+  private readonly dna = new DnaPanel();
 
   /** The scene view the section acts through, given once it exists (the shell is built first). */
   attach(host: CharacterHost): void {
@@ -322,6 +324,7 @@ export class CharacterPanel {
     this.look.attach(host);
     this.hair.attach(host);
     this.tissue.attach(host);
+    this.dna.attach(host);
   }
 
   constructor(private readonly tapeLines: SVGPathElement, private readonly markerDots: SVGPathElement) {
@@ -587,7 +590,7 @@ export class CharacterPanel {
     this.needCharacter.push(resetFace);
     faceGrid.append(resetFace);
     this.nodes.push(faceGrid);
-    this.nodes.push(...this.eyes.nodes, ...this.parts.nodes, ...this.hair.nodes, ...this.look.nodes, ...this.tissue.nodes);
+    this.nodes.push(...this.eyes.nodes, ...this.parts.nodes, ...this.hair.nodes, ...this.look.nodes, ...this.tissue.nodes, ...this.dna.nodes);
   }
 
   /** With Edit face on: a press within 8 pixels of a marker drags it (Shift: in depth), and a Ctrl-press on the
@@ -942,6 +945,7 @@ export class CharacterPanel {
     this.look.sync(o, on, this.lookState);
     this.hair.sync(on, this.partsState?.hair ?? null, this.parts.groomReady);
     await this.tissue.sync(o, on);
+    this.dna.sync(o);
     this.paintStatus();
   }
 }

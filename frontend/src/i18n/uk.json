@@ -2029,5 +2029,14 @@
  "Muscle amount": "Сила м'яза",
  "Photo and tissue": "Фото й тканини",
  "Settle Tissue": "Осадити тканини",
- "Stylised Head": "Стилізована голова"
+ "Stylised Head": "Стилізована голова",
+ "Accept": "Прийняти",
+ "DNA mesh": "Сітка DNA",
+ "DNA Warning": "Попередження DNA",
+ "Export MetaHuman DNA": "Експорт MetaHuman DNA",
+ "Import MetaHuman DNA": "Імпорт MetaHuman DNA",
+ "Inspect DNA": "Переглянути DNA",
+ "MetaHuman DNA": "MetaHuman DNA",
+ "You are exporting with templates made with Epic Games' MetaHuman. Their use is governed by Epic's licence, not ours. You are responsible for having the right to use them, and for anything you make or share with them. Nothing from these files is included in or sent by this app.": "Ви експортуєте із шаблонами, створеними в MetaHuman від Epic Games. Їх використання регулюється ліцензією Epic, а не нашою. Ви відповідаєте за наявність права на їх використання та за все, що ви створюєте або поширюєте з їх допомогою. Ніщо з цих файлів не входить до цього застосунку і не надсилається ним.",
+ "You are importing files made with Epic Games' MetaHuman. Their use is governed by Epic's licence, not ours. You are responsible for having the right to use them, and for anything you make or share with them. Nothing from these files is included in or sent by this app.": "Ви імпортуєте файли, створені в MetaHuman від Epic Games. Їх використання регулюється ліцензією Epic, а не нашою. Ви відповідаєте за наявність права на їх використання та за все, що ви створюєте або поширюєте з їх допомогою. Ніщо з цих файлів не входить до цього застосунку і не надсилається ним."
 }

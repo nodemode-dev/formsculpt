@@ -2029,5 +2029,14 @@
  "Muscle amount": "Intensidade do músculo",
  "Photo and tissue": "Foto e tecido",
  "Settle Tissue": "Assentar tecido",
- "Stylised Head": "Cabeça estilizada"
+ "Stylised Head": "Cabeça estilizada",
+ "Accept": "Aceitar",
+ "DNA mesh": "Malha DNA",
+ "DNA Warning": "Aviso de DNA",
+ "Export MetaHuman DNA": "Exportar DNA do MetaHuman",
+ "Import MetaHuman DNA": "Importar DNA do MetaHuman",
+ "Inspect DNA": "Inspecionar DNA",
+ "MetaHuman DNA": "DNA do MetaHuman",
+ "You are exporting with templates made with Epic Games' MetaHuman. Their use is governed by Epic's licence, not ours. You are responsible for having the right to use them, and for anything you make or share with them. Nothing from these files is included in or sent by this app.": "Você está exportando com modelos feitos com o MetaHuman da Epic Games. O uso deles é regido pela licença da Epic, não pela nossa. Você é responsável por ter o direito de usá-los e por tudo o que criar ou compartilhar com eles. Nada desses arquivos está incluído neste app nem é enviado por ele.",
+ "You are importing files made with Epic Games' MetaHuman. Their use is governed by Epic's licence, not ours. You are responsible for having the right to use them, and for anything you make or share with them. Nothing from these files is included in or sent by this app.": "Você está importando arquivos feitos com o MetaHuman da Epic Games. O uso deles é regido pela licença da Epic, não pela nossa. Você é responsável por ter o direito de usá-los e por tudo o que criar ou compartilhar com eles. Nada desses arquivos está incluído neste app nem é enviado por ele."
 }

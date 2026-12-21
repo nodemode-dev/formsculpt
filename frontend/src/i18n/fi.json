@@ -2029,5 +2029,14 @@
  "Muscle amount": "Lihaksen voima",
  "Photo and tissue": "Valokuva ja kudos",
  "Settle Tissue": "Asettele kudos",
- "Stylised Head": "Tyylitelty pää"
+ "Stylised Head": "Tyylitelty pää",
+ "Accept": "Hyväksy",
+ "DNA mesh": "DNA-verkko",
+ "DNA Warning": "DNA-varoitus",
+ "Export MetaHuman DNA": "Vie MetaHuman-DNA",
+ "Import MetaHuman DNA": "Tuo MetaHuman-DNA",
+ "Inspect DNA": "Tarkastele DNA:ta",
+ "MetaHuman DNA": "MetaHuman-DNA",
+ "You are exporting with templates made with Epic Games' MetaHuman. Their use is governed by Epic's licence, not ours. You are responsible for having the right to use them, and for anything you make or share with them. Nothing from these files is included in or sent by this app.": "Olet viemässä pohjilla, jotka on tehty Epic Gamesin MetaHumanilla. Niiden käyttöä säätelee Epicin lisenssi, ei meidän. Olet vastuussa siitä, että sinulla on oikeus käyttää niitä, ja kaikesta, mitä teet tai jaat niiden avulla. Mitään näistä tiedostoista ei sisälly tähän sovellukseen eikä sovellus lähetä niitä.",
+ "You are importing files made with Epic Games' MetaHuman. Their use is governed by Epic's licence, not ours. You are responsible for having the right to use them, and for anything you make or share with them. Nothing from these files is included in or sent by this app.": "Olet tuomassa tiedostoja, jotka on tehty Epic Gamesin MetaHumanilla. Niiden käyttöä säätelee Epicin lisenssi, ei meidän. Olet vastuussa siitä, että sinulla on oikeus käyttää niitä, ja kaikesta, mitä teet tai jaat niiden avulla. Mitään näistä tiedostoista ei sisälly tähän sovellukseen eikä sovellus lähetä niitä."
 }

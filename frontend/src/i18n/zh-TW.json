@@ -2029,5 +2029,14 @@
  "Muscle amount": "肌肉強度",
  "Photo and tissue": "照片與組織",
  "Settle Tissue": "沉降軟組織",
- "Stylised Head": "風格化頭部"
+ "Stylised Head": "風格化頭部",
+ "Accept": "接受",
+ "DNA mesh": "DNA 網格",
+ "DNA Warning": "DNA 警告",
+ "Export MetaHuman DNA": "匯出 MetaHuman DNA",
+ "Import MetaHuman DNA": "匯入 MetaHuman DNA",
+ "Inspect DNA": "檢視 DNA",
+ "MetaHuman DNA": "MetaHuman DNA",
+ "You are exporting with templates made with Epic Games' MetaHuman. Their use is governed by Epic's licence, not ours. You are responsible for having the right to use them, and for anything you make or share with them. Nothing from these files is included in or sent by this app.": "你正在使用以 Epic Games 的 MetaHuman 製作的範本進行匯出。這些檔案的使用受 Epic 的授權條款規範，而非我們的。你有責任確保擁有使用它們的權利，並對你用它們製作或分享的一切負責。這些檔案中的任何內容都不會包含在本應用程式中，也不會由本應用程式傳送。",
+ "You are importing files made with Epic Games' MetaHuman. Their use is governed by Epic's licence, not ours. You are responsible for having the right to use them, and for anything you make or share with them. Nothing from these files is included in or sent by this app.": "你正在匯入使用 Epic Games 的 MetaHuman 製作的檔案。這些檔案的使用受 Epic 的授權條款規範，而非我們的。你有責任確保擁有使用它們的權利，並對你用它們製作或分享的一切負責。這些檔案中的任何內容都不會包含在本應用程式中，也不會由本應用程式傳送。"
 }

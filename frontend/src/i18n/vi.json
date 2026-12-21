@@ -2029,5 +2029,14 @@
  "Muscle amount": "Độ co cơ",
  "Photo and tissue": "Ảnh và mô",
  "Settle Tissue": "Để mô ổn định",
- "Stylised Head": "Đầu cách điệu"
+ "Stylised Head": "Đầu cách điệu",
+ "Accept": "Chấp nhận",
+ "DNA mesh": "Lưới DNA",
+ "DNA Warning": "Cảnh báo DNA",
+ "Export MetaHuman DNA": "Xuất DNA MetaHuman",
+ "Import MetaHuman DNA": "Nhập DNA MetaHuman",
+ "Inspect DNA": "Kiểm tra DNA",
+ "MetaHuman DNA": "DNA MetaHuman",
+ "You are exporting with templates made with Epic Games' MetaHuman. Their use is governed by Epic's licence, not ours. You are responsible for having the right to use them, and for anything you make or share with them. Nothing from these files is included in or sent by this app.": "Bạn đang xuất bằng các mẫu được tạo bằng MetaHuman của Epic Games. Việc sử dụng chúng chịu sự điều chỉnh của giấy phép của Epic, không phải của chúng tôi. Bạn chịu trách nhiệm về việc có quyền sử dụng chúng và về mọi thứ bạn tạo hoặc chia sẻ với chúng. Không có gì từ các tệp này được đưa vào hoặc được gửi bởi ứng dụng này.",
+ "You are importing files made with Epic Games' MetaHuman. Their use is governed by Epic's licence, not ours. You are responsible for having the right to use them, and for anything you make or share with them. Nothing from these files is included in or sent by this app.": "Bạn đang nhập các tệp được tạo bằng MetaHuman của Epic Games. Việc sử dụng chúng chịu sự điều chỉnh của giấy phép của Epic, không phải của chúng tôi. Bạn chịu trách nhiệm về việc có quyền sử dụng chúng và về mọi thứ bạn tạo hoặc chia sẻ với chúng. Không có gì từ các tệp này được đưa vào hoặc được gửi bởi ứng dụng này."
 }

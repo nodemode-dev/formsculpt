@@ -2029,5 +2029,14 @@
  "Muscle amount": "Kas gücü",
  "Photo and tissue": "Fotoğraf ve doku",
  "Settle Tissue": "Dokuyu oturt",
- "Stylised Head": "Stilize kafa"
+ "Stylised Head": "Stilize kafa",
+ "Accept": "Kabul et",
+ "DNA mesh": "DNA ağı",
+ "DNA Warning": "DNA uyarısı",
+ "Export MetaHuman DNA": "MetaHuman DNA dışa aktar",
+ "Import MetaHuman DNA": "MetaHuman DNA içe aktar",
+ "Inspect DNA": "DNA'yı incele",
+ "MetaHuman DNA": "MetaHuman DNA",
+ "You are exporting with templates made with Epic Games' MetaHuman. Their use is governed by Epic's licence, not ours. You are responsible for having the right to use them, and for anything you make or share with them. Nothing from these files is included in or sent by this app.": "Epic Games'in MetaHuman'i ile yapılmış şablonlarla dışa aktarıyorsunuz. Bunların kullanımı bizim değil, Epic'in lisansına tabidir. Bunları kullanma hakkına sahip olmaktan ve bunlarla yaptığınız veya paylaştığınız her şeyden siz sorumlusunuz. Bu dosyalardan hiçbir şey bu uygulamaya dahil edilmez veya bu uygulama tarafından gönderilmez.",
+ "You are importing files made with Epic Games' MetaHuman. Their use is governed by Epic's licence, not ours. You are responsible for having the right to use them, and for anything you make or share with them. Nothing from these files is included in or sent by this app.": "Epic Games'in MetaHuman'i ile yapılmış dosyaları içe aktarıyorsunuz. Bunların kullanımı bizim değil, Epic'in lisansına tabidir. Bunları kullanma hakkına sahip olmaktan ve bunlarla yaptığınız veya paylaştığınız her şeyden siz sorumlusunuz. Bu dosyalardan hiçbir şey bu uygulamaya dahil edilmez veya bu uygulama tarafından gönderilmez."
 }

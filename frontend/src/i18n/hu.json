@@ -2029,5 +2029,14 @@
  "Muscle amount": "Izom ereje",
  "Photo and tissue": "Fotó és szövet",
  "Settle Tissue": "Szövet ülepítése",
- "Stylised Head": "Stilizált fej"
+ "Stylised Head": "Stilizált fej",
+ "Accept": "Elfogadás",
+ "DNA mesh": "DNA-háló",
+ "DNA Warning": "DNA-figyelmeztetés",
+ "Export MetaHuman DNA": "MetaHuman DNA exportálása",
+ "Import MetaHuman DNA": "MetaHuman DNA importálása",
+ "Inspect DNA": "DNA vizsgálata",
+ "MetaHuman DNA": "MetaHuman DNA",
+ "You are exporting with templates made with Epic Games' MetaHuman. Their use is governed by Epic's licence, not ours. You are responsible for having the right to use them, and for anything you make or share with them. Nothing from these files is included in or sent by this app.": "Az Epic Games MetaHuman eszközével készült sablonokkal exportálsz. Használatukra az Epic licence vonatkozik, nem a miénk. Te felelsz azért, hogy jogod legyen használni őket, és mindenért, amit velük készítesz vagy megosztasz. Ezekből a fájlokból semmi nem része ennek az alkalmazásnak, és az alkalmazás semmit nem küld el belőlük.",
+ "You are importing files made with Epic Games' MetaHuman. Their use is governed by Epic's licence, not ours. You are responsible for having the right to use them, and for anything you make or share with them. Nothing from these files is included in or sent by this app.": "Az Epic Games MetaHuman eszközével készült fájlokat importálsz. Használatukra az Epic licence vonatkozik, nem a miénk. Te felelsz azért, hogy jogod legyen használni őket, és mindenért, amit velük készítesz vagy megosztasz. Ezekből a fájlokból semmi nem része ennek az alkalmazásnak, és az alkalmazás semmit nem küld el belőlük."
 }

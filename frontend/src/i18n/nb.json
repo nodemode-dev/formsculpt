@@ -2029,5 +2029,14 @@
  "Muscle amount": "Muskelstyrke",
  "Photo and tissue": "Foto og vev",
  "Settle Tissue": "La vevet legge seg",
- "Stylised Head": "Stilisert hode"
+ "Stylised Head": "Stilisert hode",
+ "Accept": "Godta",
+ "DNA mesh": "DNA-nett",
+ "DNA Warning": "DNA-advarsel",
+ "Export MetaHuman DNA": "Eksporter MetaHuman-DNA",
+ "Import MetaHuman DNA": "Importer MetaHuman-DNA",
+ "Inspect DNA": "Undersøk DNA",
+ "MetaHuman DNA": "MetaHuman-DNA",
+ "You are exporting with templates made with Epic Games' MetaHuman. Their use is governed by Epic's licence, not ours. You are responsible for having the right to use them, and for anything you make or share with them. Nothing from these files is included in or sent by this app.": "Du eksporterer med maler laget med Epic Games' MetaHuman. Bruken av dem styres av Epics lisens, ikke vår. Du er ansvarlig for å ha rett til å bruke dem, og for alt du lager eller deler med dem. Ingenting fra disse filene er inkludert i eller sendes av denne appen.",
+ "You are importing files made with Epic Games' MetaHuman. Their use is governed by Epic's licence, not ours. You are responsible for having the right to use them, and for anything you make or share with them. Nothing from these files is included in or sent by this app.": "Du importerer filer laget med Epic Games' MetaHuman. Bruken av dem styres av Epics lisens, ikke vår. Du er ansvarlig for å ha rett til å bruke dem, og for alt du lager eller deler med dem. Ingenting fra disse filene er inkludert i eller sendes av denne appen."
 }

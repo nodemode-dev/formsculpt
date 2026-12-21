@@ -2029,5 +2029,14 @@
  "Muscle amount": "Kekuatan otot",
  "Photo and tissue": "Foto dan jaringan",
  "Settle Tissue": "Endapkan Jaringan",
- "Stylised Head": "Kepala Bergaya"
+ "Stylised Head": "Kepala Bergaya",
+ "Accept": "Terima",
+ "DNA mesh": "Mesh DNA",
+ "DNA Warning": "Peringatan DNA",
+ "Export MetaHuman DNA": "Ekspor DNA MetaHuman",
+ "Import MetaHuman DNA": "Impor DNA MetaHuman",
+ "Inspect DNA": "Periksa DNA",
+ "MetaHuman DNA": "DNA MetaHuman",
+ "You are exporting with templates made with Epic Games' MetaHuman. Their use is governed by Epic's licence, not ours. You are responsible for having the right to use them, and for anything you make or share with them. Nothing from these files is included in or sent by this app.": "Anda mengekspor dengan templat yang dibuat dengan MetaHuman dari Epic Games. Penggunaannya diatur oleh lisensi Epic, bukan lisensi kami. Anda bertanggung jawab untuk memiliki hak menggunakannya, dan atas apa pun yang Anda buat atau bagikan dengannya. Tidak ada isi dari file ini yang disertakan dalam atau dikirim oleh aplikasi ini.",
+ "You are importing files made with Epic Games' MetaHuman. Their use is governed by Epic's licence, not ours. You are responsible for having the right to use them, and for anything you make or share with them. Nothing from these files is included in or sent by this app.": "Anda mengimpor file yang dibuat dengan MetaHuman dari Epic Games. Penggunaannya diatur oleh lisensi Epic, bukan lisensi kami. Anda bertanggung jawab untuk memiliki hak menggunakannya, dan atas apa pun yang Anda buat atau bagikan dengannya. Tidak ada isi dari file ini yang disertakan dalam atau dikirim oleh aplikasi ini."
 }

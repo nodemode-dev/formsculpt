@@ -1939,3 +1939,13 @@ Hair stiffness, Hair damping and Wind only set what Settle Hair and Shake Test s
 2. The muscle list is the cables' anatomical identifiers from the anatomy pack (frontalis_medial_l and so on), shown as they are and not translated, like file names: they are the pack's data and the same in every language. The amount slider sends one set_face_muscles for the chosen cable. Settle Tissue settles all nine regions; agents choose regions, time and gravity. Add Stylised Head works with or without a character.
 3. About fetches the anatomy pack's status before it opens and shows the BodyParts3D credit line, the licence's required text kept verbatim (not translated), only while the pack is on the computer.
 
+## formsculpt 1.55.0 · MetaHuman DNA rows and the warning pop-out
+
+### ui/character-dna.ts DnaPanel, WarningDialog
+- refers-to: frontend/src/ui/character-dna.ts :: WARNINGS, BUTTONS, CHOICES, WarningDialog, DnaPanel, press, picked, sync; frontend/src/ui/character-panel.ts :: dna
+- kind: feat
+- logged: v1.55.0 · 2026-12-21
+1. Import MetaHuman DNA and Export MetaHuman DNA open the warning pop-out every time, before the file is chosen; Cancel, Escape, the close button or a press outside answers no and nothing else happens. Only Accept opens the file chooser, and the call carries the English warning the pop-out stood for, which is what the engine checks; the person reads it in the window's language through the i18n tables (the brief asks for it translated, English as written).
+2. Import brings in the mesh named by the DNA mesh number (0 by default) as an ordinary object. Export writes the active object into the template the person picks, at that mesh number, and saves the new .dna through the same save path as the other exports; it is off for a Character, whose topology is the form3d body's and cannot match a template.
+3. The rows are fixed nodes at the foot of the Character section and only their disabled state changes, so nothing moves; the pop-out is a Dialog in the overlay root.
+

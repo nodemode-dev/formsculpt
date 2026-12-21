@@ -2029,5 +2029,14 @@
  "Muscle amount": "Muskelstyrke",
  "Photo and tissue": "Foto og væv",
  "Settle Tissue": "Lad vævet falde på plads",
- "Stylised Head": "Stiliseret hoved"
+ "Stylised Head": "Stiliseret hoved",
+ "Accept": "Accepter",
+ "DNA mesh": "DNA-mesh",
+ "DNA Warning": "DNA-advarsel",
+ "Export MetaHuman DNA": "Eksporter MetaHuman-DNA",
+ "Import MetaHuman DNA": "Importer MetaHuman-DNA",
+ "Inspect DNA": "Undersøg DNA",
+ "MetaHuman DNA": "MetaHuman-DNA",
+ "You are exporting with templates made with Epic Games' MetaHuman. Their use is governed by Epic's licence, not ours. You are responsible for having the right to use them, and for anything you make or share with them. Nothing from these files is included in or sent by this app.": "Du eksporterer med skabeloner lavet med Epic Games' MetaHuman. Brugen af dem er underlagt Epics licens, ikke vores. Du er ansvarlig for at have retten til at bruge dem og for alt, hvad du laver eller deler med dem. Intet fra disse filer er inkluderet i eller sendes af denne app.",
+ "You are importing files made with Epic Games' MetaHuman. Their use is governed by Epic's licence, not ours. You are responsible for having the right to use them, and for anything you make or share with them. Nothing from these files is included in or sent by this app.": "Du importerer filer lavet med Epic Games' MetaHuman. Brugen af dem er underlagt Epics licens, ikke vores. Du er ansvarlig for at have retten til at bruge dem og for alt, hvad du laver eller deler med dem. Intet fra disse filer er inkluderet i eller sendes af denne app."
 }

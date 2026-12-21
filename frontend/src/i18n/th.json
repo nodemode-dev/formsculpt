@@ -2029,5 +2029,14 @@
  "Muscle amount": "ความแรงของกล้ามเนื้อ",
  "Photo and tissue": "ภาพถ่ายและเนื้อเยื่อ",
  "Settle Tissue": "ปล่อยเนื้อเยื่อให้นิ่ง",
- "Stylised Head": "ศีรษะแบบการ์ตูน"
+ "Stylised Head": "ศีรษะแบบการ์ตูน",
+ "Accept": "ยอมรับ",
+ "DNA mesh": "เมช DNA",
+ "DNA Warning": "คำเตือน DNA",
+ "Export MetaHuman DNA": "ส่งออก MetaHuman DNA",
+ "Import MetaHuman DNA": "นำเข้า MetaHuman DNA",
+ "Inspect DNA": "ตรวจดู DNA",
+ "MetaHuman DNA": "MetaHuman DNA",
+ "You are exporting with templates made with Epic Games' MetaHuman. Their use is governed by Epic's licence, not ours. You are responsible for having the right to use them, and for anything you make or share with them. Nothing from these files is included in or sent by this app.": "คุณกำลังส่งออกด้วยเทมเพลตที่สร้างด้วย MetaHuman ของ Epic Games การใช้งานไฟล์เหล่านี้อยู่ภายใต้สัญญาอนุญาตของ Epic ไม่ใช่ของเรา คุณต้องรับผิดชอบในการมีสิทธิ์ใช้งานไฟล์เหล่านี้ และต่อทุกสิ่งที่คุณสร้างหรือแชร์ด้วยไฟล์เหล่านี้ ไม่มีสิ่งใดจากไฟล์เหล่านี้รวมอยู่ในหรือถูกส่งโดยแอปนี้",
+ "You are importing files made with Epic Games' MetaHuman. Their use is governed by Epic's licence, not ours. You are responsible for having the right to use them, and for anything you make or share with them. Nothing from these files is included in or sent by this app.": "คุณกำลังนำเข้าไฟล์ที่สร้างด้วย MetaHuman ของ Epic Games การใช้งานไฟล์เหล่านี้อยู่ภายใต้สัญญาอนุญาตของ Epic ไม่ใช่ของเรา คุณต้องรับผิดชอบในการมีสิทธิ์ใช้งานไฟล์เหล่านี้ และต่อทุกสิ่งที่คุณสร้างหรือแชร์ด้วยไฟล์เหล่านี้ ไม่มีสิ่งใดจากไฟล์เหล่านี้รวมอยู่ในหรือถูกส่งโดยแอปนี้"
 }

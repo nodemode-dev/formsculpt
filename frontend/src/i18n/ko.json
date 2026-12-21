@@ -2029,5 +2029,14 @@
  "Muscle amount": "근육 강도",
  "Photo and tissue": "사진과 조직",
  "Settle Tissue": "조직 가라앉히기",
- "Stylised Head": "스타일 머리"
+ "Stylised Head": "스타일 머리",
+ "Accept": "동의",
+ "DNA mesh": "DNA 메시",
+ "DNA Warning": "DNA 경고",
+ "Export MetaHuman DNA": "MetaHuman DNA 내보내기",
+ "Import MetaHuman DNA": "MetaHuman DNA 가져오기",
+ "Inspect DNA": "DNA 살펴보기",
+ "MetaHuman DNA": "MetaHuman DNA",
+ "You are exporting with templates made with Epic Games' MetaHuman. Their use is governed by Epic's licence, not ours. You are responsible for having the right to use them, and for anything you make or share with them. Nothing from these files is included in or sent by this app.": "Epic Games의 MetaHuman으로 만든 템플릿으로 내보내고 있습니다. 이 파일의 사용은 저희가 아닌 Epic의 라이선스를 따릅니다. 파일을 사용할 권리를 갖추는 것과 파일로 만들거나 공유하는 모든 것에 대한 책임은 사용자에게 있습니다. 이 파일의 어떤 내용도 이 앱에 포함되거나 이 앱에서 전송되지 않습니다.",
+ "You are importing files made with Epic Games' MetaHuman. Their use is governed by Epic's licence, not ours. You are responsible for having the right to use them, and for anything you make or share with them. Nothing from these files is included in or sent by this app.": "Epic Games의 MetaHuman으로 만든 파일을 가져오고 있습니다. 이 파일의 사용은 저희가 아닌 Epic의 라이선스를 따릅니다. 파일을 사용할 권리를 갖추는 것과 파일로 만들거나 공유하는 모든 것에 대한 책임은 사용자에게 있습니다. 이 파일의 어떤 내용도 이 앱에 포함되거나 이 앱에서 전송되지 않습니다."
 }

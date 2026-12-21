@@ -2029,5 +2029,14 @@
  "Muscle amount": "筋肉の強さ",
  "Photo and tissue": "写真と組織",
  "Settle Tissue": "組織を落ち着かせる",
- "Stylised Head": "デフォルメ頭部"
+ "Stylised Head": "デフォルメ頭部",
+ "Accept": "同意する",
+ "DNA mesh": "DNA メッシュ",
+ "DNA Warning": "DNA の警告",
+ "Export MetaHuman DNA": "MetaHuman DNA を書き出す",
+ "Import MetaHuman DNA": "MetaHuman DNA を読み込む",
+ "Inspect DNA": "DNA を調べる",
+ "MetaHuman DNA": "MetaHuman DNA",
+ "You are exporting with templates made with Epic Games' MetaHuman. Their use is governed by Epic's licence, not ours. You are responsible for having the right to use them, and for anything you make or share with them. Nothing from these files is included in or sent by this app.": "Epic Games の MetaHuman で作成されたテンプレートで書き出そうとしています。その使用は当社ではなく Epic のライセンスに従います。それらを使用する権利を持つこと、およびそれらを使って作成または共有するすべてのものについて、あなたが責任を負います。これらのファイルの内容は、このアプリに含まれることも、このアプリから送信されることもありません。",
+ "You are importing files made with Epic Games' MetaHuman. Their use is governed by Epic's licence, not ours. You are responsible for having the right to use them, and for anything you make or share with them. Nothing from these files is included in or sent by this app.": "Epic Games の MetaHuman で作成されたファイルを読み込もうとしています。その使用は当社ではなく Epic のライセンスに従います。それらを使用する権利を持つこと、およびそれらを使って作成または共有するすべてのものについて、あなたが責任を負います。これらのファイルの内容は、このアプリに含まれることも、このアプリから送信されることもありません。"
 }

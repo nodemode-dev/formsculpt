@@ -2029,5 +2029,14 @@
  "Muscle amount": "Síla svalu",
  "Photo and tissue": "Fotka a tkáně",
  "Settle Tissue": "Usadit tkáně",
- "Stylised Head": "Stylizovaná hlava"
+ "Stylised Head": "Stylizovaná hlava",
+ "Accept": "Přijmout",
+ "DNA mesh": "Síť DNA",
+ "DNA Warning": "Varování DNA",
+ "Export MetaHuman DNA": "Exportovat MetaHuman DNA",
+ "Import MetaHuman DNA": "Importovat MetaHuman DNA",
+ "Inspect DNA": "Prozkoumat DNA",
+ "MetaHuman DNA": "MetaHuman DNA",
+ "You are exporting with templates made with Epic Games' MetaHuman. Their use is governed by Epic's licence, not ours. You are responsible for having the right to use them, and for anything you make or share with them. Nothing from these files is included in or sent by this app.": "Exportujete se šablonami vytvořenými pomocí MetaHuman od Epic Games. Jejich použití se řídí licencí společnosti Epic, ne naší. Odpovídáte za to, že máte právo je používat, a za vše, co s nimi vytvoříte nebo sdílíte. Nic z těchto souborů není součástí této aplikace ani jí není odesíláno.",
+ "You are importing files made with Epic Games' MetaHuman. Their use is governed by Epic's licence, not ours. You are responsible for having the right to use them, and for anything you make or share with them. Nothing from these files is included in or sent by this app.": "Importujete soubory vytvořené pomocí MetaHuman od Epic Games. Jejich použití se řídí licencí společnosti Epic, ne naší. Odpovídáte za to, že máte právo je používat, a za vše, co s nimi vytvoříte nebo sdílíte. Nic z těchto souborů není součástí této aplikace ani jí není odesíláno."
 }

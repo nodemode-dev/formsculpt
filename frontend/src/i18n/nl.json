@@ -2029,5 +2029,14 @@
  "Muscle amount": "Spierkracht",
  "Photo and tissue": "Foto en weefsel",
  "Settle Tissue": "Weefsel laten zakken",
- "Stylised Head": "Gestileerd hoofd"
+ "Stylised Head": "Gestileerd hoofd",
+ "Accept": "Accepteren",
+ "DNA mesh": "DNA-mesh",
+ "DNA Warning": "DNA-waarschuwing",
+ "Export MetaHuman DNA": "MetaHuman-DNA exporteren",
+ "Import MetaHuman DNA": "MetaHuman-DNA importeren",
+ "Inspect DNA": "DNA bekijken",
+ "MetaHuman DNA": "MetaHuman-DNA",
+ "You are exporting with templates made with Epic Games' MetaHuman. Their use is governed by Epic's licence, not ours. You are responsible for having the right to use them, and for anything you make or share with them. Nothing from these files is included in or sent by this app.": "Je exporteert met sjablonen die gemaakt zijn met MetaHuman van Epic Games. Het gebruik ervan valt onder de licentie van Epic, niet de onze. Je bent er zelf verantwoordelijk voor dat je het recht hebt ze te gebruiken, en voor alles wat je ermee maakt of deelt. Niets uit deze bestanden zit in deze app of wordt door deze app verzonden.",
+ "You are importing files made with Epic Games' MetaHuman. Their use is governed by Epic's licence, not ours. You are responsible for having the right to use them, and for anything you make or share with them. Nothing from these files is included in or sent by this app.": "Je importeert bestanden die gemaakt zijn met MetaHuman van Epic Games. Het gebruik ervan valt onder de licentie van Epic, niet de onze. Je bent er zelf verantwoordelijk voor dat je het recht hebt ze te gebruiken, en voor alles wat je ermee maakt of deelt. Niets uit deze bestanden zit in deze app of wordt door deze app verzonden."
 }
