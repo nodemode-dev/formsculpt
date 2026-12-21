@@ -1,6 +1,6 @@
 # formsculpt tools
 
-Generated from the engine's command registry (formsculpt 1.48.0) by `./formsculpt agents sync`; do not edit by hand.
+Generated from the engine's command registry (formsculpt 1.49.0) by `./formsculpt agents sync`; do not edit by hand.
 
 ## Contents
 
@@ -14,7 +14,7 @@ Generated from the engine's command registry (formsculpt 1.48.0) by `./formsculp
 - Sculpting: `sculpt_stroke`, `brush_reach`, `alpha_load`, `vdm_stamp`, `vdm_capture`
 - Files: `send_to_substance`, `substance_sync`, `save_project`, `open_project`, `import_mesh`, `export_mesh`, `bridge_send`, `bridge_sync`, `gof_send`, `link_pull`, `link_push`, `print_check`, `set_real_size`
 - Rigging: `create_rig`, `get_rig`, `delete_rig`, `auto_weights`, `paint_weights`, `smooth_weights`, `mirror_weights`, `normalize_weights`, `set_skinning`, `reset_pose`, `joint_weights`
-- Characters: `character_pack`, `list_body_controls`, `add_character`, `set_body_shape`, `get_character`, `detach_character`, `body_measurements`, `pin_measurement`, `adjust_fat`, `export_measurements`, `edit_body_layers`, `blend_bodies`, `list_face_markers`, `drag_face_marker`, `face_precision`, `fair_face`, `set_expression`, `edit_jaw`, `reset_face`
+- Characters: `character_pack`, `list_body_controls`, `add_character`, `set_body_shape`, `get_character`, `detach_character`, `body_measurements`, `pin_measurement`, `adjust_fat`, `export_measurements`, `edit_body_layers`, `blend_bodies`, `list_face_markers`, `drag_face_marker`, `face_precision`, `fair_face`, `set_expression`, `edit_jaw`, `reset_face`, `add_eyes`, `set_eye_material`, `iris_palette`, `set_gaze`, `generate_eye_motion`
 - Masking: `mask_invert`, `mask_clear`, `mask_blur`, `mask_sharpen`, `mask_cavity`, `mask_by_color`, `mask_grow`, `mask_topology`, `mask_shape`, `mask_by_group`, `extract_mask`, `extrude_mask`, `inset_mask`
 - Face groups: `group_from_mask`, `group_from_outline`, `group_paint`, `group_auto`, `group_clear`, `hide_faces`, `hide_shape`
 - Layers: `layer_add`, `surface_noise`, `layer_select`, `layer_set_strength`, `layer_delete`, `layer_apply`, `layer_set`, `layer_offset`, `layer_bake`, `layer_extract`
@@ -1269,6 +1269,65 @@ Take a Character's face back to the body's own, all of it or one part (sculpt, p
 
 - `id`: integer; range 1 to inf; Character object id; the active object when omitted.
 - `part`: string (all | sculpt | precision | expression | jaw | fair); default "all"
+
+## add_eyes
+
+Give a Character two eyes: eyeballs at its eye joints with the cornea's bulge, textured with the procedural iris and sclera of the eye material, hung under it and moved with its rig, shape and gaze. One undo step.
+
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `look`: object; fields cornea, iris, pupil, sclera, seed
+- `radius_mm`: number; default 12; range 9 to 14; The eyeball's radius; the cornea rises about 1 mm more.
+- `resolution`: integer (512 | 1024 | 2048); default 1024; Texture side of each eye.
+
+## set_eye_material
+
+Change a Character's eye material (iris palette colours and blend, limbal ring, saturation, pattern, pupil dilation, cornea size, sclera vessels and tint, seed); both eyes are textured again. One undo step.
+
+- `cornea`: object; fields limbus_softness, size
+- `id`: integer; range 1 to inf; Character object id (or one of its eyes); the active object when omitted.
+- `iris`: object; primary and secondary are places on the iris palette (iris_palette): u from slate blue through sage and hazel to warm brown, v from dark to light.; fields blend, blend_method, blend_softness, limbal_ring_size, limbal_ring_softness, pattern, primary, rotation_deg, saturation, secondary, shadow_detail
+- `pupil`: object; fields dilation, feather
+- `reset`: boolean; default false; Start from the default material instead of the eyes' own.
+- `resolution`: integer (512 | 1024 | 2048); A new texture side for each eye.
+- `sclera`: object; fields coverage, rotation_deg, tint, transmission_spread, vascularity, vessel_tint
+- `seed`: integer; range 0 to 4294967295
+
+## iris_palette
+
+The 2D iris palette as a PNG (slate blue, sage, hazel to warm brown across, brightness rising upwards) and the colour at a place on it; eye material colours are places on it.
+
+- `at`: array of number; A place [u, v] on the palette to read the colour of.
+- `height`: integer; default 96; range 8 to 512
+- `width`: integer; default 160; range 8 to 512
+
+Note: read-only.
+
+## set_gaze
+
+Turn a Character's eyes by yaw and pitch, each eye on its own, or toward a scene point. One undo step, or a preview that keeps none.
+
+- `id`: integer; range 1 to inf; Character object id (or one of its eyes); the active object when omitted.
+- `left`: array of number
+- `pitch`: number; range -35 to 35; Degrees up, both eyes.
+- `preview`: boolean; default false; Move the eyes for a preview only: no undo step and the kept gaze stays, so a later preview call with it puts them back.
+- `right`: array of number
+- `target`: array of number; A scene point both eyes turn to (each eye on its own line, so near points converge).
+- `yaw`: number; range -45 to 45; Degrees toward the character's left, both eyes.
+
+## generate_eye_motion
+
+Seeded eye motion (fixations, look-aways, saccades, micro-saccades, drift, blinks, pupil, or following a point) framed at a rate: each eye's yaw, pitch, pupil and twelve channels, optionally written to a .csv file.
+
+- `channels`: boolean; default false; Give each frame's twelve channels per eye too.
+- `fps`: integer; default 30; range 5 to 120
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted. Needed for target; without eyes on it the motion is still made.
+- `path`: string; Also write every frame to this .csv file: time, then per eye yaw, pitch, pupil and the twelve channels.
+- `seconds`: number; default 8; range 0.5 to 120
+- `seed`: integer; default 1; range 0 to inf
+- `settings`: object; frg-face's eye motion settings over its defaults: direction [yaw, pitch], range [yaw, up, down], fixation [min, max] s, look_away [min, max] s, look_away_chance, look_away_size [min, max] deg, scatter, micro_interval, micro_size, micro_decay, drift, blink_gap, blink_mean, blink_max, double_blink, partial_blink, gaze_blink, widen, relax, squint, cheek, pupil, hippus.
+- `target`: array of number; A scene point to follow instead of idle looking (pursuit with catch-up saccades).
+
+Note: safe to repeat.
 
 ## groom_fibers
 

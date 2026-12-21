@@ -2,6 +2,23 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.49.0 · 2026-12-21
+
+Eyes: textured eyeballs seated in every Character's eye openings, an iris palette, the eye material, gaze and natural eye motion.
+
+### Added
+
+- Add Eyes gives a Character two eyeballs seated in its eye openings, with a procedural iris and sclera (fibres, crypts, collarette, furrows, vessels) and a glossy cornea that rises at the iris. They hang under the character and follow its shape, pose and head, as part of the same undo step.
+- The iris palette: click for the iris colour, Shift-click for a second colour, from slate blue through sage and hazel to warm brown with brightness rising upwards.
+- The eye material: iris pattern, colour spread (radial, sectoral, speckled), second colour amount, limbal ring, saturation, detail, pupil size, cornea size, vessels and a seed for a new iris of the same colours.
+- Gaze: Look left and Look up turn both eyes; agents turn each eye or aim them at a point, near points converging.
+- Preview Eye Motion plays seeded natural eye motion (fixations, glances away, saccades, micro-saccades, drift) on the eyes without undo steps; the same motion with blinks, lids and pupil comes as twelve channels an eye, or as a CSV file.
+- For agents and scripts: `add_eyes`, `set_eye_material`, `iris_palette`, `set_gaze` and `generate_eye_motion`.
+
+### Changed
+
+- form3d is pinned at 0.13.0; the engine links frg-look and frg-face's eye motion from it.
+
 ## 1.48.0 · 2026-12-21
 
 The face: markers to drag in the viewport, precision handles, fairing, expressions and jaw edits on every Character.
