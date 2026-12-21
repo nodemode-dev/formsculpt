@@ -12,17 +12,19 @@ This file is the human list: what each component is and why it is there. The ful
 | NodeMode design system tokens | MIT | `frontend/src/styles/tokens.css` (values) |
 | formlit and formsurface terminal dock, chat pane, markdown, Claude Code and chat services, build_app (nodemode-ai) | Apache-2.0 | `frontend/src/ui/{terminal-dock,chat-pane,markdown}.ts`, `frontend/src/io/`, `frontend/src/styles/dock.css`, `backend/app/services/{terminal,cmd_terminal,claude_code,cmd_chat,commands,events}.py`, `build_app` (adapted) |
 | formvis command registry, menus, palette and interface languages (nodemode-ai) | Apache-2.0 | `frontend/src/ui/{commands,menu,command-palette,i18n}.ts`, `frontend/src/ui/i18n/langs.ts` (adapted) |
-| form3d 0.9.0 pack record (nodemode-ai, from formai-binaries) | Apache-2.0 | `native/form3d.json`, copied unchanged; `setup/form3d.py` fetches the archive it names |
+| form3d 0.13.0 pack record (nodemode-ai, from formai-binaries) | Apache-2.0 | `native/form3d.json`, copied unchanged; `setup/form3d.py` fetches the archive it names |
 | form3d-bodies 0.3.0 pack record (nodemode-ai, from formai-binaries) | Apache-2.0 | `native/form3d-bodies.json`, copied unchanged; the engine carries it, `backend/app/services/packs.py` and `setup/form3d_data.py` fetch the archive it names |
 
 ## Built from the form3d pack
 
-The rig, skin and body crates come from form3d 0.9.0 (Apache-2.0, Copyright 2026 NodeAgentc, Inc., FormRig's own crates as published from nodemode-dev/formai-binaries, origin FormRig `native/crates` at ed87c64, with form3d's own body crates). The archive is downloaded by `setup/form3d.py`, checked against the SHA-256 in `native/form3d.json` and unpacked to `vendor/form3d-0.9.0/`, which git ignores; its `LICENSE`, `NOTICE.md` and `THIRD-PARTY-NOTICES.txt` travel inside it. The engine links these crates unedited through Cargo path dependencies:
+The rig, skin, body and look crates come from form3d 0.13.0 (Apache-2.0, Copyright 2026 NodeAgentc, Inc., FormRig's own crates as published from nodemode-dev/formai-binaries, origin FormRig `native/crates` at ed87c64, with form3d's own body and look crates). The archive is downloaded by `setup/form3d.py`, checked against the SHA-256 in `native/form3d.json` and unpacked to `vendor/form3d-0.13.0/`, which git ignores; its `LICENSE`, `NOTICE.md` and `THIRD-PARTY-NOTICES.txt` travel inside it. The engine links these crates unedited through Cargo path dependencies:
 
 | Crate | License | Why it is there |
 | --- | --- | --- |
 | frg-body 0.5.0 | Apache-2.0 | the parametric body: MHR and MPFB2 evaluated from the 30 body sliders, the height pin, the skeleton and skin weights a character starts with |
 | frg-facesolve 0.8.0 (with frg-face 0.17.1) | Apache-2.0 | face markers, marker sculpting over the base's face basis, the precision layer, fairing, and the face rig's expressions and jaw edits |
+| frg-face 0.17.1 | Apache-2.0 | the seeded eye motion generator (fixations, saccades, micro-saccades, drift, blinks, pupil, following a point) and its twelve channels an eye |
+| frg-look 0.11.0 | Apache-2.0 | the eye material: the iris palette, the procedural iris atlas and sclera vessels and the whole eye texture |
 | frg-layers 0.6.0 | Apache-2.0 | edit layers on a body (proportions, contours, arm section, shin, back, foot, breasts, glutes) and the moved joints they imply |
 | frg-measure 0.5.0 | Apache-2.0 | the fourteen tape measures, the staged solve to pinned measurements and the fat adjustment with tapes held |
 | frg-core 0.17.1 | Apache-2.0 | the skeleton, joint and skin set types the rig adapter builds |

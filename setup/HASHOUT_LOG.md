@@ -53,3 +53,11 @@ The character round pins the newest form3d pack that has every crate a version n
 - kind: rationale
 - logged: v1.45.0 · 2026-12-20
 The bodies are 144 MB and only a person who makes a character needs them, so unlike the form3d source pack they are not fetched before cargo and never sit in `vendor/`: they go to `packs/<library>-<version>/` in the data folder (`FSC_PACKS`, else `FSC_DATA_DIR` or `~/Formsculpt`), which is where the engine looks. The fetch is the same as form3d.py's (record's URL or `<LIBRARY>_ARCHIVE` for a local copy, SHA-256 refused when it differs, entries outside the one top folder refused, the `data` filter, a staging folder then one rename), written once in the service's `packs.py` so the frozen engine has it; `form3d_data.py` is the command line's way in and imports it. The stamp is `.pack-sha256`. Checked here with the packed archive through `FORM3D_BODIES_ARCHIVE`: one run unpacked the pack into a scratch data folder, a second did nothing.
+
+## formsculpt 1.49.0 · form3d 0.13.0
+
+### native/form3d.json, native/Cargo.toml · the pin moves to 0.13.0
+- refers-to: native/form3d.json; native/Cargo.toml :: workspace.dependencies; native/crates/fsc-commands/Cargo.toml; NOTICE.md
+- kind: rationale
+- logged: v1.49.0 · 2026-12-20
+The eyes need frg-look (form3d 0.11.0) and frg-face's eye motion; 1.50.0 to 1.54.0 need frg-mouth, frg-groom, frg-hairsim, frg-tissue, frg-photofit and frg-toon, which 0.13.0 carries, so the pin moves once more to the newest packed version and stays there until 1.55.0, which the brief pins to 0.14.0. The record is the packed one byte for byte (compared with `cmp`). The crates already linked keep their versions and behaviour (frg-body 0.5.0, frg-measure 0.5.0, frg-layers 0.6.0, frg-facesolve 0.8.0, FormRig's 0.17.1); frg-face (already built under frg-facesolve) and frg-look are added to the workspace table and to fsc-commands now. Neither brings a crates.io dependency the lock did not already have (glam, serde, serde_json), so `THIRD-PARTY-NOTICES.txt` does not change; `setup/notices.py --check` agrees.
