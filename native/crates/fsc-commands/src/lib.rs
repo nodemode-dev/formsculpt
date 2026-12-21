@@ -1183,7 +1183,7 @@ pub static COMMANDS: &[Command] = &[
         label: "Body Pack",
         description: "The bodies Characters are made from (the form3d-bodies pack: the Momentum Human Rig, Apache-2.0, and the MPFB2 base, CC0): status says whether they are on this computer and where; download fetches them once (144 MB) through the engine service, checked against the SHA-256 the engine carries. Nothing is downloaded until this is asked for.",
         keys: &[],
-        hints: hints(false, false, true, true),
+        hints: hints(false, false, true, false),
         schema: character_cmds::pack_schema,
         run: character_cmds::pack,
     },
