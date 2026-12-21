@@ -55,7 +55,7 @@
     </td>
     <td width="25%" valign="top">
       <h3>Agent-ready</h3>
-      The UI, the keyboard and an MCP server call the same 206 commands from one registry.
+      The UI, the keyboard and an MCP server call the same 208 commands from one registry.
     </td>
   </tr>
 </table>
@@ -91,7 +91,7 @@
       <h4>Rig</h4>
       Saved skeleton · Auto weights · Up to 8 weights a vertex · Linear blend and dual quaternion skinning · Weight brush with falloff and symmetry · Skeleton overlay and weight heat view · Sculpt while posed · Weights on subdivision levels · glTF and FBX skins in and out
       <h4>Character</h4>
-      Adult bodies on the Momentum Human Rig or MakeHuman · 30 body sliders · Sculpted detail kept through re-shaping · 14 tape measures with pins held while you shape · Fat adjustment · Measurements as CSV · Body rig ready to pose · Rigged GLB to FormFabric through GoF
+      Adult bodies on the Momentum Human Rig or MakeHuman · 30 body sliders · Sculpted detail kept through re-shaping · 14 tape measures with pins held while you shape · Fat adjustment · Measurements as CSV · Body layers that survive posing · Body blend on a radial pad · Body rig ready to pose · Rigged GLB to FormFabric through GoF
       <h4>Surface and render</h4>
       UV unwrap · UDIM tiles · Map baking · Vertex paint · Paint layers · Spotlight · Path render · Lights and HDRIs
     </td>
@@ -106,7 +106,7 @@ FormSculpt opens on **Home**: your recent sculpts with previews, ten starting me
 
 ## Built for agents
 
-206 commands live in one registry in `native/crates/fsc-commands`; the window, the keyboard and the MCP server all call them.
+208 commands live in one registry in `native/crates/fsc-commands`; the window, the keyboard and the MCP server all call them.
 
 ```sh
 ./formsculpt mcp                       # MCP server on stdio for Claude Code, Codex, OpenCode, Cursor, Antigravity and Grok Build
