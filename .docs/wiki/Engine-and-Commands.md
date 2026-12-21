@@ -21,6 +21,7 @@ The engine is one Cargo workspace in `native/`: crates for the mesh, sculpting, 
 | `native/form3d.json`, `setup/form3d.py`, `vendor/form3d-<version>/` | The form3d pack's record, the script that fetches and checks it, and where it unpacks (ignored by git) |
 | `native/crates/fsc-core/src/character.rs`, `native/crates/fsc-commands/src/character_cmds.rs` | The Character state on an object (base, slider values, evaluated body) and the character commands on frg-body |
 | `native/crates/fsc-commands/src/{face_cmds,eye_cmds}.rs` | The face on frg-facesolve, and the eyes: eyeballs seated in the openings, the eye material and iris palette on frg-look, the gaze and eye motion on frg-face |
+| `native/crates/fsc-commands/src/look_cmds.rs` | The skin look and makeup on frg-look, painted onto the character, and the look record for FormShot |
 | `native/crates/fsc-commands/src/parts_cmds.rs`, `native/form3d-groom.json` | The mouth on frg-mouth, the lips, and brows and lashes on frg-groom from the form3d-groom library (its record; fetched like the bodies) |
 | `native/form3d-bodies.json`, `backend/app/services/packs.py`, `setup/form3d_data.py` | The form3d-bodies record the engine carries, and the fetch the service (character_pack download) and `./formsculpt packs` run into the data folder's `packs/` |
 | `native/HASHOUT_LOG.md` | Decisions and removed code for the engine |
