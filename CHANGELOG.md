@@ -2,6 +2,16 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.52.0 · 2026-12-21
+
+Hair: the 26 hairstyles of the groom library grown on every Character's own head, and grooming tools.
+
+### Added
+
+- Hairstyle: buzz cut to long curls, locs, ponytails, buns and updos, grown from recipes on this head, with hair colour and density.
+- Grooming tools: Curl, Trim Ends, Gather, Soften and Lighten Tips, each one step; Undo Groom Edit takes the last back. Every step is kept as a record, so reshaping the body grows the same groomed hair again.
+- For agents and scripts: `set_hairstyle` and `groom_hair`, which takes any grooming record (sculpt, part, shape, cut, scissors, trim, curl, tint, pin, hold, root length, refine, blend, fit, lock groups, followers, colour).
+
 ## 1.51.0 · 2026-12-21
 
 Skin and makeup on every Character, previewed in the app's own path tracer and handed to FormShot as a look record.

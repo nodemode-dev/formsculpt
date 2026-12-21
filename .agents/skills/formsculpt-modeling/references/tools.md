@@ -1,6 +1,6 @@
 # formsculpt tools
 
-Generated from the engine's command registry (formsculpt 1.51.0) by `./formsculpt agents sync`; do not edit by hand.
+Generated from the engine's command registry (formsculpt 1.52.0) by `./formsculpt agents sync`; do not edit by hand.
 
 ## Contents
 
@@ -14,7 +14,7 @@ Generated from the engine's command registry (formsculpt 1.51.0) by `./formsculp
 - Sculpting: `sculpt_stroke`, `brush_reach`, `alpha_load`, `vdm_stamp`, `vdm_capture`
 - Files: `send_to_substance`, `substance_sync`, `save_project`, `open_project`, `import_mesh`, `export_mesh`, `bridge_send`, `bridge_sync`, `gof_send`, `link_pull`, `link_push`, `print_check`, `set_real_size`
 - Rigging: `create_rig`, `get_rig`, `delete_rig`, `auto_weights`, `paint_weights`, `smooth_weights`, `mirror_weights`, `normalize_weights`, `set_skinning`, `reset_pose`, `joint_weights`
-- Characters: `character_pack`, `list_body_controls`, `add_character`, `set_body_shape`, `get_character`, `detach_character`, `body_measurements`, `pin_measurement`, `adjust_fat`, `export_measurements`, `edit_body_layers`, `blend_bodies`, `list_face_markers`, `drag_face_marker`, `face_precision`, `fair_face`, `set_expression`, `edit_jaw`, `reset_face`, `add_eyes`, `set_eye_material`, `iris_palette`, `set_gaze`, `generate_eye_motion`, `set_mouth`, `set_lips`, `export_lip_maps`, `set_brows`, `set_lashes`, `list_groom_styles`, `set_skin`, `set_makeup`, `export_look`
+- Characters: `character_pack`, `list_body_controls`, `add_character`, `set_body_shape`, `get_character`, `detach_character`, `body_measurements`, `pin_measurement`, `adjust_fat`, `export_measurements`, `edit_body_layers`, `blend_bodies`, `list_face_markers`, `drag_face_marker`, `face_precision`, `fair_face`, `set_expression`, `edit_jaw`, `reset_face`, `add_eyes`, `set_eye_material`, `iris_palette`, `set_gaze`, `generate_eye_motion`, `set_mouth`, `set_lips`, `export_lip_maps`, `set_brows`, `set_lashes`, `list_groom_styles`, `set_hairstyle`, `groom_hair`, `set_skin`, `set_makeup`, `export_look`
 - Masking: `mask_invert`, `mask_clear`, `mask_blur`, `mask_sharpen`, `mask_cavity`, `mask_by_color`, `mask_grow`, `mask_topology`, `mask_shape`, `mask_by_group`, `extract_mask`, `extrude_mask`, `inset_mask`
 - Face groups: `group_from_mask`, `group_from_outline`, `group_paint`, `group_auto`, `group_clear`, `hide_faces`, `hide_shape`
 - Layers: `layer_add`, `surface_noise`, `layer_select`, `layer_set_strength`, `layer_delete`, `layer_apply`, `layer_set`, `layer_offset`, `layer_bake`, `layer_extract`
@@ -1383,6 +1383,24 @@ The form3d-groom library's styles (26 hairstyles, 12 brows, 8 lashes): kind, id,
 - `kind`: string (hair | brow | lash); Only styles of this kind; every style when omitted.
 
 Note: read-only.
+
+## set_hairstyle
+
+Grow a hairstyle from the form3d-groom library (26 styles from buzz cut to long curls, locs and updos) on a Character's own head, set its colour and density, or remove it; the hair rides the head and grows again on a reshaped body. One undo step.
+
+- `density`: number; range 0.05 to 1; How many of the style's followers are drawn, 1 all of them.
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `melanin`: ['number', 'null']; range 0 to 1; Hair colour from fair (0) to black (1); null keeps the style's own.
+- `remove`: boolean; default false
+- `style`: string; A hairstyle id from list_groom_styles (kind hair); a new style starts without the old one's grooming edits.
+
+## groom_hair
+
+Apply one grooming edit to a Character's hair (sculpt, part, shape, cut, scissors, trim, curl, tint, pin, hold, root length, refine, blend, fit, lock groups, followers, colour) as frg-groom's replayable record, or take the last one back. One undo step.
+
+- `edit`: object; One frg-groom edit record, tagged by op: sculpt, part, shape, cut (a sweep path and radius in the head frame, metres), scissors, trim {amount 0 to 1}, curl {curl: {radius, frequency, phase, ramp}, variance, seed}, tint {zone: root|mid|tip|accent|all, colour, amount}, untint, pin, hold, root_length, refine {thickness, gather, soften, stagger}, blend, fit, group, followers, colour {pigment, tip_lighten, grey}. Each takes an optional select (brush, group, section, guides, invert).
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `undo_last`: boolean; default false; Take back the last grooming edit instead.
 
 ## set_skin
 
