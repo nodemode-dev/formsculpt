@@ -1858,3 +1858,13 @@ The engine's eleven rig commands reach the window through the catalogue like eve
 3. Add Character asks for the bodies first when they are not there (the person asked for a character, which is asking for the pack); Download Bodies does only that. Both go through character_pack, which the service answers, so the browser engine says the service is needed.
 4. The names and hints are the pack's own English words kept in the window's tables by lowercased id, so they are extracted and translated like any other string; Frame is shown as Skeletal frame because the window's tables already translate Frame as the view command. Every new string is in every table; MHR, MHR LOD 0 and MPFB2 are kept as they are.
 
+## formsculpt 1.46.0 · measurements in the Character section
+
+### ui/character-panel.ts syncMeasures, draw; app.ts charTapes, onFrame · tapes, pins, fat and the tape overlay
+- refers-to: frontend/src/ui/character-panel.ts :: TAPES, syncMeasures, draw, CharacterHost.projector, CharacterHost.save; frontend/src/app.ts :: buildShell (charTapes), attach, viewport.onFrame; frontend/src/styles/shell.css :: .field.char-tape, .stage-overlay path.char-tapes
+- kind: rationale
+- logged: v1.46.0 · 2026-12-20
+1. Fourteen fixed rows (the tape, its centimetres, a pin box), the Fat adjustment slider, Show tapes, Clear Pins and Export CSV sit under the sliders from the first paint. Typing a value pins that tape at it; ticking the box pins it where it is; clearing the box unpins it. Each is one pin_measurement, one undo step. The readings are fetched once per character revision (and when Show tapes changes), and a value is not rewritten while its field has the focus.
+2. The tapes over the view are one SVG path in the stage overlay, redrawn each frame from body_measurements' polylines through the view's own projector, hidden by attribute when off: nothing is added or removed.
+3. Export CSV saves the reading's CSV text through the window's own download, so it works in the browser engine too; agents use export_measurements with a path.
+

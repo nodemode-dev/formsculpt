@@ -87,6 +87,33 @@ const ORDER: [string, string, number, number, number][] = [
   ['headSize', 'head', -100, 100, 0], ['neckLength', 'head', -100, 100, 0], ['neckGirth', 'head', -100, 100, 0], ['faceLength', 'head', -100, 100, 0], ['jaw', 'head', -100, 100, 0],
 ];
 
+/** frg-measure's fourteen tapes by name, with their English labels. */
+const TAPES: [string, string][] = [
+  ['height', 'Height'],
+  ['shoulder_width', 'Shoulder width'],
+  ['inseam', 'Inseam'],
+  ['shoulder_height', 'Shoulder height'],
+  ['neck', 'Neck girth'],
+  ['chest', 'Chest girth'],
+  ['waist', 'Waist girth'],
+  ['hip', 'Hip girth'],
+  ['arm_length', 'Arm length'],
+  ['upper_arm', 'Upper arm girth'],
+  ['thigh', 'Thigh girth'],
+  ['calf', 'Calf girth'],
+  ['wrist', 'Wrist girth'],
+  ['head', 'Head girth'],
+];
+
+type Point = [number, number, number];
+
+interface Measured {
+  tapes: { tape: string; cm: number; pinned_cm: number | null }[];
+  fat: number;
+  csv: string;
+  lines?: { tape: string; points: Point[] }[];
+}
+
 const word = (table: [string, string][], id: string): string => table.find(([k]) => k === id.toLowerCase())?.[1] ?? id;
 
 interface Control {
@@ -104,6 +131,8 @@ export interface CharacterHost {
   run(name: string, args: Record<string, unknown>): Promise<void>;
   note(text: string): void;
   active(): ObjectSummary | undefined;
+  projector(): (p: Point) => [number, number] | null;
+  save(blob: Blob, name: string): void;
 }
 
 /** The Character section: base, add, the body pack, the 30 sliders in their five groups, reset, the FormFabric
@@ -120,14 +149,21 @@ export class CharacterPanel {
   private busy = false;
   private shownFor = '';
 
-  private host: CharacterHost = { run: async () => undefined, note: () => undefined, active: () => undefined };
+  private host: CharacterHost = { run: async () => undefined, note: () => undefined, active: () => undefined, projector: () => () => null, save: () => undefined };
+  private readonly tapeRows = new Map<string, { value: HTMLInputElement; pin: HTMLInputElement }>();
+  private readonly fatRange: HTMLInputElement;
+  private readonly fatValue: HTMLSpanElement;
+  private readonly showTapes: HTMLInputElement;
+  private readonly needMeasured: HTMLButtonElement[] = [];
+  private measuredFor = '';
+  private measured: Measured | null = null;
 
   /** The scene view the section acts through, given once it exists (the shell is built first). */
   attach(host: CharacterHost): void {
     this.host = host;
   }
 
-  constructor() {
+  constructor(private readonly tapeLines: SVGPathElement) {
     this.nodes.push(el('h2', 'gap', 'Character'));
     this.base = el('select');
     this.base.setAttribute('aria-label', 'Base');
@@ -168,6 +204,104 @@ export class CharacterPanel {
         this.nodes.push(row);
       }
     }
+    this.nodes.push(el('div', 'char-group', 'Measurements'));
+    for (const [tape, label] of TAPES) {
+      const row = el('label', 'field char-tape');
+      const value = el('input');
+      Object.assign(value, { type: 'number', min: '1', max: '299', step: '0.1', disabled: true });
+      value.setAttribute('aria-label', label);
+      const pin = el('input');
+      Object.assign(pin, { type: 'checkbox', disabled: true });
+      pin.setAttribute('aria-label', 'Pin');
+      value.addEventListener('change', () => {
+        const cm = Number(value.value);
+        if (Number.isFinite(cm) && cm > 0) void this.onCharacter((id) => this.host.run('pin_measurement', { id, pins: { [tape]: cm } }));
+      });
+      pin.addEventListener('change', () => void this.onCharacter((id) => this.host.run('pin_measurement', { id, pins: { [tape]: pin.checked ? Number(value.value) : null } })));
+      row.append(el('span', '', label), value, pin);
+      this.tapeRows.set(tape, { value, pin });
+      this.nodes.push(row);
+    }
+    const fatRow = el('label', 'field char-slider');
+    this.fatRange = el('input');
+    Object.assign(this.fatRange, { type: 'range', min: '-100', max: '100', step: '1', value: '0', disabled: true });
+    this.fatRange.setAttribute('aria-label', 'Fat adjustment');
+    this.fatValue = el('span', 'char-value', '0');
+    fatRow.setAttribute('title', 'Soft tissue added or taken away with the height, shoulder height, neck and pinned tapes held');
+    this.fatRange.addEventListener('input', () => setText(this.fatValue, this.fatRange.value));
+    this.fatRange.addEventListener('change', () => void this.onCharacter((id) => this.host.run('adjust_fat', { id, value: Number(this.fatRange.value) })));
+    fatRow.append(el('span', '', 'Fat adjustment'), this.fatRange, this.fatValue);
+    this.nodes.push(fatRow);
+    const tapeRow = el('label', 'field');
+    this.showTapes = el('input');
+    this.showTapes.type = 'checkbox';
+    this.showTapes.setAttribute('aria-label', 'Show tapes');
+    this.showTapes.addEventListener('change', () => {
+      this.measuredFor = '';
+      void this.sync();
+    });
+    tapeRow.append(el('span', '', 'Show tapes'), this.showTapes);
+    this.nodes.push(tapeRow);
+    const measureGrid = el('div', 'add-grid two');
+    const clear = this.button(el('button', 'btn', 'Clear Pins'), () => void this.onCharacter((id) => this.host.run('pin_measurement', { id, clear: true })));
+    const csv = this.button(el('button', 'btn', 'Export CSV'), () => {
+      const o = this.host.active();
+      if (this.measured && o) this.host.save(new Blob([this.measured.csv], { type: 'text/csv' }), `${o.name.replace(/[^A-Za-z0-9_-]+/g, '_') || 'character'}_measurements.csv`);
+    });
+    this.needMeasured.push(clear, csv);
+    measureGrid.append(clear, csv);
+    this.nodes.push(measureGrid);
+  }
+
+  /** Draws the active character's tapes over the view while Show tapes is on, one path, attributes only. */
+  draw(): void {
+    const lines = this.showTapes.checked && this.host.active()?.character ? this.measured?.lines : undefined;
+    if (!lines?.length) {
+      setAttr(this.tapeLines, 'visibility', 'hidden');
+      return;
+    }
+    const project = this.host.projector();
+    let d = '';
+    for (const line of lines) {
+      let first = true;
+      for (const p of line.points) {
+        const q = project(p);
+        if (!q) {
+          first = true;
+          continue;
+        }
+        d += `${first ? 'M' : 'L'}${q[0].toFixed(1)},${q[1].toFixed(1)}`;
+        first = false;
+      }
+    }
+    setAttr(this.tapeLines, 'd', d);
+    setAttr(this.tapeLines, 'visibility', 'visible');
+  }
+
+  /** The active character's tapes, fetched again when its revision moves or Show tapes changes, patched in place. */
+  private async syncMeasures(o: ObjectSummary | undefined, on: boolean): Promise<void> {
+    const key = on && o ? `${o.id}:${o.revision}:${this.showTapes.checked}` : '';
+    if (key === this.measuredFor) return;
+    this.measuredFor = key;
+    let m: Measured | null = null;
+    if (on && o) {
+      const reply = await dispatch<Measured>('body_measurements', { id: o.id, lines: this.showTapes.checked });
+      if (this.measuredFor !== key) return;
+      m = reply.ok ? reply.result : null;
+    }
+    this.measured = m;
+    for (const [tape, row] of this.tapeRows) {
+      const r = m?.tapes.find((x) => x.tape === tape);
+      const v = r ? r.cm.toFixed(1) : '';
+      if (row.value.value !== v && document.activeElement !== row.value) row.value.value = v;
+      row.pin.checked = r?.pinned_cm !== null && r?.pinned_cm !== undefined;
+      row.value.disabled = row.pin.disabled = !m;
+    }
+    const fat = String(Math.round(m?.fat ?? 0));
+    if (this.fatRange.value !== fat) this.fatRange.value = fat;
+    setText(this.fatValue, fat);
+    this.fatRange.disabled = !m;
+    for (const b of this.needMeasured) b.disabled = !m;
   }
 
   private button(b: HTMLButtonElement, click: () => void): HTMLButtonElement {
@@ -256,6 +390,7 @@ export class CharacterPanel {
         range.disabled = !on;
       }
     }
+    await this.syncMeasures(o, on);
     this.paintStatus();
   }
 }

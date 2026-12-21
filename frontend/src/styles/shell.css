@@ -110,6 +110,7 @@ button { font: inherit; color: inherit; }
 .stage-overlay path.rig-bones { fill: none; stroke: var(--text-primary); stroke-opacity: 0.75; stroke-width: 2; stroke-linecap: round; }
 .stage-overlay path.rig-dots { fill: var(--bg-primary); stroke: var(--text-primary); stroke-width: 1.5; }
 .stage-overlay path.rig-picked { fill: var(--accent-color); stroke: var(--text-primary); stroke-width: 1.5; }
+.stage-overlay path.char-tapes { fill: none; stroke: var(--accent-color); stroke-opacity: 0.9; stroke-width: 1.5; stroke-linejoin: round; }
 .stage-overlay circle.brush-ring { fill: none; stroke: var(--text-primary); stroke-opacity: 0.55; stroke-width: 1; }
 .stage-overlay path.gizmo-x { stroke: var(--axis-x); }
 .stage-overlay path.gizmo-y { stroke: var(--axis-y); }
@@ -203,6 +204,7 @@ button { font: inherit; color: inherit; }
 .char-group { margin-top: var(--space-2); height: 18px; font-size: 11px; color: var(--text-tertiary, var(--text-secondary)); text-transform: uppercase; letter-spacing: 0.04em; }
 .field.char-slider { grid-template-columns: 1fr 96px 36px; height: 24px; }
 .field.char-slider .char-value { justify-self: end; font: 12px var(--font-mono); color: var(--text-primary); }
+.field.char-tape { grid-template-columns: 1fr 72px 20px; height: 26px; }
 
 .status { grid-area: status; position: relative; z-index: var(--z-chrome); display: flex; align-items: center; gap: var(--space-4); padding-inline: var(--space-3); background: var(--bg-secondary); border-top: 1px solid var(--border-color); color: var(--text-secondary); font: 11px/1 var(--font-mono); font-variant-numeric: tabular-nums; }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--text-muted); margin-right: var(--space-2); vertical-align: 0; }

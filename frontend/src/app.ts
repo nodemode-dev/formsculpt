@@ -769,8 +769,9 @@ function buildShell(root: HTMLElement): Shell {
   const rigBones = svgPath('rig-bones');
   const rigDots = svgPath('rig-dots');
   const rigPicked = svgPath('rig-picked');
-  for (const p of [rigBones, rigDots, rigPicked]) p.setAttribute('visibility', 'hidden');
-  overlay.append(tubeLine, curveLine, curveHandles, ...gizmoAxes, gizmoUniform, latticeLines, latticePoints, rigBones, rigDots, rigPicked, brushRing, retopoWire, zmodelCreases, zmodelHover);
+  const charTapes = svgPath('char-tapes');
+  for (const p of [rigBones, rigDots, rigPicked, charTapes]) p.setAttribute('visibility', 'hidden');
+  overlay.append(tubeLine, curveLine, curveHandles, ...gizmoAxes, gizmoUniform, latticeLines, latticePoints, rigBones, rigDots, rigPicked, charTapes, brushRing, retopoWire, zmodelCreases, zmodelHover);
   stage.append(overlay);
 
   const panel = el('aside', 'panel');
@@ -1496,7 +1497,7 @@ function buildShell(root: HTMLElement): Shell {
   rigPose.type = 'button';
   panel.append(field('Joint', rigJoint), field('Skinning', rigSkinning), field('Weight mode', rigWeightMode), field('Show skeleton', rigSkeleton), field('Weight heat', rigHeat), field('Pose axis', rigAxis), field('Pose angle', rigAngle), rigPose);
 
-  const character = new CharacterPanel();
+  const character = new CharacterPanel(charTapes);
   panel.append(...character.nodes);
 
   panel.append(el('h2', 'gap', 'View'));
@@ -2174,7 +2175,7 @@ class SceneView {
       this.drawSkeleton();
       this.viewport.invalidate();
     });
-    shell.character.attach({ run: (name, args) => this.run(name, args), note: (text) => this.note(text), active: () => this.activeObject() });
+    shell.character.attach({ run: (name, args) => this.run(name, args), note: (text) => this.note(text), active: () => this.activeObject(), projector: () => this.projector(), save: (blob, name) => saveBlob(blob, name) });
     shell.rigSkinning.addEventListener('change', () => {
       const id = this.scene.active;
       if (id !== null) void this.run('set_skinning', { id, mode: shell.rigSkinning.value });
@@ -7746,6 +7747,7 @@ async function boot(shell: Shell): Promise<void> {
       shell.statsReadout.frameTime(s.frameMs);
       view.drawCurve();
       view.drawSkeleton();
+      shell.character.draw();
       view.drawTools();
       view.drawZmodel();
       view.drawRetopoWire();
