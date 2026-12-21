@@ -39,3 +39,17 @@ Grok Build reads its user-level MCP servers from `~/.grok/config.toml` (`$GROK_H
 - kind: rationale
 - logged: v1.43.0 · 2026-12-20
 The rig crates come from form3d, which formai-binaries publishes as an uncompressed, reproducible tar plus a record. `native/form3d.json` is that record copied unchanged; `form3d.py` reads its `version`, `asset`, `url` and `sha256`, downloads the asset (or takes `FORM3D_ARCHIVE`, a local copy for a version not yet published, still hashed), refuses any SHA-256 that differs, refuses any tar entry outside the one top folder `form3d-<version>/` or that is not a plain file or folder, extracts with the `data` filter into a staging folder under `vendor/` and moves it to `vendor/form3d-<version>/`, so a broken run never leaves half a pack. `.form3d-sha256` in that folder makes a second run a no-op until the record changes. `vendor/` sits beside `native/`, so cargo never folds the pack's own workspace into the engine's (the `exclude` entry says so too). Every script that runs cargo on `native/` calls `fs_form3d` first, the `.bat` runs the same script, the Android wheel build runs it before maturin, and CI's engine and test jobs run it as a step of their own. Checked here with the archive from formai-binaries: one run unpacked 125 files, a second did nothing.
+
+## formsculpt 1.45.0 · form3d 0.9.0 and the bodies pack
+
+### native/form3d.json, native/Cargo.toml · the pin moves to 0.9.0 in one step
+- refers-to: native/form3d.json; native/Cargo.toml :: workspace.dependencies; native/crates/fsc-commands/Cargo.toml
+- kind: rationale
+- logged: v1.45.0 · 2026-12-20
+The character round pins the newest form3d pack that has every crate a version needs. 0.9.0 is the newest packed now and carries frg-body, frg-measure, frg-layers and frg-facesolve, which 1.45.0 to 1.48.0 need, so the pin moves once here and stays until a version needs a later pack (1.49.0's eye materials are frg-look, form3d 0.11.0). The record is the packed one byte for byte (compared with `cmp`); the four crates already linked keep their versions (0.17.1) and their behaviour, and only the path folder changes. Crates are added to the workspace table in the version that first links them, so a build links only what it uses: form3d-view (and with it wgpu) and frg-pose stay out, and with them the MHR limits file.
+
+### form3d_data.py, backend/app/services/packs.py · data packs fetched on request into the data folder
+- refers-to: setup/form3d_data.py :: main, RECORDS; backend/app/services/packs.py :: fetch, installed, folder, archive_env; formsculpt :: packs; formsculpt.bat :: :packs
+- kind: rationale
+- logged: v1.45.0 · 2026-12-20
+The bodies are 144 MB and only a person who makes a character needs them, so unlike the form3d source pack they are not fetched before cargo and never sit in `vendor/`: they go to `packs/<library>-<version>/` in the data folder (`FSC_PACKS`, else `FSC_DATA_DIR` or `~/Formsculpt`), which is where the engine looks. The fetch is the same as form3d.py's (record's URL or `<LIBRARY>_ARCHIVE` for a local copy, SHA-256 refused when it differs, entries outside the one top folder refused, the `data` filter, a staging folder then one rename), written once in the service's `packs.py` so the frozen engine has it; `form3d_data.py` is the command line's way in and imports it. The stamp is `.pack-sha256`. Checked here with the packed archive through `FORM3D_BODIES_ARCHIVE`: one run unpacked the pack into a scratch data folder, a second did nothing.

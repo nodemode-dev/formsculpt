@@ -14,6 +14,7 @@ fsc-io.workspace = true
 fsc-paint.workspace = true
 fsc-sculpt.workspace = true
 fsc-topo.workspace = true
+frg-body.workspace = true
 frg-core.workspace = true
 frg-drive.workspace = true
 frg-skin.workspace = true

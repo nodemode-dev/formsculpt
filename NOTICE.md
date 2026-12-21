@@ -12,20 +12,32 @@ This file is the human list: what each component is and why it is there. The ful
 | NodeMode design system tokens | MIT | `frontend/src/styles/tokens.css` (values) |
 | formlit and formsurface terminal dock, chat pane, markdown, Claude Code and chat services, build_app (nodemode-ai) | Apache-2.0 | `frontend/src/ui/{terminal-dock,chat-pane,markdown}.ts`, `frontend/src/io/`, `frontend/src/styles/dock.css`, `backend/app/services/{terminal,cmd_terminal,claude_code,cmd_chat,commands,events}.py`, `build_app` (adapted) |
 | formvis command registry, menus, palette and interface languages (nodemode-ai) | Apache-2.0 | `frontend/src/ui/{commands,menu,command-palette,i18n}.ts`, `frontend/src/ui/i18n/langs.ts` (adapted) |
-| form3d 0.1.0 pack record (nodemode-ai, from formai-binaries) | Apache-2.0 | `native/form3d.json`, copied unchanged; `setup/form3d.py` fetches the archive it names |
+| form3d 0.9.0 pack record (nodemode-ai, from formai-binaries) | Apache-2.0 | `native/form3d.json`, copied unchanged; `setup/form3d.py` fetches the archive it names |
+| form3d-bodies 0.3.0 pack record (nodemode-ai, from formai-binaries) | Apache-2.0 | `native/form3d-bodies.json`, copied unchanged; the engine carries it, `backend/app/services/packs.py` and `setup/form3d_data.py` fetch the archive it names |
 
 ## Built from the form3d pack
 
-The rig and skin crates come from form3d 0.1.0 (Apache-2.0, Copyright 2026 NodeAgentc, Inc., FormRig's own crates as published from nodemode-dev/formai-binaries, origin FormRig `native/crates` at ed87c64). The archive is downloaded by `setup/form3d.py`, checked against the SHA-256 in `native/form3d.json` and unpacked to `vendor/form3d-0.1.0/`, which git ignores; its `LICENSE`, `NOTICE.md` and `THIRD-PARTY-NOTICES.txt` travel inside it. The engine links these crates unedited through Cargo path dependencies:
+The rig, skin and body crates come from form3d 0.9.0 (Apache-2.0, Copyright 2026 NodeAgentc, Inc., FormRig's own crates as published from nodemode-dev/formai-binaries, origin FormRig `native/crates` at ed87c64, with form3d's own body crates). The archive is downloaded by `setup/form3d.py`, checked against the SHA-256 in `native/form3d.json` and unpacked to `vendor/form3d-0.9.0/`, which git ignores; its `LICENSE`, `NOTICE.md` and `THIRD-PARTY-NOTICES.txt` travel inside it. The engine links these crates unedited through Cargo path dependencies:
 
 | Crate | License | Why it is there |
 | --- | --- | --- |
+| frg-body 0.5.0 | Apache-2.0 | the parametric body: MHR and MPFB2 evaluated from the 30 body sliders, the height pin, the skeleton and skin weights a character starts with |
 | frg-core 0.17.1 | Apache-2.0 | the skeleton, joint and skin set types the rig adapter builds |
 | frg-drive 0.17.1 (with frg-anim 0.17.1) | Apache-2.0 | linear blend and dual quaternion skinning |
 | frg-skin 0.17.1 (with frg-analyze 0.17.1) | Apache-2.0 | auto weights |
 | frg-weights 0.17.1 | Apache-2.0 | weight strokes, smoothing, mirroring, normalising and limits |
 
-frg-facefit is not linked, so the ICT-FaceKit Light face template (MIT) in the pack is neither built nor shipped; a release that links it adds the ICT-FaceKit notice and change list here and in `THIRD-PARTY-NOTICES.txt`. Their crates.io dependencies (glam, serde, serde_json) are already in `native/Cargo.lock` and listed below.
+frg-facefit and frg-pose are not linked, so the ICT-FaceKit Light face template (MIT) and the Momentum Human Rig joint limits (`frg-pose/data/mhr.json`, Apache-2.0) in the pack are neither built nor shipped; a release that links either adds its notice and change list here and in `THIRD-PARTY-NOTICES.txt`. form3d-view is not linked either, so none of wgpu's crates are built. The linked crates' crates.io dependencies (glam, serde, serde_json) are already in `native/Cargo.lock` and listed below.
+
+## Downloaded on request: the form3d-bodies pack
+
+The bodies a Character is made from are not in the app. When the person adds a character (or runs `character_pack` with `download`, or `./formsculpt packs bodies`), the service downloads form3d-bodies 0.3.0 from nodemode-dev/formai-binaries, checks it against the SHA-256 in `native/form3d-bodies.json` and unpacks it to `packs/form3d-bodies-0.3.0/` in the data folder; the pack's own `LICENSE`, `NOTICE.md` and `licences/` travel with it.
+
+| Work | License | What it is |
+| --- | --- | --- |
+| Momentum Human Rig v1.2.2 (Copyright (c) Meta Platforms, Inc. and affiliates), converted by NodeAgentc, Inc. | Apache-2.0 | `bodies/mhr-lod1.f3body` and `bodies/mhr-lod0.f3body`: the default Character base. The conversion and its change list are in the pack's `NOTICE.md`; the licence is the pack's `licences/MHR-LICENSE.txt` |
+| MakeHuman and MPFB2 assets (Data Collection AB, Joel Palmius and Jonas Hauquier), converted by NodeAgentc, Inc. | CC0-1.0 | `bodies/mpfb2.f3body`: the second Character base. MPFB2's GPL-3.0 add-on code is not in the pack and was never used; credited although CC0 asks for nothing |
+| form3d-bodies text files and slider table (NodeAgentc, Inc.) | Apache-2.0 | `sliders.json` (the 30 body sliders and their mapping), `bodies.json`, `README.md`, `NOTICE.md` |
 
 ## Distributed with the app
 
