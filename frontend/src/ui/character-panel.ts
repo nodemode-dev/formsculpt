@@ -146,6 +146,48 @@ const LAYER_FIELDS: [string, string, string, string[], number, number, number][]
 ];
 const SIDED = new Set(['breasts', 'glutes', 'arm_section', 'shin_relief', 'foot_profile']);
 
+const POSES: [string, string][] = [
+  ['', 'Neutral'],
+  ['smile', 'Smile'],
+  ['grin', 'Grin'],
+  ['frown', 'Frown'],
+  ['surprise', 'Surprise'],
+  ['fear', 'Fear'],
+  ['anger', 'Anger'],
+  ['disgust', 'Disgust'],
+  ['sadness', 'Sadness'],
+  ['contempt', 'Contempt'],
+  ['kiss', 'Kiss'],
+  ['blow', 'Blow'],
+  ['wide_open', 'Wide open'],
+  ['squint', 'Squint'],
+  ['blink', 'Blink'],
+  ['wink_left', 'Wink left'],
+  ['wink_right', 'Wink right'],
+  ['pout', 'Pout'],
+  ['sneer_left', 'Sneer left'],
+];
+
+/** frg-facesolve's jaw edits: [field, label, min, max]. */
+const JAW: [string, string, number, number][] = [
+  ['open_deg', 'Jaw open deg', -2, 20],
+  ['forward_mm', 'Jaw forward mm', -6, 6],
+  ['side_mm', 'Jaw sideways mm', -5, 5],
+  ['width_mm', 'Jaw width mm', -16, 16],
+  ['angle_height_mm', 'Jaw angle height mm', -10, 10],
+  ['chin_forward_mm', 'Chin forward mm', -10, 10],
+  ['chin_height_mm', 'Chin height mm', -10, 10],
+  ['chin_width_mm', 'Chin width mm', -10, 10],
+];
+
+const RADIUS: [string, string] = ['radius_mm', 'Precision radius mm'];
+
+interface FaceState {
+  expression: Record<string, number>;
+  jaw: Record<string, number>;
+  fair: number;
+}
+
 const REGIONS: [string, string][] = [
   ['all', 'Whole body'],
   ['head', 'Head'],
@@ -184,6 +226,18 @@ export interface CharacterHost {
   projector(): (p: Point) => [number, number] | null;
   save(blob: Blob, name: string): void;
   objects(): ObjectSummary[];
+  ray(clientX: number, clientY: number): { origin: Point; dir: Point } | null;
+}
+
+const sub3 = (a: Point, b: Point): Point => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const dot3 = (a: Point, b: Point): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+/** Where a ray meets the plane through `at` facing `normal`. */
+function onPlane(ray: { origin: Point; dir: Point }, at: Point, normal: Point): Point | null {
+  const d = dot3(ray.dir, normal);
+  if (Math.abs(d) < 1e-9) return null;
+  const t = dot3(sub3(at, ray.origin), normal) / d;
+  return [ray.origin[0] + ray.dir[0] * t, ray.origin[1] + ray.dir[1] * t, ray.origin[2] + ray.dir[2] * t];
 }
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -216,7 +270,18 @@ export class CharacterPanel {
   private busy = false;
   private shownFor = '';
 
-  private host: CharacterHost = { run: async () => undefined, note: () => undefined, active: () => undefined, projector: () => () => null, save: () => undefined, objects: () => [] };
+  private host: CharacterHost = { run: async () => undefined, note: () => undefined, active: () => undefined, projector: () => () => null, save: () => undefined, objects: () => [], ray: () => null };
+  private readonly editFace: HTMLInputElement;
+  private readonly pose: HTMLSelectElement;
+  private readonly poseAmount: HTMLInputElement;
+  private readonly fairRange: HTMLInputElement;
+  private readonly handleRadius: HTMLInputElement;
+  private readonly jawInputs = new Map<string, HTMLInputElement>();
+  private face: FaceState = { expression: {}, jaw: {}, fair: 0 };
+  private markers: { name: string; position: Point }[] = [];
+  private markersFor = '';
+  /** A marker or precision drag in progress: where it started on screen and in the scene. */
+  private drag: { marker: string | null; from: [number, number]; at: Point; to: [number, number] } | null = null;
   private readonly segment: HTMLSelectElement;
   private readonly segmentScale: HTMLInputElement[] = [];
   private readonly layerInputs = new Map<string, HTMLInputElement>();
@@ -241,7 +306,7 @@ export class CharacterPanel {
     this.host = host;
   }
 
-  constructor(private readonly tapeLines: SVGPathElement) {
+  constructor(private readonly tapeLines: SVGPathElement, private readonly markerDots: SVGPathElement) {
     this.nodes.push(el('h2', 'gap', 'Character'));
     this.base = el('select');
     this.base.setAttribute('aria-label', 'Base');
@@ -441,6 +506,159 @@ export class CharacterPanel {
     this.needCharacter.push(clearBlend);
     blendGrid.append(clearBlend);
     this.nodes.push(blendGrid);
+
+    this.nodes.push(el('div', 'char-group', 'Face'));
+    this.editFace = el('input');
+    this.editFace.type = 'checkbox';
+    this.editFace.setAttribute('aria-label', 'Edit face');
+    this.editFace.addEventListener('change', () => {
+      this.markersFor = '';
+      void this.sync();
+    });
+    this.needCharacterInputs.push(this.editFace);
+    this.nodes.push(this.row('Edit face', this.editFace));
+    this.nodes.push(el('p', 'panel-note calm', 'Drag a marker to sculpt the face; Shift moves it in depth; Ctrl-drag on the head adds a precision handle'));
+    const [, radiusLabel] = RADIUS;
+    this.handleRadius = this.number(radiusLabel, '22', '4', '90', '1');
+    this.nodes.push(this.row(radiusLabel, this.handleRadius));
+    this.pose = el('select');
+    this.pose.setAttribute('aria-label', 'Expression');
+    for (const [value, text] of POSES) {
+      const option = el('option', '', text);
+      option.value = value;
+      this.pose.append(option);
+    }
+    this.needCharacterInputs.push(this.pose);
+    this.nodes.push(this.row('Expression', this.pose));
+    const amountRow = el('label', 'field char-slider');
+    this.poseAmount = el('input');
+    Object.assign(this.poseAmount, { type: 'range', min: '0', max: '100', step: '1', value: '100', disabled: true });
+    this.poseAmount.setAttribute('aria-label', 'Expression amount');
+    const amountValue = el('span', 'char-value', '100');
+    this.poseAmount.addEventListener('input', () => setText(amountValue, this.poseAmount.value));
+    const sendPose = (): void => {
+      const pose = this.pose.value;
+      void this.onCharacter((id) => this.host.run('set_expression', pose ? { id, pose, amount: Number(this.poseAmount.value) / 100 } : { id, reset: true }));
+    };
+    this.pose.addEventListener('change', sendPose);
+    this.poseAmount.addEventListener('change', sendPose);
+    this.needCharacterInputs.push(this.poseAmount);
+    amountRow.append(el('span', '', 'Expression amount'), this.poseAmount, amountValue);
+    this.nodes.push(amountRow);
+    for (const [key, label, min, max] of JAW) {
+      const n = this.number(label, '0', String(min), String(max), '0.5');
+      n.addEventListener('change', () => {
+        const v = Number(n.value);
+        if (Number.isFinite(v)) void this.onCharacter((id) => this.host.run('edit_jaw', { id, [key]: v }));
+      });
+      this.jawInputs.set(key, n);
+      this.nodes.push(this.row(label, n));
+    }
+    const fairRow = el('label', 'field char-slider');
+    this.fairRange = el('input');
+    Object.assign(this.fairRange, { type: 'range', min: '0', max: '100', step: '1', value: '0', disabled: true });
+    this.fairRange.setAttribute('aria-label', 'Face fairing');
+    const fairValue = el('span', 'char-value', '0');
+    this.fairRange.addEventListener('input', () => setText(fairValue, this.fairRange.value));
+    this.fairRange.addEventListener('change', () => void this.onCharacter((id) => this.host.run('fair_face', { id, strength: Number(this.fairRange.value) / 100 })));
+    this.needCharacterInputs.push(this.fairRange);
+    fairRow.append(el('span', '', 'Face fairing'), this.fairRange, fairValue);
+    this.nodes.push(fairRow);
+    const faceGrid = el('div', 'add-grid two');
+    const resetFace = this.button(el('button', 'btn', 'Reset Face'), () => void this.onCharacter((id) => this.host.run('reset_face', { id })));
+    this.needCharacter.push(resetFace);
+    faceGrid.append(resetFace);
+    this.nodes.push(faceGrid);
+  }
+
+  /** With Edit face on: a press within 8 pixels of a marker drags it (Shift: in depth), and a Ctrl-press on the
+   * head drags a new precision handle from there. True when it took the press, so no stroke starts. */
+  pointerDown(e: PointerEvent): boolean {
+    const o = this.host.active();
+    if (!this.editFace.checked || !o?.character || this.busy) return false;
+    const project = this.host.projector();
+    let marker: { name: string; position: Point } | null = null;
+    let near = 8;
+    for (const m of this.markers) {
+      const q = project(m.position);
+      const d = q ? Math.hypot(q[0] - e.offsetX, q[1] - e.offsetY) : Infinity;
+      if (d < near) {
+        near = d;
+        marker = m;
+      }
+    }
+    if (!marker && !e.ctrlKey) return false;
+    const from: [number, number] = [e.clientX, e.clientY];
+    const start = (at: Point): void => {
+      this.drag = { marker: marker?.name ?? null, from, at, to: from };
+      const move = (ev: PointerEvent): void => {
+        if (this.drag) this.drag.to = [ev.clientX, ev.clientY];
+      };
+      const up = (ev: PointerEvent): void => {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        void this.endDrag(ev);
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+    };
+    if (marker) {
+      start(marker.position);
+      return true;
+    }
+    const ray = this.host.ray(e.clientX, e.clientY);
+    if (!ray) return false;
+    void dispatch<{ hit: boolean; id?: number; point?: Point }>('pick', { origin: ray.origin, direction: ray.dir }).then((r) => {
+      if (r.ok && r.result.hit && r.result.id === o.id && r.result.point) start(r.result.point);
+    });
+    return true;
+  }
+
+  private async endDrag(e: PointerEvent): Promise<void> {
+    const d = this.drag;
+    this.drag = null;
+    const o = this.host.active();
+    if (!d || !o?.character) return;
+    const a = this.host.ray(d.from[0], d.from[1]);
+    const b = this.host.ray(e.clientX, e.clientY);
+    if (!a || !b) return;
+    const p = onPlane(a, d.at, a.dir);
+    const q = onPlane(b, d.at, a.dir);
+    if (!p || !q) return;
+    let delta = sub3(q, p);
+    if (Math.hypot(...delta) < 1e-7) return;
+    if (d.marker) {
+      if (e.shiftKey) delta = [0, 0, Math.hypot(...delta) * (e.clientY < d.from[1] ? 1 : -1)];
+      await this.onCharacter((id) => this.host.run('drag_face_marker', { id, marker: d.marker, delta, depth_only: e.shiftKey }));
+    } else {
+      await this.onCharacter((id) => this.host.run('face_precision', { id, action: 'add', point: d.at, offset: delta, radius_mm: Number(this.handleRadius.value) || 22 }));
+    }
+  }
+
+  private async syncMarkers(o: ObjectSummary | undefined, on: boolean): Promise<void> {
+    const key = on && o && this.editFace.checked ? `${o.id}:${o.revision}` : '';
+    if (key === this.markersFor) return;
+    this.markersFor = key;
+    let marks: { name: string; position: Point }[] = [];
+    if (key && o) {
+      const reply = await dispatch<{ markers: { name: string; position: Point | null }[] }>('list_face_markers', { id: o.id });
+      if (this.markersFor !== key) return;
+      if (reply.ok) marks = reply.result.markers.filter((m): m is { name: string; position: Point } => !!m.position);
+    }
+    this.markers = marks;
+  }
+
+  /** Writes the face state into the expression, jaw and fairing controls in place. */
+  private paintFace(): void {
+    const names = Object.keys(this.face.expression);
+    const pose = names.length === 0 ? '' : this.pose.value;
+    if (this.pose.value !== pose) this.pose.value = pose;
+    for (const [key, n] of this.jawInputs) {
+      const v = String(this.face.jaw[key] ?? 0);
+      if (n.value !== v && document.activeElement !== n) n.value = v;
+    }
+    const fair = String(Math.round((this.face.fair ?? 0) * 100));
+    if (this.fairRange.value !== fair) this.fairRange.value = fair;
   }
 
   private row(label: string, control: HTMLInputElement | HTMLSelectElement): HTMLLabelElement {
@@ -511,6 +729,7 @@ export class CharacterPanel {
 
   /** Draws the active character's tapes over the view while Show tapes is on, one path, attributes only. */
   draw(): void {
+    this.drawMarkers();
     const lines = this.showTapes.checked && this.host.active()?.character ? this.measured?.lines : undefined;
     if (!lines?.length) {
       setAttr(this.tapeLines, 'visibility', 'hidden');
@@ -532,6 +751,30 @@ export class CharacterPanel {
     }
     setAttr(this.tapeLines, 'd', d);
     setAttr(this.tapeLines, 'visibility', 'visible');
+  }
+
+  /** The face markers as dots while Edit face is on, and a line from a dragged marker or handle to the pointer. */
+  private drawMarkers(): void {
+    if (!this.editFace.checked || !this.host.active()?.character || !this.markers.length) {
+      setAttr(this.markerDots, 'visibility', 'hidden');
+      return;
+    }
+    const project = this.host.projector();
+    const dot = (q: [number, number], r: number): string => `M${(q[0] - r).toFixed(1)},${q[1].toFixed(1)}a${r},${r} 0 1,0 ${2 * r},0a${r},${r} 0 1,0 ${-2 * r},0`;
+    let d = '';
+    for (const m of this.markers) {
+      const q = project(m.position);
+      if (q) d += dot(q, 4);
+    }
+    const drag = this.drag;
+    const start = drag ? project(drag.at) : null;
+    if (drag && start) {
+      const rect = this.markerDots.ownerSVGElement?.getBoundingClientRect();
+      const end: [number, number] = rect ? [drag.to[0] - rect.left, drag.to[1] - rect.top] : start;
+      d += `M${start[0].toFixed(1)},${start[1].toFixed(1)}L${end[0].toFixed(1)},${end[1].toFixed(1)}` + dot(end, 3);
+    }
+    setAttr(this.markerDots, 'd', d);
+    setAttr(this.markerDots, 'visibility', 'visible');
   }
 
   /** The active character's tapes, fetched again when its revision moves or Show tapes changes, patched in place. */
@@ -638,10 +881,12 @@ export class CharacterPanel {
       this.layers = {};
       this.pad = {};
       if (on && o) {
-        const reply = await dispatch<{ sliders: Record<string, number> | null; layers: Json | null; blend: { self: Json; donors: { weights: Json }[] } | null }>('get_character', { id: o.id });
+        const reply = await dispatch<{ sliders: Record<string, number> | null; layers: Json | null; blend: { self: Json; donors: { weights: Json }[] } | null; face: Partial<FaceState> | null }>('get_character', { id: o.id });
         if (this.shownFor !== key) return;
         values = (reply.ok && reply.result.sliders) || {};
         this.layers = (reply.ok && reply.result.layers) || {};
+        const face = reply.ok ? reply.result.face : null;
+        this.face = { expression: face?.expression ?? {}, jaw: face?.jaw ?? {}, fair: face?.fair ?? 0 };
         const blend = reply.ok ? reply.result.blend : null;
         if (blend) {
           for (const r of ['head', 'torso', 'arms', 'legs']) {
@@ -651,8 +896,10 @@ export class CharacterPanel {
           }
         }
       }
+      if (!on) this.face = { expression: {}, jaw: {}, fair: 0 };
       this.paintLayers();
       this.paintPad();
+      this.paintFace();
       for (const n of this.needCharacterInputs) n.disabled = !on;
       for (const { range, value, control } of this.inputs.values()) {
         const v = String(Math.round(values[control.id] ?? control.default));
@@ -662,6 +909,7 @@ export class CharacterPanel {
       }
     }
     await this.syncMeasures(o, on);
+    await this.syncMarkers(o, on);
     this.paintStatus();
   }
 }

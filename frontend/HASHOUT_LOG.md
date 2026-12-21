@@ -1878,3 +1878,12 @@ The engine's eleven rig commands reach the window through the catalogue like eve
 2. The radial pad is a fixed 160 by 140 SVG with the character at the top corner and donors A and B below; a press drags the dot, and the release turns its place into barycentric weights for the chosen region (or all four) and sends one blend_bodies. The dot is placed from the stored weights when a character is picked, and the donor lists are rewritten only when the other Characters on that base change.
 3. Nothing moves: every row, the pad and its labels exist from the first paint; enabled states and values change in place.
 
+## formsculpt 1.48.0 · the face in the Character section and the viewport
+
+### ui/character-panel.ts pointerDown, endDrag, drawMarkers, syncMarkers, paintFace; app.ts charMarkers, capture listener · marker sculpting in the view
+- refers-to: frontend/src/ui/character-panel.ts :: POSES, JAW, RADIUS, onPlane, pointerDown, endDrag, syncMarkers, drawMarkers, paintFace, CharacterHost.ray; frontend/src/app.ts :: buildShell (charMarkers), SceneView constructor (pointerdown capture, attach ray); frontend/src/styles/shell.css :: .stage-overlay path.char-markers
+- kind: rationale
+- logged: v1.48.0 · 2026-12-20
+1. With Edit face on, the 23 markers are dots in the stage overlay (one path, reprojected every frame from list_face_markers, fetched once per revision), and a press within 8 pixels of one is taken before any stroke starts, the same capture-phase rule the skeleton's joints use. The drag draws a line to the pointer; the release turns the screen move into a scene move on the plane through the marker facing the view, and sends one drag_face_marker (Shift: depth only, up is towards the viewer). A Ctrl-press on the head picks the surface and the release adds a precision handle there with that move as its offset and the Precision radius as its reach.
+2. Expression (a built-in pose and its amount), the eight jaw edits, Face fairing and Reset Face sit under it as fixed rows; each change is one command and one undo step, and the face state from get_character is written back in place.
+

@@ -770,8 +770,9 @@ function buildShell(root: HTMLElement): Shell {
   const rigDots = svgPath('rig-dots');
   const rigPicked = svgPath('rig-picked');
   const charTapes = svgPath('char-tapes');
-  for (const p of [rigBones, rigDots, rigPicked, charTapes]) p.setAttribute('visibility', 'hidden');
-  overlay.append(tubeLine, curveLine, curveHandles, ...gizmoAxes, gizmoUniform, latticeLines, latticePoints, rigBones, rigDots, rigPicked, charTapes, brushRing, retopoWire, zmodelCreases, zmodelHover);
+  const charMarkers = svgPath('char-markers');
+  for (const p of [rigBones, rigDots, rigPicked, charTapes, charMarkers]) p.setAttribute('visibility', 'hidden');
+  overlay.append(tubeLine, curveLine, curveHandles, ...gizmoAxes, gizmoUniform, latticeLines, latticePoints, rigBones, rigDots, rigPicked, charTapes, charMarkers, brushRing, retopoWire, zmodelCreases, zmodelHover);
   stage.append(overlay);
 
   const panel = el('aside', 'panel');
@@ -1497,7 +1498,7 @@ function buildShell(root: HTMLElement): Shell {
   rigPose.type = 'button';
   panel.append(field('Joint', rigJoint), field('Skinning', rigSkinning), field('Weight mode', rigWeightMode), field('Show skeleton', rigSkeleton), field('Weight heat', rigHeat), field('Pose axis', rigAxis), field('Pose angle', rigAngle), rigPose);
 
-  const character = new CharacterPanel(charTapes);
+  const character = new CharacterPanel(charTapes, charMarkers);
   panel.append(...character.nodes);
 
   panel.append(el('h2', 'gap', 'View'));
@@ -2175,7 +2176,13 @@ class SceneView {
       this.drawSkeleton();
       this.viewport.invalidate();
     });
-    shell.character.attach({ run: (name, args) => this.run(name, args), note: (text) => this.note(text), active: () => this.activeObject(), projector: () => this.projector(), save: (blob, name) => saveBlob(blob, name), objects: () => this.scene.objects });
+    shell.character.attach({ run: (name, args) => this.run(name, args), note: (text) => this.note(text), active: () => this.activeObject(), projector: () => this.projector(), save: (blob, name) => saveBlob(blob, name), objects: () => this.scene.objects, ray: (x, y) => this.viewport.rayAtClient(x, y) });
+    // With Edit face on, a press on a face marker (or a Ctrl-press on the head) is the Character section's.
+    shell.canvas.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || !shell.character.pointerDown(e)) return;
+      e.stopImmediatePropagation();
+      e.preventDefault();
+    }, { capture: true });
     shell.rigSkinning.addEventListener('change', () => {
       const id = this.scene.active;
       if (id !== null) void this.run('set_skinning', { id, mode: shell.rigSkinning.value });

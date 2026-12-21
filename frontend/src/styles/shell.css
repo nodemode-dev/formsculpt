@@ -110,6 +110,7 @@ button { font: inherit; color: inherit; }
 .stage-overlay path.rig-bones { fill: none; stroke: var(--text-primary); stroke-opacity: 0.75; stroke-width: 2; stroke-linecap: round; }
 .stage-overlay path.rig-dots { fill: var(--bg-primary); stroke: var(--text-primary); stroke-width: 1.5; }
 .stage-overlay path.rig-picked { fill: var(--accent-color); stroke: var(--text-primary); stroke-width: 1.5; }
+.stage-overlay path.char-markers { fill: var(--accent-color); fill-opacity: 0.85; stroke: var(--text-primary); stroke-width: 1.5; }
 .stage-overlay path.char-tapes { fill: none; stroke: var(--accent-color); stroke-opacity: 0.9; stroke-width: 1.5; stroke-linejoin: round; }
 .stage-overlay circle.brush-ring { fill: none; stroke: var(--text-primary); stroke-opacity: 0.55; stroke-width: 1; }
 .stage-overlay path.gizmo-x { stroke: var(--axis-x); }
