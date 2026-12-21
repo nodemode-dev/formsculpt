@@ -18,15 +18,16 @@ fn io(msg: impl Into<String>) -> CommandError {
 }
 
 /// Each target and the file it gets: GLB for Blender, Unreal and FormSurface (all read glTF), FBX for Unity (read
-/// without a package), Substance's package of OBJ meshes and maps, and OBJ for any other app.
-const TARGETS: &[(&str, &str)] = &[("blender", "glb"), ("unreal", "glb"), ("unity", "fbx"), ("formsurface", "glb"), ("substance", "package"), ("any", "obj")];
+/// without a package), Substance's package of OBJ meshes and maps, OBJ for any other app, and for FormFabric a rigged
+/// GLB with four weights a vertex (a Character's body to dress).
+const TARGETS: &[(&str, &str)] = &[("blender", "glb"), ("unreal", "glb"), ("unity", "fbx"), ("formsurface", "glb"), ("substance", "package"), ("any", "obj"), ("formfabric", "glb")];
 
 pub(crate) fn gof_send_schema() -> Value {
     json!({
         "type": "object",
         "properties": {
             "id": {"type": "integer", "minimum": 1, "description": "Object id; the active object when omitted."},
-            "target": {"type": "string", "enum": TARGETS.iter().map(|(t, _)| *t).collect::<Vec<_>>(), "description": "The app it is for, which picks the file: blender, unreal and formsurface get GLB, unity FBX, substance a Substance 3D Painter package (OBJ meshes, baked maps, a README; needs UVs), any OBJ."},
+            "target": {"type": "string", "enum": TARGETS.iter().map(|(t, _)| *t).collect::<Vec<_>>(), "description": "The app it is for, which picks the file: blender, unreal and formsurface get GLB, unity FBX, substance a Substance 3D Painter package (OBJ meshes, baked maps, a README; needs UVs), any OBJ, formfabric a rigged GLB with four weights a vertex (needs a rig; a Character's entry also carries its base, height and slider values)."},
             "folder": {"type": "string", "minLength": 1, "description": "The GoF folder; FORMSCULPT_GOF when set, otherwise Formsculpt/GoF in the home folder."}
         },
         "required": ["target"],
@@ -73,18 +74,37 @@ pub(crate) fn gof_send(s: &mut Session, args: &Value) -> Result<Value, CommandEr
         "package" => (1.0, "scene"),
         _ => (metres, "m"),
     };
+    // FormFabric dresses the body it gets, so it gets the rig with the weights its solver reads (four a vertex); the
+    // object's own rig is put back once the file is written.
+    let mut fabric = Value::Null;
+    let mut own_rig = None;
+    if app == "formfabric" {
+        let object = s.scene.get(id).expect("checked");
+        let (four, reduction) = crate::character_cmds::four_influences(object, s.scene.mm_per_unit.unwrap_or(1000.0))?;
+        fabric = json!({"rig": true, "influences": 4, "reduction": reduction, "character": crate::character_cmds::gof_entry(s, id)});
+        own_rig = s.scene.get_mut(id).expect("checked").rig.replace(Box::new(four));
+    }
     let written = if kind == "package" {
-        crate::sim_cmds::substance_send(s, &json!({"id": id, "folder": path_text}))?
+        crate::sim_cmds::substance_send(s, &json!({"id": id, "folder": path_text}))
     } else {
-        json!({"bytes": crate::file_cmds::bridge_write(s, id, &path_text, scale, false)?})
+        crate::file_cmds::bridge_write(s, id, &path_text, scale, false).map(|bytes| json!({"bytes": bytes}))
     };
+    if own_rig.is_some() {
+        s.scene.get_mut(id).expect("checked").rig = own_rig;
+    }
+    let written = written?;
     let object = s.scene.get(id).expect("checked");
     let sent = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-    let entry = json!({
+    let mut entry = json!({
         "id": id, "name": name, "file": file, "format": kind, "target": app, "revision": object.revision,
         "vertices": object.mesh.vertex_count(), "triangles": object.mesh.indices.len() / 3, "sent": sent, "returns": kind != "package",
         "units": units, "scale": scale
     });
+    if let Some(map) = fabric.as_object() {
+        for (k, v) in map {
+            entry[k] = v.clone();
+        }
+    }
     // gof.json: the objects in the folder, newest last, one entry per file.
     let manifest_path = dir.join("gof.json");
     let mut objects: Vec<Value> = std::fs::read(&manifest_path)

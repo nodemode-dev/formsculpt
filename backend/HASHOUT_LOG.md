@@ -822,3 +822,11 @@ formsculpt had no language model path, so it gains the suite's provider setting 
 - kind: feat
 - logged: v1.42.0 · 2026-12-15
 Chaquopy imports `formsculpt_android` and calls `start(home, key)`: the same service on a free loopback port with h11 and wsproto, its data in the app's storage, the window key returned with the address instead of printed. It refuses without the Keystore data key. The terminal refuses on Android with a plain sentence. `/api/android/stage` (Android only) writes a file the window made into `Formsculpt/Exports`, capped at 1 GiB, so the app can hand it to the save sheet.
+
+## formsculpt 1.45.0 · the bodies pack on request
+
+### app/services/packs.py, app/services/engine.py dispatch, _fetch_pack · character_pack's download is the service's
+- refers-to: app/services/packs.py (new) :: fetch, installed, folder, archive_env, PackError; app/services/engine.py :: PACK_COMMANDS, _fetch_pack, dispatch
+- kind: feat
+- logged: v1.45.0 · 2026-12-20
+The engine knows the bodies record and where it reads the pack but has no network, so `character_pack` with `download` is the one engine command the service acts on before dispatching: it asks the engine for the status (the record, the folder), downloads and checks the archive into that folder's parent when it is missing, then lets the engine answer, which now reports it installed. A failed download comes back as an ordinary error reply (`download_failed`), never an exception, so MCP, the window and scripts all see the same thing. The fetch runs outside the engine lock, so the window stays responsive during the 144 MB download. `packs.py` is also what `./formsculpt packs` runs, and `<LIBRARY>_ARCHIVE` (here `FORM3D_BODIES_ARCHIVE`) installs from a local copy, still hashed.

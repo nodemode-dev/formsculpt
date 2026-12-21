@@ -718,6 +718,9 @@ pub(crate) fn sculpt_stroke(s: &mut Session, args: &Value) -> Result<Value, Comm
     if settings.dyntopo.is_some() && object.multires.is_some() {
         return Err(CommandError::new("has_levels", "dynamic topology cannot run on an object with subdivision levels; sculpt without dyntopo, or multires_delete_lower and multires_delete_higher first"));
     }
+    if settings.dyntopo.is_some() && object.character.is_some() {
+        return Err(crate::character_cmds::locked(id, "Dynamic topology"));
+    }
     if settings.dyntopo.is_some() && !object.layers.list.is_empty() {
         return Err(CommandError::new("has_layers", "dynamic topology cannot run on an object with sculpt layers; sculpt without dyntopo, or layer_apply or layer_delete them first"));
     }

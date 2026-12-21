@@ -73,6 +73,9 @@ pub enum Edit {
     /// A rig step (create, delete, weights, skinning mode, pose): the whole rig swaps back, and with it the shown
     /// positions when the step moved them (empty when it did not).
     Rig { label: String, object: ObjectId, rig: Option<Box<fsc_core::Rig>>, positions: Vec<[f32; 3]> },
+    /// A Character step (shape, detach): the character state and the rig swap back whole, and with them the shown
+    /// positions when the step moved them (empty when it did not).
+    Character { label: String, object: ObjectId, character: Option<Box<fsc_core::Character>>, rig: Option<Box<fsc_core::Rig>>, positions: Vec<[f32; 3]> },
 }
 
 impl Edit {
@@ -90,6 +93,7 @@ impl Edit {
             | Edit::Hierarchy { label, .. }
             | Edit::Many { label, .. }
             | Edit::Rig { label, .. }
+            | Edit::Character { label, .. }
             | Edit::Channels { label, .. } => label.clone(),
             Edit::Linked { inner, .. } => inner.label(),
             Edit::Rename { .. } => "Rename".into(),
@@ -135,6 +139,7 @@ impl Edit {
             Edit::Many { edits, .. } => edits.iter().map(Edit::bytes).sum(),
             Edit::Linked { inner, links } => inner.bytes() + links.len() * std::mem::size_of::<(ObjectId, Option<fsc_core::Instance>)>(),
             Edit::Rig { rig, positions, .. } => weigh::rig(rig.as_deref()) + std::mem::size_of_val(positions.as_slice()),
+            Edit::Character { character, rig, positions, .. } => weigh::character(character.as_deref()) + weigh::rig(rig.as_deref()) + std::mem::size_of_val(positions.as_slice()),
         }
     }
 
@@ -283,6 +288,21 @@ impl Edit {
                 if !positions.is_empty() && positions.len() != o.mesh.vertex_count() {
                     return Err("the object's vertex count changed since this rig step".into());
                 }
+                std::mem::swap(&mut o.rig, rig);
+                if !positions.is_empty() {
+                    std::mem::swap(&mut o.mesh.positions, positions);
+                    o.mesh.recompute_normals();
+                    o.bvh.refit(&o.mesh);
+                }
+                o.revision += 1;
+                scene.active = Some(*object);
+            }
+            Edit::Character { object, character, rig, positions, .. } => {
+                let o = scene.get_mut(*object).ok_or("the edited object no longer exists")?;
+                if !positions.is_empty() && positions.len() != o.mesh.vertex_count() {
+                    return Err("the object's vertex count changed since this character step".into());
+                }
+                std::mem::swap(&mut o.character, character);
                 std::mem::swap(&mut o.rig, rig);
                 if !positions.is_empty() {
                     std::mem::swap(&mut o.mesh.positions, positions);

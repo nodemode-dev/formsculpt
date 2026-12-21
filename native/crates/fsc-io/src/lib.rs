@@ -1,4 +1,5 @@
 mod bin;
+pub mod character;
 mod fbx;
 mod formats;
 mod gltf;

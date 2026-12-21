@@ -15,6 +15,9 @@ fn failed(msg: String) -> CommandError {
 pub(crate) fn guard(s: &Session, id: u32, label: &str) -> Result<(), CommandError> {
     layer_guard(s, id, label)?;
     let object = s.scene.get(id).expect("checked");
+    if object.character.is_some() {
+        return Err(crate::character_cmds::locked(id, label));
+    }
     if object.multires.is_some() {
         let (_, n) = object.levels();
         return Err(CommandError::new(

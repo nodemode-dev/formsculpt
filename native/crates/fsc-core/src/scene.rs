@@ -41,6 +41,9 @@ pub struct Object {
     pub parent: Option<ObjectId>,
     /// The saved skeleton, skin weights, skinning mode and pose; the mesh shows the rest positions skinned by the pose.
     pub rig: Option<Box<crate::Rig>>,
+    /// The Character the object was made as: its base, slider values and evaluated body. Its vertex order is fixed,
+    /// so commands that change the topology refuse it until it is detached.
+    pub character: Option<Box<crate::Character>>,
 }
 
 /// An empty node of the scene hierarchy: it has no mesh, only a name and a place, and exists to hold and move the
@@ -173,7 +176,7 @@ impl Object {
         let bvh = Bvh::build(&mesh);
         let topology = Topology::build(&mesh);
         let mask = vec![0.0; mesh.vertex_count()];
-        Object { id, name, mesh, bvh, topology, mask, visible: true, revision: 1, multires: None, layers: Layers::default(), maps: None, texture: None, tile_maps: Vec::new(), folder: String::new(), paint_layers: crate::PaintLayers::default(), primitive: None, instance: None, material: Material::default(), selection_sets: Vec::new(), parent: None, rig: None }
+        Object { id, name, mesh, bvh, topology, mask, visible: true, revision: 1, multires: None, layers: Layers::default(), maps: None, texture: None, tile_maps: Vec::new(), folder: String::new(), paint_layers: crate::PaintLayers::default(), primitive: None, instance: None, material: Material::default(), selection_sets: Vec::new(), parent: None, rig: None, character: None }
     }
 
     /// Drops the baked maps, the single set and every UDIM tile's, and the texture, which every change of UVs ends.

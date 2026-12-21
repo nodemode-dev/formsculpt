@@ -62,9 +62,38 @@ def read_only(name: str) -> bool:
     return name in _read_only
 
 
+PACK_COMMANDS = {"character.pack", "character_pack"}
+
+
+def _fetch_pack() -> dict | None:
+    """character_pack's download: the engine carries the record and says where it reads the pack; the service, which
+    may use the network, fetches it there. None when it is in place, else the failed reply."""
+    with _lock:
+        status = json.loads(_engine.dispatch("character_pack", json.dumps({"action": "status"})))
+    if not status.get("ok"):
+        return status
+    result = status["result"]
+    if result.get("installed"):
+        return None
+    if not result.get("folder"):
+        return {"ok": False, "error": {"code": "no_data_folder", "message": "there is no data folder to put the bodies in; set FSC_DATA_DIR"}}
+    from pathlib import Path
+
+    from app.services import packs
+    try:
+        packs.fetch(result["record"], into=Path(result["folder"]).parent)
+    except packs.PackError as error:
+        return {"ok": False, "error": {"code": "download_failed", "message": str(error)}}
+    return None
+
+
 def dispatch(name: str, args: dict | None) -> dict:
     if _engine is None:
         raise EngineUnavailable("the engine module is not built; run ./formsculpt engine build")
+    if name in PACK_COMMANDS and (args or {}).get("action") == "download":
+        failed = _fetch_pack()
+        if failed is not None:
+            return failed
     with _lock:
         reply = json.loads(_engine.dispatch(name, json.dumps(args or {})))
     if reply.get("ok") and not read_only(name):

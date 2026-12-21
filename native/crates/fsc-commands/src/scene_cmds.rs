@@ -24,6 +24,7 @@ pub(crate) fn summary(o: &Object) -> Value {
         "uvs": o.mesh.uvs.len() == o.mesh.indices.len() && !o.mesh.indices.is_empty(),
         "texture_size": o.live_texture().map(|t| t.size),
         "selection_sets": o.selection_sets.len(),
+        "character": crate::character_cmds::character_state(o),
         "rig": o.rig.as_deref().map(|r| json!({"joints": r.joints.len(), "skinning": r.skinning.name(), "posed": r.posed(), "weighted": r.weighted(), "stale": !o.rig_fits()})),
         "hidden_faces": if o.mesh.has_hidden() { o.mesh.hidden.iter().filter(|&&h| h).count() } else { 0 },
         "revision": o.revision,

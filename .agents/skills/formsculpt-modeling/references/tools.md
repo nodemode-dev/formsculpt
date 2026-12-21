@@ -14,6 +14,7 @@ Generated from the engine's command registry (formsculpt 1.44.0) by `./formsculp
 - Sculpting: `sculpt_stroke`, `brush_reach`, `alpha_load`, `vdm_stamp`, `vdm_capture`
 - Files: `send_to_substance`, `substance_sync`, `save_project`, `open_project`, `import_mesh`, `export_mesh`, `bridge_send`, `bridge_sync`, `gof_send`, `link_pull`, `link_push`, `print_check`, `set_real_size`
 - Rigging: `create_rig`, `get_rig`, `delete_rig`, `auto_weights`, `paint_weights`, `smooth_weights`, `mirror_weights`, `normalize_weights`, `set_skinning`, `reset_pose`, `joint_weights`
+- Characters: `character_pack`, `list_body_controls`, `add_character`, `set_body_shape`, `get_character`, `detach_character`
 - Masking: `mask_invert`, `mask_clear`, `mask_blur`, `mask_sharpen`, `mask_cavity`, `mask_by_color`, `mask_grow`, `mask_topology`, `mask_shape`, `mask_by_group`, `extract_mask`, `extrude_mask`, `inset_mask`
 - Face groups: `group_from_mask`, `group_from_outline`, `group_paint`, `group_auto`, `group_clear`, `hide_faces`, `hide_shape`
 - Layers: `layer_add`, `surface_noise`, `layer_select`, `layer_set_strength`, `layer_delete`, `layer_apply`, `layer_set`, `layer_offset`, `layer_bake`, `layer_extract`
@@ -1100,6 +1101,52 @@ One joint's weight on every vertex, 0 to 255 a vertex, base64 (weights_u8_base64
 
 Note: read-only.
 
+## character_pack
+
+The bodies Characters are made from (the form3d-bodies pack: the Momentum Human Rig, Apache-2.0, and the MPFB2 base, CC0): status says whether they are on this computer and where; download fetches them once (144 MB) through the engine service, checked against the SHA-256 the engine carries. Nothing is downloaded until this is asked for.
+
+- `action`: string (status | download); default "status"; status says whether the bodies are on this computer and where; download fetches the form3d-bodies pack (144 MB, once) through the engine service, checked against the SHA-256 the engine carries.
+
+Note: safe to repeat.
+
+## list_body_controls
+
+The 30 body sliders in their five groups (Body, Torso, Legs, Arms, Head and neck): id, name, unit, range and default as shown (most -100 to 100 with 0 average, height in cm, age in years from 18), the hint, and whether the slider has left and right sides. Needs the body pack. Read-only.
+
+- no parameters
+
+Note: read-only.
+
+## add_character
+
+Add a Character: an adult body from the body pack (base mhr, the Momentum Human Rig, by default; mpfb2 the MakeHuman base) shaped by the body sliders, with UVs, a saved rig of the body's own skeleton and skin weights, standing on the floor at the origin, a scene unit a metre unless the scene has a real size. Its vertex order is fixed: topology tools refuse it until detach_character. Every body is 18 or older. One undo step.
+
+- `base`: string (mhr | mhr_lod0 | mpfb2); default "mhr"; mhr: the Momentum Human Rig (18,439 vertices, 127 joints, the default); mhr_lod0: its 73,639-vertex level; mpfb2: the MakeHuman base (13,380 vertices, 53 joints).
+- `name`: string; The object's name; Character when omitted.
+- `sliders`: object; Slider values to start from, as shown (most -100 to 100 with 0 average, height in cm 145 to 210, age in years 18 to 90); list_body_controls names them. Unset sliders are at their default.
+
+## set_body_shape
+
+Set a Character's body sliders (as shown: most -100 to 100, height in cm, age in years; <id>.left or .right for one side) over its current values, or from the defaults with reset. The body is evaluated again and what was sculpted on it is kept; a posed rig keeps its pose on the new skeleton. One undo step.
+
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `reset`: boolean; default false; Start from every slider at its default instead of the character's values.
+- `sliders`: object; Slider values as shown (most -100 to 100, height in cm, age in years), merged over the character's own; <id>.left or <id>.right sets one side of a slider with sides.
+
+## get_character
+
+A Character's base, its slider values as shown and as stored, and whether its body still fits the mesh. Read-only.
+
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+
+Note: read-only.
+
+## detach_character
+
+Make a Character a plain mesh as it stands now, keeping its rig, so topology tools can change it; its sliders stop applying. One undo step.
+
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+
 ## groom_fibers
 
 Groom fibers made by grow_fibers along a stroke: comb bends them toward the stroke's direction, cut trims them where it passes, curl twists them into spirals, lengthen grows them; strands keep their segment lengths when combed or curled. One undo step.
@@ -1944,7 +1991,7 @@ GoF, formsculpt's own hand-off: write an object into the GoF folder for an app (
 
 - `folder`: string; The GoF folder; FORMSCULPT_GOF when set, otherwise Formsculpt/GoF in the home folder.
 - `id`: integer; range 1 to inf; Object id; the active object when omitted.
-- `target`: string (blender | unreal | unity | formsurface | substance | any); required; The app it is for, which picks the file: blender, unreal and formsurface get GLB, unity FBX, substance a Substance 3D Painter package (OBJ meshes, baked maps, a README; needs UVs), any OBJ.
+- `target`: string (blender | unreal | unity | formsurface | substance | any | formfabric); required; The app it is for, which picks the file: blender, unreal and formsurface get GLB, unity FBX, substance a Substance 3D Painter package (OBJ meshes, baked maps, a README; needs UVs), any OBJ, formfabric a rigged GLB with four weights a vertex (needs a rig; a Character's entry also carries its base, height and slider values).
 
 Note: removes or replaces (undoable).
 

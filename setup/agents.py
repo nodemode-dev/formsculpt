@@ -40,6 +40,7 @@ GROUP_TITLES = {
     "file": "Files",
     "history": "History",
     "rig": "Rigging",
+    "character": "Characters",
 }
 
 

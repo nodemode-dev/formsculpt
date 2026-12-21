@@ -2,6 +2,7 @@ mod arrange_cmds;
 mod bake_cmds;
 mod bridge_cmds;
 mod build_cmds;
+mod character_cmds;
 mod curve_cmds;
 mod cut_cmds;
 mod exchange;
@@ -68,6 +69,7 @@ pub enum Group {
     File,
     History,
     Rig,
+    Character,
 }
 
 #[derive(Debug, Clone, Copy, Serialize)]
@@ -111,6 +113,8 @@ pub struct Session {
     /// What a live window holds of a dynamic topology stroke's object, which the stroke's topology deltas are built
     /// against (live::topology_bytes).
     pub(crate) live_sent: Option<live::Sent>,
+    /// Bodies and the slider table read from the form3d-bodies pack, kept for the session.
+    pub(crate) bodies: character_cmds::Bodies,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -1165,6 +1169,72 @@ pub static COMMANDS: &[Command] = &[
         hints: READ,
         schema: skin_cmds::joint_weights_schema,
         run: skin_cmds::joint_weights,
+    },
+    Command {
+        id: "character.pack",
+        mcp: "character_pack",
+        group: Group::Character,
+        label: "Body Pack",
+        description: "The bodies Characters are made from (the form3d-bodies pack: the Momentum Human Rig, Apache-2.0, and the MPFB2 base, CC0): status says whether they are on this computer and where; download fetches them once (144 MB) through the engine service, checked against the SHA-256 the engine carries. Nothing is downloaded until this is asked for.",
+        keys: &[],
+        hints: hints(false, false, true, true),
+        schema: character_cmds::pack_schema,
+        run: character_cmds::pack,
+    },
+    Command {
+        id: "character.controls",
+        mcp: "list_body_controls",
+        group: Group::Character,
+        label: "Body Controls",
+        description: "The 30 body sliders in their five groups (Body, Torso, Legs, Arms, Head and neck): id, name, unit, range and default as shown (most -100 to 100 with 0 average, height in cm, age in years from 18), the hint, and whether the slider has left and right sides. Needs the body pack. Read-only.",
+        keys: &[],
+        hints: READ,
+        schema: no_args,
+        run: character_cmds::controls,
+    },
+    Command {
+        id: "character.add",
+        mcp: "add_character",
+        group: Group::Character,
+        label: "Add Character",
+        description: "Add a Character: an adult body from the body pack (base mhr, the Momentum Human Rig, by default; mpfb2 the MakeHuman base) shaped by the body sliders, with UVs, a saved rig of the body's own skeleton and skin weights, standing on the floor at the origin, a scene unit a metre unless the scene has a real size. Its vertex order is fixed: topology tools refuse it until detach_character. Every body is 18 or older. One undo step.",
+        keys: &[],
+        hints: WRITE,
+        schema: character_cmds::add_schema,
+        run: character_cmds::add,
+    },
+    Command {
+        id: "character.shape",
+        mcp: "set_body_shape",
+        group: Group::Character,
+        label: "Body Shape",
+        description: "Set a Character's body sliders (as shown: most -100 to 100, height in cm, age in years; <id>.left or .right for one side) over its current values, or from the defaults with reset. The body is evaluated again and what was sculpted on it is kept; a posed rig keeps its pose on the new skeleton. One undo step.",
+        keys: &[],
+        hints: WRITE,
+        schema: character_cmds::shape_schema,
+        run: character_cmds::shape,
+    },
+    Command {
+        id: "character.get",
+        mcp: "get_character",
+        group: Group::Character,
+        label: "Character Info",
+        description: "A Character's base, its slider values as shown and as stored, and whether its body still fits the mesh. Read-only.",
+        keys: &[],
+        hints: READ,
+        schema: character_cmds::target_schema,
+        run: character_cmds::get,
+    },
+    Command {
+        id: "character.detach",
+        mcp: "detach_character",
+        group: Group::Character,
+        label: "Detach Character",
+        description: "Make a Character a plain mesh as it stands now, keeping its rig, so topology tools can change it; its sliders stop applying. One undo step.",
+        keys: &[],
+        hints: WRITE,
+        schema: character_cmds::target_schema,
+        run: character_cmds::detach,
     },
     Command {
         id: "object.groom",
@@ -2312,6 +2382,7 @@ pub fn dispatch(session: &mut Session, name: &str, args: &Value) -> Result<Value
         return Err(CommandError::new("bad_arguments", "arguments must be a JSON object"));
     }
     coerce_scalars(command, &mut args);
+    character_cmds::lock_check(session, command.id, &args)?;
     let result = (command.run)(session, &args);
     // Linked copies follow any change the command made to their originals (undo and redo included).
     if result.is_ok() {

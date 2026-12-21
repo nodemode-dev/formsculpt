@@ -193,6 +193,13 @@ pub fn save(scene: &Scene) -> Result<Vec<u8>, String> {
                 "rest": w.put(&format!("{rd}/rest.f32"), &vec3s(&rig.rest))?,
             });
         }
+        if let Some(c) = &o.character {
+            let state = serde_json::to_vec_pretty(&crate::character::character_json(c)).map_err(|e| e.to_string())?;
+            entry["character"] = json!({
+                "state": w.put(&format!("{dir}/character.json"), &state)?,
+                "body": w.put(&format!("{dir}/character/body.f32"), &vec3s(&c.body))?,
+            });
+        }
         objects.push(entry);
     }
     let mut manifest = json!({"format": FORMAT, "version": 1, "engine": fsc_core::engine_version(), "active": scene.active, "objects": objects});
@@ -519,6 +526,14 @@ pub fn open(bytes: Vec<u8>) -> Result<Scene, String> {
                 rig.pose = rig.joints.iter().map(|j| j.rest).collect();
             }
             o.rig = Some(Box::new(rig));
+        }
+        // A character opens as it was saved; one whose body no longer fits the mesh opens as a plain mesh.
+        if let Some(ch) = e.get("character").filter(|c| c.is_object()) {
+            let state: Value = serde_json::from_slice(&r.raw(&ch["state"])?).map_err(|e| format!("a character is broken: {e}"))?;
+            let body = r.vec3(&ch["body"])?;
+            if body.len() == o.base_vertex_count() {
+                o.character = Some(Box::new(crate::character::character_from(&state, body)?));
+            }
         }
         let at = scene.objects.len();
         scene.insert(at, o);
