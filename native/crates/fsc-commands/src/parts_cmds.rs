@@ -665,7 +665,7 @@ pub(crate) fn simulate_hair(s: &mut Session, args: &Value) -> Result<Value, Comm
 
 pub(crate) fn export_hair_schema() -> Value {
     id_schema(json!({
-        "format": {"type": "string", "enum": ["abc", "fgroom"], "default": "abc", "description": "abc: an Alembic (Ogawa) archive of linear curves with width, colour, lock and root UV, for other DCC tools and renderers; fgroom: form3d's own groom file with the recipe, every grooming edit and the solved guides."},
+        "format": {"type": "string", "enum": ["abc", "fgroom"], "default": "abc", "description": "abc: an Alembic (Ogawa) archive of linear curves with width, colour, lock and root UV, for other DCC tools and renderers; fgroom: form3d's own groom format with the recipe, every grooming edit and the solved guides."},
         "curves": {"type": "string", "enum": ["fibres", "guides"], "default": "fibres", "description": "For abc: every drawn strand, or the guides only."},
         "path": {"type": "string", "description": "Write the file here (.abc or .fgroom); returned as base64 when omitted."}
     }))

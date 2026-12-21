@@ -839,3 +839,22 @@ The engine knows the bodies record and where it reads the pack but has no networ
 - logged: v1.55.0 · 2026-12-21
 1. An agent's path argument the service does not know reaches the engine as given, past the file question and the private staging copy. `import_dna`, `inspect_dna` and `export_dna` (its template read, its output written) join `PATH_ARGS` with this release, and so do the round's earlier file arguments that were missing: `export_hair` and `export_look` write, `fit_photo` reads a PNG and gets it as base64.
 2. `export_lip_maps` writes two files named from a path without an extension, which the staging cannot publish by name, so an agent's call with `path` is refused with the reason and the strips come back as base64 without it. The window still writes them.
+
+## formsculpt 1.55.1 · the round's CI fixes
+
+### app/services/agent_calls.py PATH_ARGS, WRITES_INSTEAD, _written · export_lip_maps writes through the staging
+- refers-to: app/services/agent_calls.py :: PATH_ARGS, WRITES_INSTEAD, _written, asked, _written_beside, _stage; tests/test_mcp_standard.py :: NOT_FILE_PATHS
+- kind: fix
+- logged: v1.55.1 · 2026-12-21
+1. CI's path-check walk (`test_every_argument_that_names_a_file_goes_through_the_path_check`) failed on five arguments. The walk counts an argument as checked only when it is in `PATH_ARGS` or the tool is window-only, so 1.55.0's refusal for `export_lip_maps.path` was invisible to it, and a refusal also took a real file argument away from agents. `export_lip_maps` now joins `PATH_ARGS` as a write. `WRITES_INSTEAD` says the path names a stem (a trailing `.png` dropped, as the engine drops it) and the engine writes `<stem>_upper.png` and `<stem>_lower.png` instead of the path itself; `_written` gives the files a write creates for every tool (the path, its `WRITES_BESIDE` sibling, or the named files), so the question names both strips, both are resolved create-only before the call, and publishing allows exactly those two names. Removed, as it stood in 1.55.0:
+   ```python
+   BASE64_ONLY: dict[str, str] = {
+       "export_lip_maps": "export_lip_maps writes two files beside a path, so an agent gets the strips as base64: call it without path.",
+   }
+   ```
+   and in `asked`:
+   ```python
+       if tool in BASE64_ONLY and "path" in args:
+           raise PathRefused(BASE64_ONLY[tool])
+   ```
+2. `fit_photo.png_base64`, `inspect_dna.dna_base64` and `import_dna.dna_base64` carry the picture or the DNA's bytes, not a path; their paths (`fit_photo.path`, `inspect_dna.path`, `import_dna.path`) are already in `PATH_ARGS`. They are listed in the test's `NOT_FILE_PATHS`, the documented way to declare an argument that is not a file path (this log's agent-surface entry: "neither in PATH_ARGS nor listed as not a file path"), exactly as `alpha_load`, `spotlight_add` and `paint_project`'s `png_base64` were in 0bd3718 and `brush_reach`'s arguments in 1.41.0. `export_hair.format` is a closed choice of format names; its description said "groom file", so the engine's description now says "groom format" instead of listing it.

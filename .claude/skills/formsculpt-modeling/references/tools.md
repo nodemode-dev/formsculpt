@@ -1418,7 +1418,7 @@ Run hair dynamics on a Character's groomed hair (frg-hairsim: implicit mass-spri
 Export a Character's hair as it stands: an Alembic (.abc) archive of curves (every strand or the guides) with width, colour, lock and root UV, or a .fgroom file with the recipe, every grooming edit and the solved guides.
 
 - `curves`: string (fibres | guides); default "fibres"; For abc: every drawn strand, or the guides only.
-- `format`: string (abc | fgroom); default "abc"; abc: an Alembic (Ogawa) archive of linear curves with width, colour, lock and root UV, for other DCC tools and renderers; fgroom: form3d's own groom file with the recipe, every grooming edit and the solved guides.
+- `format`: string (abc | fgroom); default "abc"; abc: an Alembic (Ogawa) archive of linear curves with width, colour, lock and root UV, for other DCC tools and renderers; fgroom: form3d's own groom format with the recipe, every grooming edit and the solved guides.
 - `id`: integer; range 1 to inf; Character object id; the active object when omitted.
 - `path`: string; Write the file here (.abc or .fgroom); returned as base64 when omitted.
 

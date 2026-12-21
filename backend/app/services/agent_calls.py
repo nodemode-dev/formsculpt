@@ -27,6 +27,7 @@ PATH_ARGS: dict[str, dict[str, str]] = {
     "generate_eye_motion": {"path": "write"},
     "export_hair": {"path": "write"},
     "export_look": {"path": "write"},
+    "export_lip_maps": {"path": "write"},
     "fit_photo": {"path": "png"},
     "inspect_dna": {"path": "read"},
     "import_dna": {"path": "read"},
@@ -43,15 +44,12 @@ WINDOW_ONLY: dict[str, str] = {
                 "can send with GoF. To hand a mesh over, export_mesh into formsculpt's Agent folder instead.",
 }
 
-BASE64_ONLY: dict[str, str] = {
-    "export_lip_maps": "export_lip_maps writes two files beside a path, so an agent gets the strips as base64: call it without path.",
-}
-
 STORED_PATHS: dict[str, str] = {
     "bridge_sync": "the files linked earlier with bridge_send, read again wherever they are",
 }
 
 WRITES_BESIDE = {"export_mesh": {".gltf": ".bin"}}
+WRITES_INSTEAD = {"export_lip_maps": ("_upper.png", "_lower.png")}
 PICTURES_MAX = 64
 PICTURE_BYTES_MAX = 256 << 20
 
@@ -80,8 +78,6 @@ def asked(tool: str, args: dict, granted: list[Path]) -> Question:
     files a write puts beside them), any stored paths the tool uses, and what each argument names now. Nothing is
     opened or read, so nothing about a file reaches the agent unasked. Raises PathRefused for an argument that is not
     a full, exact path."""
-    if tool in BASE64_ONLY and "path" in args:
-        raise PathRefused(BASE64_ONLY[tool])
     out = Question([STORED_PATHS[tool]] if tool in STORED_PATHS else [], granted=list(granted))
     for arg, kind in PATH_ARGS.get(tool, {}).items():
         if arg not in args:
@@ -94,12 +90,19 @@ def asked(tool: str, args: dict, granted: list[Path]) -> Question:
         if agent_paths.inside(out.seen[arg][0], granted):
             continue
         out.outside.add(arg)
-        out.files.append(out.seen[arg][0])
-        stem, ext = os.path.splitext(given)
-        sibling = WRITES_BESIDE.get(tool, {}).get(ext.lower()) if kind == "write" else None
-        if sibling:
-            out.files.append(agent_paths.real(stem + sibling))
+        written = _written(tool, given) if kind == "write" else [given]
+        out.files.extend(out.seen[arg][0] if f == given else agent_paths.real(f) for f in written)
     return out
+
+
+def _written(tool: str, given: str) -> list[str]:
+    """The files a write argument creates: the path itself with any sibling, or the files the engine names from it."""
+    if tool in WRITES_INSTEAD:
+        stem = given.removesuffix(".png")
+        return [stem + suffix for suffix in WRITES_INSTEAD[tool]]
+    stem, ext = os.path.splitext(given)
+    sibling = WRITES_BESIDE.get(tool, {}).get(ext.lower())
+    return [given, stem + sibling] if sibling else [given]
 
 
 def unshown(p: Plan, q: Question, granted: list[Path]) -> list[str]:
@@ -133,9 +136,7 @@ def _gltf_beside(t: Target) -> list[Target]:
 
 
 def _written_beside(tool: str, t: Target) -> list[Target]:
-    stem, ext = os.path.splitext(t.given)
-    sibling = WRITES_BESIDE.get(tool, {}).get(ext.lower())
-    return [agent_paths.resolve(t.arg, stem + sibling, "write")] if sibling else []
+    return [agent_paths.resolve(t.arg, f, "write") for f in _written(tool, t.given) if f != t.given]
 
 
 def plan(tool: str, args: dict, q: Question | None = None) -> Plan:
@@ -258,7 +259,7 @@ def _stage(tool: str, args: dict, p: Plan, dispatch, staging: Path) -> Staged:
             outputs.append((out, t))
             swaps.append((str(out), os.path.dirname(t.given) if kind == "write" else t.given))
             if kind == "write":
-                allowed.add(os.path.basename(t.given))
+                allowed.update(os.path.basename(f) for f in _written(tool, t.given))
         elif kind == "pictures":
             folder = staging / "pictures"
             for name, data in agent_paths.folder_pictures(t, PICTURES_MAX, PICTURE_BYTES_MAX):
