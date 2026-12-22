@@ -923,7 +923,7 @@ pub(crate) fn get(s: &mut Session, args: &Value) -> Result<Value, CommandError> 
     Ok(json!({
         "id": id, "base": c.base, "file": c.file(), "fits": fits, "has_sliders": c.has_sliders(), "has_mouth": c.has_sliders() || c.base == fsc_core::character::GNM,
         "level": c.level, "levels": crate::base_cmds::levels(s, &c), "pose": crate::pose_cmds::state(&c), "pose_kinds": kinds,
-        "gnm": crate::gnm_cmds::state(s, &c), "ellie": crate::ellie_cmds::info(s, &c), "stored": c.sliders, "sliders": t.map(|t| slider_state(&t, &c)),
+        "gnm": crate::gnm_cmds::state(s, &c), "ellie": crate::ellie_cmds::info(s, &c), "face_box": face_box(s, &c), "stored": c.sliders, "sliders": t.map(|t| slider_state(&t, &c)),
         "pins": c.pins, "fat": (c.fat * 1000.0).round() / 10.0,
         "layers": serde_json::from_str::<Value>(&c.layers).unwrap_or(Value::Null),
         "face": serde_json::from_str::<Value>(&c.face).unwrap_or(Value::Null),
@@ -932,6 +932,21 @@ pub(crate) fn get(s: &mut Session, args: &Value) -> Result<Value, CommandError> 
         "look": crate::look_cmds::state(&c),
         "blend": if blend.is_empty() { Value::Null } else { json!({"self": {"head": own[0], "torso": own[1], "arms": own[2], "legs": own[3]}, "donors": blend}) }
     }))
+}
+
+/// The box round a character's head and shoulders, for a view to frame: Ellie's head, or a head's size about the eyes.
+fn face_box(s: &Session, c: &Character) -> Value {
+    let bounds = |id: &ObjectId| s.scene.get(*id).map(|o| o.mesh.bounds());
+    if let Some(b) = crate::ellie_cmds::head_of(c).as_ref().and_then(bounds) {
+        return json!({"min": b.min.to_array(), "max": b.max.to_array()});
+    }
+    let eyes: Vec<fsc_core::Aabb> = crate::eye_cmds::objects_of(c).iter().filter_map(bounds).collect();
+    let [l, r] = eyes.as_slice() else { return Value::Null };
+    let (a, b) = ((l.min + l.max) * 0.5, (r.min + r.max) * 0.5);
+    let span = a.distance(b);
+    let middle = (a + b) * 0.5 - Vec3::Y * 0.7 * span;
+    let half = Vec3::new(1.6, 2.4, 1.4) * span;
+    json!({"min": (middle - half).to_array(), "max": (middle + half).to_array()})
 }
 
 pub(crate) fn detach(s: &mut Session, args: &Value) -> Result<Value, CommandError> {

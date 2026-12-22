@@ -24,6 +24,8 @@ uniform float uOrtho;
 uniform float uStrand;
 // The share of the drawn width a strand thinner than a pixel really fills.
 out float vCover;
+// The strands' depth pass runs this same shader, and its depths must equal the shaded pass's exactly.
+invariant gl_Position;
 out vec3 vTan;
 out float vReach;
 out float vHeat;
@@ -62,6 +64,28 @@ void main() {
     world = vec4(vWorld, 1.0);
   }
   gl_Position = uViewProj * world;
+}`;
+
+/** Strands' depth alone, with the same left-out pixels as MESH_FS, so the shaded pass runs once a pixel and not once
+ * for each of the many strands behind it. */
+const STRAND_DEPTH_FS = `#version 300 es
+precision highp float;
+in float vCover;
+in vec2 vFx;
+uniform float uPainted;
+uniform float uBlend;
+uniform float uOpacity;
+uniform float uCoverOut;
+out vec4 outColor;
+void main() {
+  float opacity = uPainted > 0.5 ? vFx.x : 1.0;
+  if (uBlend > 0.5 && uBlend < 1.5) opacity *= uOpacity;
+  if (uCoverOut < 0.5) opacity *= vCover;
+  if (opacity < 0.999) {
+    float gate = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    if (opacity <= gate) discard;
+  }
+  outColor = vec4(0.0, 0.0, 0.0, uCoverOut > 0.5 ? vCover : 1.0);
 }`;
 
 /** Colour grading and tone mapping, shared by the lit mesh shader and the environment background, and the same curves
@@ -350,7 +374,9 @@ void main() {
   if (uStrand > 0.0 && uCoverOut < 0.5) opacity *= vCover;
   if (opacity < 0.999) {
     float gate = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+#ifndef STRANDS
     if (opacity <= gate) discard;
+#endif
   }
   bool strand = uStrand > 0.0;
   vec3 n = uFlat > 0.5 && !strand ? normalize(cross(dFdx(vViewPos), dFdy(vViewPos))) : normalize(vNrm);
@@ -491,6 +517,25 @@ void main() {
   if (uStrand > 0.0 && uCoverOut > 0.5) a = vCover;
   outColor = vec4(col * uDim * (uBlend > 1.5 ? uOpacity : 1.0), a);
 }`;
+
+/** The same shader for strands whose depth is drawn first: that pass has already left the pixels out, and a shader
+ * with no discard lets the graphics driver skip hidden strands before shading them. */
+const STRAND_FS = MESH_FS.replace('#version 300 es', '#version 300 es\n#define STRANDS');
+
+/** What every mesh draw of one frame shares. */
+interface Frame {
+  camera: OrbitCamera;
+  height: number;
+  view: Float32Array;
+  vp: Float32Array;
+  toView: (d: [number, number, number]) => [number, number, number];
+  keyView: [number, number, number];
+  env: { tex: WebGLTexture; levels: number } | null;
+  shadowMap: Float32Array | null;
+  shadowVP: Float32Array | null;
+  post: boolean;
+  objects: [number, GpuMesh][];
+}
 
 export const SHADINGS: Record<string, { lit: boolean; cap: [number, number, number, number]; tint: [number, number, number] }> = {
   clay: { lit: false, cap: [0.75, 0.45, 6, 0.35], tint: [1, 1, 1] },
@@ -636,7 +681,8 @@ export class GlRenderer {
     const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, preserveDrawingBuffer: false });
     if (!gl) throw new Error('WebGL2 is not available');
     this.gl = gl;
-    this.meshProgram = compile(gl, MESH_VS, MESH_FS);
+    this.samples = gl.getContextAttributes()?.antialias === true;
+    this.meshProgram = this.program = compile(gl, MESH_VS, MESH_FS);
     this.bgProgram = compile(gl, BG_VS, BG_FS);
     this.gradientProgram = compile(gl, BG_VS, GRADIENT_FS);
     this.floorProgram = compile(gl, BG_VS, FLOOR_FS);
@@ -1317,6 +1363,8 @@ export class GlRenderer {
     gl.bindTexture(gl.TEXTURE_2D, this.blank);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([128, 128, 128, 255]));
     this.lineProgram = null;
+    this.strandDepth = null;
+    this.strandProgram = null;
     this.shadow = null;
     this.shadowVP = null;
     this.shadowStamp = '';
@@ -1410,36 +1458,69 @@ export class GlRenderer {
       this.drawGradient(width, height);
     }
     if (this.backdrop.grid) this.drawFloor(camera, vp);
-    gl.useProgram(this.meshProgram);
-    gl.uniform1f(gl.getUniformLocation(this.meshProgram, 'uChecker'), 0);
-    gl.uniformMatrix4fv(gl.getUniformLocation(this.meshProgram, 'uViewProj'), false, vp);
-    gl.uniformMatrix4fv(gl.getUniformLocation(this.meshProgram, 'uView'), false, camera.view());
-    gl.uniform1f(gl.getUniformLocation(this.meshProgram, 'uOrtho'), camera.orthographic ? 1 : 0);
-    const base = gl.getUniformLocation(this.meshProgram, 'uBase');
-    const painted = gl.getUniformLocation(this.meshProgram, 'uPainted');
-    const checker = gl.getUniformLocation(this.meshProgram, 'uChecker');
-    const lit = gl.getUniformLocation(this.meshProgram, 'uLit');
-    const cap = gl.getUniformLocation(this.meshProgram, 'uCap');
-    const tint = gl.getUniformLocation(this.meshProgram, 'uTint');
-    const image = gl.getUniformLocation(this.meshProgram, 'uImage');
-    gl.uniform1i(gl.getUniformLocation(this.meshProgram, 'uMatcap'), 0);
-    gl.uniform1f(gl.getUniformLocation(this.meshProgram, 'uEnvOn'), env ? 1 : 0);
-    gl.uniform1f(gl.getUniformLocation(this.meshProgram, 'uEnvRot'), this.lighting.rotation);
-    gl.uniform1f(gl.getUniformLocation(this.meshProgram, 'uEnvMaxLod'), env ? env.levels - 1 : 0);
-    gl.uniform1f(gl.getUniformLocation(this.meshProgram, 'uExposure'), this.lighting.exposure);
-    gl.uniform1f(gl.getUniformLocation(this.meshProgram, 'uLightScale'), env ? this.lighting.lights : 1);
-    this.toneUniforms(this.meshProgram);
+    // Additive objects are drawn last, adding their light over what is already drawn without writing depth (in X-ray
+    // everything already blends, and they blend as the rest do).
+    const additive = (id: number): boolean => this.materials.get(id)?.blend === 'additive';
+    const order = [...this.meshes].sort(([a], [b]) => Number(additive(a)) - Number(additive(b)));
+    const hairy = (id: number, m: GpuMesh): boolean => !this.xray && !additive(id) && !!this.materials.get(id)?.strands && !m.checker && !(this.showGroups && m.expanded);
+    const strands = order.filter(([id, m]) => hairy(id, m));
+    const glow = strands.length ? order.filter(([id]) => additive(id)) : [];
+    const draws: [WebGLProgram, [number, GpuMesh][]][] = [[this.meshProgram, order.filter(([id, m]) => !hairy(id, m) && !(glow.length && additive(id)))]];
+    if (strands.length) draws.push([this.strandProgram ??= compile(gl, MESH_VS, STRAND_FS), strands]);
+    if (glow.length) draws.push([this.meshProgram, glow]);
+    const frame: Frame = { camera, height, view, vp, toView, keyView, env, shadowMap, shadowVP, post: post !== null, objects: [] };
+    for (const [program, objects] of draws) this.drawMeshes(program, { ...frame, objects });
+    // What is drawn over the meshes (wire, ground shadow, reference) keeps their reflectivity in alpha as it is.
+    const keepAlpha = post !== null && p.ssr;
+    if (keepAlpha) gl.colorMask(true, true, true, false);
+    if (this.wireframe) this.drawWire(vp);
+    gl.bindVertexArray(null);
+    if (shadowMap && L.ground && this.shadow && this.groundBox) this.drawGround(vp, shadowMap);
+    if (this.reference && this.referencePlace) this.drawReference(vp);
+    if (keepAlpha) gl.colorMask(true, true, true, true);
+    if (post) {
+      const proj = camera.projection();
+      const inv = invert(proj);
+      if (inv) post.finish(p, proj, inv, camera.distance * 0.1, camera.distance);
+    }
+  }
+
+  /** Draws some of a frame's objects with the lit mesh program, or with its strand build (hair, brows, lashes). */
+  private drawMeshes(program: WebGLProgram, { camera, height, view, vp, toView, keyView, env, shadowMap, shadowVP, post, objects }: Frame): void {
+    const gl = this.gl;
+    const L = this.lighting;
+    const p = this.postSettings;
+    this.program = program;
+    gl.useProgram(this.program);
+    gl.uniform1f(gl.getUniformLocation(this.program,'uChecker'), 0);
+    gl.uniformMatrix4fv(gl.getUniformLocation(this.program,'uViewProj'), false, vp);
+    gl.uniformMatrix4fv(gl.getUniformLocation(this.program,'uView'), false, camera.view());
+    gl.uniform1f(gl.getUniformLocation(this.program,'uOrtho'), camera.orthographic ? 1 : 0);
+    const base = gl.getUniformLocation(this.program,'uBase');
+    const painted = gl.getUniformLocation(this.program,'uPainted');
+    const checker = gl.getUniformLocation(this.program,'uChecker');
+    const lit = gl.getUniformLocation(this.program,'uLit');
+    const cap = gl.getUniformLocation(this.program,'uCap');
+    const tint = gl.getUniformLocation(this.program,'uTint');
+    const image = gl.getUniformLocation(this.program,'uImage');
+    gl.uniform1i(gl.getUniformLocation(this.program,'uMatcap'), 0);
+    gl.uniform1f(gl.getUniformLocation(this.program,'uEnvOn'), env ? 1 : 0);
+    gl.uniform1f(gl.getUniformLocation(this.program,'uEnvRot'), this.lighting.rotation);
+    gl.uniform1f(gl.getUniformLocation(this.program,'uEnvMaxLod'), env ? env.levels - 1 : 0);
+    gl.uniform1f(gl.getUniformLocation(this.program,'uExposure'), this.lighting.exposure);
+    gl.uniform1f(gl.getUniformLocation(this.program,'uLightScale'), env ? this.lighting.lights : 1);
+    this.toneUniforms(this.program);
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, env ? env.tex : this.blankEnv);
-    gl.uniform1i(gl.getUniformLocation(this.meshProgram, 'uEnv'), 1);
+    gl.uniform1i(gl.getUniformLocation(this.program,'uEnv'), 1);
     const k = L.keyIntensity;
-    gl.uniform3f(gl.getUniformLocation(this.meshProgram, 'uKeyDir'), ...keyView);
-    gl.uniform3f(gl.getUniformLocation(this.meshProgram, 'uKeyColor'), 2.6 * k * L.keyColor[0], 2.6 * k * L.keyColor[1], 2.6 * k * L.keyColor[2]);
-    gl.uniform1f(gl.getUniformLocation(this.meshProgram, 'uShadowOn'), shadowVP ? 1 : 0);
-    gl.uniform1f(gl.getUniformLocation(this.meshProgram, 'uDepthOn'), shadowMap ? 1 : 0);
-    gl.uniform1f(gl.getUniformLocation(this.meshProgram, 'uShadowRange'), this.shadowRange);
-    if (shadowMap && !shadowVP) gl.uniformMatrix4fv(gl.getUniformLocation(this.meshProgram, 'uShadowVP'), false, shadowMap);
-    gl.uniform1f(gl.getUniformLocation(this.meshProgram, 'uShadowBias'), 0.003);
+    gl.uniform3f(gl.getUniformLocation(this.program,'uKeyDir'), ...keyView);
+    gl.uniform3f(gl.getUniformLocation(this.program,'uKeyColor'), 2.6 * k * L.keyColor[0], 2.6 * k * L.keyColor[1], 2.6 * k * L.keyColor[2]);
+    gl.uniform1f(gl.getUniformLocation(this.program,'uShadowOn'), shadowVP ? 1 : 0);
+    gl.uniform1f(gl.getUniformLocation(this.program,'uDepthOn'), shadowMap ? 1 : 0);
+    gl.uniform1f(gl.getUniformLocation(this.program,'uShadowRange'), this.shadowRange);
+    if (shadowMap && !shadowVP) gl.uniformMatrix4fv(gl.getUniformLocation(this.program,'uShadowVP'), false, shadowMap);
+    gl.uniform1f(gl.getUniformLocation(this.program,'uShadowBias'), 0.003);
     const extra = L.extra.slice(0, 3);
     const dirs = new Float32Array(9);
     const cols = new Float32Array(9);
@@ -1465,42 +1546,38 @@ export class GlRenderer {
         spots.set([1, outer, inner, reach], i * 4);
       } else dirs.set(dView, i * 3);
     });
-    gl.uniform1i(gl.getUniformLocation(this.meshProgram, 'uExtraCount'), extra.length);
-    gl.uniform3fv(gl.getUniformLocation(this.meshProgram, 'uExtraDir'), dirs);
-    gl.uniform3fv(gl.getUniformLocation(this.meshProgram, 'uExtraColor'), cols);
-    gl.uniform4fv(gl.getUniformLocation(this.meshProgram, 'uExtraSpot'), spots);
-    gl.uniform3fv(gl.getUniformLocation(this.meshProgram, 'uExtraAim'), aims);
-    if (shadowVP) gl.uniformMatrix4fv(gl.getUniformLocation(this.meshProgram, 'uShadowVP'), false, shadowVP);
+    gl.uniform1i(gl.getUniformLocation(this.program,'uExtraCount'), extra.length);
+    gl.uniform3fv(gl.getUniformLocation(this.program,'uExtraDir'), dirs);
+    gl.uniform3fv(gl.getUniformLocation(this.program,'uExtraColor'), cols);
+    gl.uniform4fv(gl.getUniformLocation(this.program,'uExtraSpot'), spots);
+    gl.uniform3fv(gl.getUniformLocation(this.program,'uExtraAim'), aims);
+    if (shadowVP) gl.uniformMatrix4fv(gl.getUniformLocation(this.program,'uShadowVP'), false, shadowVP);
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_2D, shadowMap && this.shadow ? this.shadow.tex : this.blankEnv);
-    gl.uniform1i(gl.getUniformLocation(this.meshProgram, 'uShadowMap'), 2);
+    gl.uniform1i(gl.getUniformLocation(this.program,'uShadowMap'), 2);
     gl.activeTexture(gl.TEXTURE0);
-    const model = gl.getUniformLocation(this.meshProgram, 'uModel');
-    const sss = gl.getUniformLocation(this.meshProgram, 'uSss');
-    const sssColor = gl.getUniformLocation(this.meshProgram, 'uSssColor');
-    const sssRadius = gl.getUniformLocation(this.meshProgram, 'uSssRadius');
-    const trans = gl.getUniformLocation(this.meshProgram, 'uTrans');
-    const ior = gl.getUniformLocation(this.meshProgram, 'uIor');
+    const model = gl.getUniformLocation(this.program,'uModel');
+    const sss = gl.getUniformLocation(this.program,'uSss');
+    const sssColor = gl.getUniformLocation(this.program,'uSssColor');
+    const sssRadius = gl.getUniformLocation(this.program,'uSssRadius');
+    const trans = gl.getUniformLocation(this.program,'uTrans');
+    const ior = gl.getUniformLocation(this.program,'uIor');
     // X-ray: every object drawn see-through without writing depth, so what is behind and inside shows.
-    gl.uniform1f(gl.getUniformLocation(this.meshProgram, 'uAlpha'), this.xray ? 0.42 : 1);
-    gl.uniform1f(gl.getUniformLocation(this.meshProgram, 'uReflectOut'), post && p.ssr && !this.xray ? 1 : 0);
-    const dim = gl.getUniformLocation(this.meshProgram, 'uDim');
+    gl.uniform1f(gl.getUniformLocation(this.program,'uAlpha'), this.xray ? 0.42 : 1);
+    gl.uniform1f(gl.getUniformLocation(this.program,'uReflectOut'), post && p.ssr && !this.xray ? 1 : 0);
+    const dim = gl.getUniformLocation(this.program,'uDim');
     if (this.xray) {
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       gl.depthMask(false);
     }
-    // Additive objects are drawn last, adding their light over what is already drawn without writing depth (in X-ray
-    // everything already blends, and they blend as the rest do).
-    const additive = (id: number): boolean => this.materials.get(id)?.blend === 'additive';
-    const order = [...this.meshes].sort(([a], [b]) => Number(additive(a)) - Number(additive(b)));
-    const blendAt = gl.getUniformLocation(this.meshProgram, 'uBlend');
-    const opacityAt = gl.getUniformLocation(this.meshProgram, 'uOpacity');
-    const flatAt = gl.getUniformLocation(this.meshProgram, 'uFlat');
-    const guideAt = gl.getUniformLocation(this.meshProgram, 'uGuide');
+    const blendAt = gl.getUniformLocation(this.program,'uBlend');
+    const opacityAt = gl.getUniformLocation(this.program,'uOpacity');
+    const flatAt = gl.getUniformLocation(this.program,'uFlat');
+    const guideAt = gl.getUniformLocation(this.program,'uGuide');
     const g = this.guides;
     if (g) {
-      const u = (name: string): WebGLUniformLocation | null => gl.getUniformLocation(this.meshProgram, name);
+      const u = (name: string): WebGLUniformLocation | null => gl.getUniformLocation(this.program,name);
       gl.uniform1f(u('uGuideOn'), g.point ? 1 : 0);
       gl.uniform3f(u('uGuidePoint'), ...(g.point ?? g.center));
       gl.uniform1f(u('uGuideRadius'), Math.max(1e-6, g.radius));
@@ -1514,19 +1591,19 @@ export class GlRenderer {
       gl.uniform1i(u('uRadial'), Math.max(1, Math.min(150, Math.round(g.radial))));
       gl.uniform3f(u('uSymCenter'), ...g.center);
     }
-    const reachAttr = gl.getUniformLocation(this.meshProgram, 'uReachAttr');
+    const reachAttr = gl.getUniformLocation(this.program,'uReachAttr');
     // A mesh that grew since (dynamic topology) would read past the weights, and WebGL refuses such a draw.
     if (this.reach && this.reach.cpu.length < this.reach.mesh.vroom) this.dropReach();
     if (this.heat && this.heat.count < this.heat.mesh.vroom) this.dropHeat();
-    const heatAt = gl.getUniformLocation(this.meshProgram, 'uHeatOn');
-    const linearAt = gl.getUniformLocation(this.meshProgram, 'uLinear');
-    const strandAt = gl.getUniformLocation(this.meshProgram, 'uStrand');
-    const coverAt = gl.getUniformLocation(this.meshProgram, 'uCoverOut');
+    const heatAt = gl.getUniformLocation(this.program,'uHeatOn');
+    const linearAt = gl.getUniformLocation(this.program,'uLinear');
+    const strandAt = gl.getUniformLocation(this.program,'uStrand');
+    const coverAt = gl.getUniformLocation(this.program,'uCoverOut');
     gl.uniform1f(strandAt, 0);
     // One pixel's size at distance 1, or anywhere in a parallel view, from the projection's vertical scale.
     const pixel = 2 / (Math.max(1, height) * camera.projection()[5]);
     let adding = false;
-    for (const [id, m] of order) {
+    for (const [id, m] of objects) {
       gl.uniformMatrix4fv(model, false, this.previews.get(id) ?? IDENTITY);
       gl.uniform1f(guideAt, g && id === this.active ? 1 : 0);
       gl.uniform1f(reachAttr, this.reach?.mesh === m && this.reach.on ? 1 : 0);
@@ -1566,15 +1643,15 @@ export class GlRenderer {
         if (m.paintTexture) {
           gl.activeTexture(gl.TEXTURE3);
           gl.bindTexture(gl.TEXTURE_2D, m.paintTexture);
-          gl.uniform1i(gl.getUniformLocation(this.meshProgram, 'uPaintTex'), 3);
+          gl.uniform1i(gl.getUniformLocation(this.program,'uPaintTex'), 3);
           if (m.paintMr) {
             gl.activeTexture(gl.TEXTURE4);
             gl.bindTexture(gl.TEXTURE_2D, m.paintMr);
-            gl.uniform1i(gl.getUniformLocation(this.meshProgram, 'uPaintMr'), 4);
+            gl.uniform1i(gl.getUniformLocation(this.program,'uPaintMr'), 4);
           }
           gl.activeTexture(gl.TEXTURE0);
         }
-        gl.uniform1f(gl.getUniformLocation(this.meshProgram, 'uPaintMrOn'), m.paintTexture && m.paintMr ? 1 : 0);
+        gl.uniform1f(gl.getUniformLocation(this.program,'uPaintMrOn'), m.paintTexture && m.paintMr ? 1 : 0);
         gl.bindVertexArray(m.checker.vao);
         gl.vertexAttrib2f(4, PAINT_DEFAULT[3], PAINT_DEFAULT[4]);
         gl.vertexAttrib2f(5, 1, 0);
@@ -1593,12 +1670,38 @@ export class GlRenderer {
       gl.uniform1f(painted, m.paintBuf ? 1 : 0);
       const strand = mat?.strands ? this.strands(m, mat.strands) : null;
       if (strand) {
-        const cover = !post && !this.xray;
+        const cover = !post && !this.xray && this.samples;
         gl.uniform1f(strandAt, pixel);
         gl.uniform1f(coverAt, cover ? 1 : 0);
         if (cover) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
         gl.bindVertexArray(strand.vao);
+        const first = program !== this.meshProgram;
+        if (first) {
+          this.strandDepth ??= compile(gl, MESH_VS, STRAND_DEPTH_FS);
+          const d = this.strandDepth;
+          const u = (name: string): WebGLUniformLocation | null => gl.getUniformLocation(d, name);
+          gl.useProgram(d);
+          gl.uniformMatrix4fv(u('uViewProj'), false, vp);
+          gl.uniformMatrix4fv(u('uView'), false, view);
+          gl.uniformMatrix4fv(u('uModel'), false, this.previews.get(id) ?? IDENTITY);
+          gl.uniform1f(u('uOrtho'), camera.orthographic ? 1 : 0);
+          gl.uniform1f(u('uStrand'), pixel);
+          gl.uniform1f(u('uCoverOut'), cover ? 1 : 0);
+          gl.uniform1f(u('uPainted'), m.paintBuf ? 1 : 0);
+          gl.uniform1f(u('uBlend'), mat?.blend === 'dithered' ? 1 : 0);
+          gl.uniform1f(u('uOpacity'), mat?.opacity ?? 1);
+          gl.colorMask(false, false, false, false);
+          gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_INT, 0);
+          gl.colorMask(true, true, true, true);
+          gl.useProgram(program);
+          gl.depthFunc(gl.EQUAL);
+          gl.depthMask(false);
+        }
         gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_INT, 0);
+        if (first) {
+          gl.depthFunc(gl.LESS);
+          gl.depthMask(true);
+        }
         if (cover) gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
         gl.uniform1f(strandAt, 0);
         continue;
@@ -1614,19 +1717,6 @@ export class GlRenderer {
     if (this.xray || adding) {
       gl.depthMask(true);
       gl.disable(gl.BLEND);
-    }
-    // What is drawn over the meshes (wire, ground shadow, reference) keeps their reflectivity in alpha as it is.
-    const keepAlpha = post !== null && p.ssr;
-    if (keepAlpha) gl.colorMask(true, true, true, false);
-    if (this.wireframe) this.drawWire(vp);
-    gl.bindVertexArray(null);
-    if (shadowMap && L.ground && this.shadow && this.groundBox) this.drawGround(vp, shadowMap);
-    if (this.reference && this.referencePlace) this.drawReference(vp);
-    if (keepAlpha) gl.colorMask(true, true, true, true);
-    if (post) {
-      const proj = camera.projection();
-      const inv = invert(proj);
-      if (inv) post.finish(p, proj, inv, camera.distance * 0.1, camera.distance);
     }
   }
 
@@ -1658,6 +1748,12 @@ export class GlRenderer {
   private dimOthers = 0;
   private xray = false;
   private lineProgram: WebGLProgram | null = null;
+  private strandDepth: WebGLProgram | null = null;
+  private strandProgram: WebGLProgram | null = null;
+  /** The mesh program the draws in hand set their uniforms on. */
+  private program: WebGLProgram;
+  /** Whether the canvas has more than one sample a pixel; without, thin strands are dithered. */
+  private samples: boolean;
 
   /** Draws every object's edges over it (a quad mesh's quad edges, else its triangle edges). */
   setWireframe(on: boolean): void {

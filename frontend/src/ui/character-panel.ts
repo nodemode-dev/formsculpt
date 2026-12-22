@@ -248,8 +248,8 @@ export interface CharacterHost {
   run(name: string, args: Record<string, unknown>): Promise<void>;
   /** A command that only moves what is drawn (no undo step): the scene's meshes are redrawn, nothing else. */
   preview(name: string, args: Record<string, unknown>): Promise<void>;
-  /** Frames the active object in the view, as the other Add buttons do. */
-  frame(): void;
+  /** Frames the active object in the view, as the other Add buttons do, or a box. */
+  frame(box?: { min: Point; max: Point }): void;
   /** Reads the scene and every panel again, after a command dispatched without run. */
   refresh(): Promise<void>;
   note(text: string): void;
@@ -960,7 +960,11 @@ export class CharacterPanel {
   private async addAndFrame(command: string, args: Record<string, unknown>): Promise<void> {
     const before = this.host.active()?.id;
     await this.host.run(command, args);
-    if (this.host.active()?.id !== before) this.host.frame();
+    const now = this.host.active();
+    if (!now || now.id === before) return;
+    // A new character is met face to face; F frames all of it.
+    const reply = now.character ? await dispatch<{ face_box: { min: Point; max: Point } | null }>('get_character', { id: now.id }) : null;
+    this.host.frame((reply?.ok && reply.result.face_box) || undefined);
   }
 
   private async openMeshes(): Promise<void> {

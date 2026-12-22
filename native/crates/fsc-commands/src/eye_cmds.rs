@@ -71,6 +71,11 @@ fn eyes_of(c: &Character) -> Option<Eyes> {
     serde_json::from_str(&c.eyes).ok()
 }
 
+/// A character's two eye objects; none without eyes.
+pub(crate) fn objects_of(c: &Character) -> Vec<ObjectId> {
+    eyes_of(c).map_or_else(Vec::new, |e| e.objects.to_vec())
+}
+
 /// The eye material a character keeps, or the default with no eyes.
 pub(crate) fn look_of(c: &Character) -> EyeLook {
     eyes_of(c).map(|e| e.look).unwrap_or_default()
@@ -236,6 +241,9 @@ pub(crate) fn openings(s: &mut Session, id: ObjectId) -> Option<Arc<Openings>> {
     Some(o)
 }
 
+/// The share of the way from the middle of the mouth to its corner that opens.
+const LIP_CORNER: f32 = 0.88;
+
 /// The triangles a character is drawn without, by the parts it has now.
 pub(crate) fn refresh_open(s: &mut Session, id: ObjectId) {
     let Some((eyes, mouth)) = s.scene.get(id).and_then(|o| o.character.as_deref()).map(|c| (!c.eyes.is_empty(), crate::parts_cmds::parts_of(c).mouth.is_some())) else { return };
@@ -243,7 +251,16 @@ pub(crate) fn refresh_open(s: &mut Session, id: ObjectId) {
     if eyes || mouth {
         if let Some(at) = openings(s, id) {
             open.extend(at.eyes.iter().filter(|_| eyes).flat_map(|e| e.removed.iter().copied()));
-            open.extend(at.mouth.iter().filter(|_| mouth).flat_map(|m| m.removed.iter().copied()));
+            // The outermost of the band between the lips stays as the skin that stretches at the corners: cut out to its
+            // very end, the opening showed the triangles' own zigzag there.
+            let o = s.scene.get(id).expect("checked");
+            let across = |f: u32| -> f32 {
+                let t = o.mesh.indices.get(3 * f as usize..3 * f as usize + 3).unwrap_or(&[]);
+                t.iter().filter_map(|v| o.character.as_deref()?.body.get(*v as usize)).map(|p| p[0]).sum::<f32>() / 3.0
+            };
+            let band: Vec<u32> = at.mouth.iter().filter(|_| mouth).flat_map(|m| m.removed.iter().copied()).collect();
+            let half = band.iter().map(|f| across(*f).abs()).fold(0.0, f32::max);
+            open.extend(band.into_iter().filter(|f| across(*f).abs() <= LIP_CORNER * half));
             open.sort_unstable();
             open.dedup();
         }

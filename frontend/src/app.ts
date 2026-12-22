@@ -2179,7 +2179,7 @@ class SceneView {
       this.drawSkeleton();
       this.viewport.invalidate();
     });
-    shell.character.attach({ run: (name, args) => this.run(name, args), preview: (name, args) => this.preview(name, args), frame: () => this.frameActive(), refresh: () => this.refresh(), note: (text) => this.note(text), active: () => this.activeObject(), projector: () => this.projector(), save: (blob, name) => saveBlob(blob, name), objects: () => this.scene.objects, ray: (x, y) => this.viewport.rayAtClient(x, y) });
+    shell.character.attach({ run: (name, args) => this.run(name, args), preview: (name, args) => this.preview(name, args), frame: (box) => (box ? this.viewport.frameBounds(box.min, box.max) : this.frameActive()), refresh: () => this.refresh(), note: (text) => this.note(text), active: () => this.activeObject(), projector: () => this.projector(), save: (blob, name) => saveBlob(blob, name), objects: () => this.scene.objects, ray: (x, y) => this.viewport.rayAtClient(x, y) });
     // With Edit face on, a press on a face marker (or a Ctrl-press on the head) is the Character section's.
     shell.canvas.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || !shell.character.pointerDown(e)) return;
@@ -6324,9 +6324,20 @@ class SceneView {
     setText(s.historyMemory, `${t('Memory')}: ${formatBytes(total)}${cap} · ${t('Steps')}: ${h.steps.length} / ${h.max_steps}`);
   }
 
+  /** Gives the renderer an object's material; before its mesh, so no frame draws it in another's colours. Returns
+   * whether the drawing changes. */
+  private style(o: ObjectSummary): boolean {
+    const m = o.material;
+    const changed = this.viewport.renderer.setMaterial(o.id, m ? { subsurface: m.subsurface, subsurfaceColor: m.subsurface_color, subsurfaceRadius: m.subsurface_radius, transmission: m.transmission, ior: m.ior, blend: m.blend ?? 'opaque', opacity: m.opacity ?? 1, linear: m.linear ?? false, strands: m.strands ?? 0 } : null);
+    return this.viewport.renderer.setSmooth(o.id, m?.smooth_shading ?? 'auto') || changed;
+  }
+
   private async apply(next: SceneSummary): Promise<void> {
     // Under Live boolean its two objects are drawn as their result (renderer id 0) instead of themselves.
     const replaced = this.live ? [this.live.a, this.live.b] : [];
+    // A character and its parts are shown together once all are here, never a body still without its head's parts.
+    const people = new Set(next.objects.filter((o) => o.character).map((o) => o.id));
+    const together: (() => void)[] = [];
     for (const o of next.objects) {
       if (o.visible && !replaced.includes(o.id) && !this.viewport.renderer.has(o.id, o.revision)) {
         const mesh = await fetchMesh(o.id, this.smoothPreview);
@@ -6334,11 +6345,17 @@ class SceneView {
         // texture of the new revision in the same frame as the mesh.
         const checked = this.checkerFor.startsWith(`${o.id}:`);
         const skin = mesh && o.uvs && (checked || (o.texture_size ?? null) !== null) ? await this.fetchSkin(o) : null;
-        if (mesh) this.viewport.setMesh(mesh);
-        if (mesh && (o.texture_size ?? null) === null) this.viewport.renderer.setPaintTexture(o.id, null);
-        if (skin) this.showSkin(o, skin, checked);
+        const show = (): void => {
+          this.style(o);
+          if (mesh) this.viewport.setMesh(mesh);
+          if (mesh && (o.texture_size ?? null) === null) this.viewport.renderer.setPaintTexture(o.id, null);
+          if (skin) this.showSkin(o, skin, checked);
+        };
+        if (people.has(o.id) || people.has(o.parent ?? 0)) together.push(show);
+        else show();
       }
     }
+    together.forEach((show) => show());
     const keep = new Set(next.objects.filter((o) => o.visible && !replaced.includes(o.id)).map((o) => o.id));
     if (this.live && (await this.updateLive(next))) keep.add(0);
     if (await this.updateTriplanar(next)) keep.add(TRIPLANAR_PREVIEW);
@@ -6358,11 +6375,7 @@ class SceneView {
     this.patchPaintLayers(active);
     this.patchPrimitive(active);
     let restyled = false;
-    for (const o of next.objects) {
-      const m = o.material;
-      restyled = this.viewport.renderer.setMaterial(o.id, m ? { subsurface: m.subsurface, subsurfaceColor: m.subsurface_color, subsurfaceRadius: m.subsurface_radius, transmission: m.transmission, ior: m.ior, blend: m.blend ?? 'opaque', opacity: m.opacity ?? 1, linear: m.linear ?? false, strands: m.strands ?? 0 } : null) || restyled;
-      restyled = this.viewport.renderer.setSmooth(o.id, m?.smooth_shading ?? 'auto') || restyled;
-    }
+    for (const o of next.objects) restyled = this.style(o) || restyled;
     if (active?.material) {
       const m = active.material;
       if (document.activeElement !== this.shell.objectSmooth) this.shell.objectSmooth.value = m.smooth_shading ?? 'auto';
@@ -7612,7 +7625,14 @@ class SceneView {
 
   private frameActive(): void {
     const o = this.scene.objects.find((x) => x.id === this.scene.active);
-    if (o) this.viewport.frameBounds(o.bounds.min, o.bounds.max);
+    if (!o) return;
+    const [min, max]: [Vec3, Vec3] = [[...o.bounds.min], [...o.bounds.max]];
+    // A character is its parts too: Ellie's head is one of them.
+    if (o.character) for (const p of this.scene.objects.filter((x) => x.parent === o.id && x.visible)) for (let c = 0; c < 3; c++) {
+      min[c] = Math.min(min[c], p.bounds.min[c]);
+      max[c] = Math.max(max[c], p.bounds.max[c]);
+    }
+    this.viewport.frameBounds(min, max);
   }
 
   /** The home view (the opening turn and tilt) framing every shown object, as Nomad's nav cube home icon does. */

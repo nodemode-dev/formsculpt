@@ -75,6 +75,11 @@ fn state_of(c: &Character) -> State {
     serde_json::from_str(&c.data).unwrap_or_default()
 }
 
+/// Ellie's head object; none on another base.
+pub(crate) fn head_of(c: &Character) -> Option<ObjectId> {
+    state_of(c).parts.get("Ellie_head").copied().filter(|_| c.base == ELLIE)
+}
+
 fn kept(c: &Character) -> Kept {
     serde_json::from_str(&c.pose).unwrap_or_default()
 }

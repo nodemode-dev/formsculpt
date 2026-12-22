@@ -1447,3 +1447,20 @@ A blend keeps each donor's slider values as they were when it was taken (with it
 - logged: v1.57.0 · 2026-12-22
 1. S-formsculpt-017, S-formsculpt-018: strands stay real ribbons in the mesh, so exports and tools read them as before, and only the renderers turn them to the viewer.
 2. S-formsculpt-011, S-formsculpt-014: MHR's closed eyes and lips are left out when drawn (`Character::open`), not cut from the mesh, so the vertex order every other tool relies on holds. The teeth are seated inside the lips at rest and in the face shown, and the opening gets a lining.
+3. The outer 12 percent of the lips' band stays drawn as skin. Cut out to the corner, the opening's edge followed single triangles and looked torn.
+4. Teeth and tongue darken toward the back in their own paint, because no renderer here works out the light in so small a hollow. The lining sits a millimetre back, or it showed through the lips.
+
+### fsc-commands parts_cmds.rs, base_cmds.rs · brows, lashes and the groomed head
+- refers-to: native/crates/fsc-commands/src/parts_cmds.rs :: colour_strands, thin_tails; native/crates/fsc-commands/src/base_cmds.rs :: lash_head, Bow, groomed_head; native/crates/fsc-commands/src/character_cmds.rs :: face_box
+- kind: rationale
+- logged: v1.57.0 · 2026-12-22
+1. Brows and lashes with no colour of their own take the hair's, a little darker, and their ends thin out. One black for everybody, cut off square, read as painted on.
+2. The lash finder expects eyes of an adult's size with a lid made of outward skin only. Blender Studio's and GNM's lids are bowed and carry an inner lining, so the finder gets a copy of the head without either, and lashes start on the margin of every base.
+3. The head a groom grows on is the bare neutral one, read once and kept by its key: reading it is most of the time a style takes, and strands then ride the skin to the sculpt and the face shown.
+4. `face_box` is what the window frames for a new character. The whole body puts the face, where the work starts, at a few pixels.
+
+### Cargo.toml, form3d.json · form3d 0.17.1
+- refers-to: native/Cargo.toml; native/form3d.json; native/crates/fsc-commands/src/look_cmds.rs :: anchors
+- kind: fix
+- logged: v1.57.0 · 2026-12-22
+1. Fixes only. S-formsculpt-006: more fat no longer makes the chest smaller at one point of the slider. S-formsculpt-020: freckles gather on the nose and cheeks and leave the scalp clear; the rule needs a chin and a forehead anchor, which the look already sends for every base with face marks.

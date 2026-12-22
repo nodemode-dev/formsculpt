@@ -560,7 +560,18 @@ fn style_file(kind: &str, style: &str) -> Result<GroomFile, CommandError> {
 fn grow(s: &mut Session, id: ObjectId, parts: &Parts, slots: &[usize]) -> Result<Vec<Grown>, CommandError> {
     let mut out = Vec::new();
     if let Some(mouth) = parts.mouth.clone().filter(|_| slots.iter().any(|x| *x < 3 || *x == CAVITY)) {
-        out.extend(grow_mouth(s, id, &mouth)?.into_iter().filter(|g| slots.contains(&g.slot)));
+        let k = units(s);
+        let mut grown = grow_mouth(s, id, &mouth)?;
+        let front = grown.iter().filter(|g| g.slot < 2).flat_map(|g| g.mesh.positions.iter().map(|p| p[2])).fold(f32::NEG_INFINITY, f32::max);
+        for g in grown.iter_mut().filter(|g| g.slot < 3) {
+            // Less light reaches the back of a mouth, which no renderer here works out for a part this small.
+            for (p, paint) in g.mesh.positions.iter().zip(g.mesh.paint.iter_mut()) {
+                let t = (((front - p[2]) / k - 0.006) / 0.028).clamp(0.0, 1.0);
+                let shade = 1.0 - 0.8 * t * t * (3.0 - 2.0 * t);
+                (0..3).for_each(|i| paint[i] *= shade);
+            }
+        }
+        out.extend(grown.into_iter().filter(|g| slots.contains(&g.slot)));
     }
     let brows = parts.brows.as_ref().filter(|_| slots.contains(&3));
     let lashes = parts.lashes.as_ref().filter(|_| slots.contains(&4));
@@ -649,7 +660,8 @@ fn grow_mouth(s: &mut Session, id: ObjectId, mouth: &Mouth) -> Result<Vec<Grown>
     }
     if let Some(l) = lips {
         let (_, bag) = l.open_render(&now, &m.render_mesh(&now));
-        let mut mesh = Mesh::new(bag.positions.iter().map(|p| p.map(|x| x * k)).collect(), bag.indices.clone());
+        // A millimetre back from the lips' edge, so it never shows through their skin.
+        let mut mesh = Mesh::new(bag.positions.iter().map(|p| [p[0] * k, p[1] * k, (p[2] - 0.001) * k]).collect(), bag.indices.clone());
         mesh.paint = vec![[0.09, 0.018, 0.016, 0.55, 0.0, 1.0, 0.0]; mesh.vertex_count()];
         out.push(Grown { slot: CAVITY, mesh, joint: place.head, strands: 0 });
     }

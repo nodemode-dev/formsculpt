@@ -2019,4 +2019,11 @@ Hair stiffness, Hair damping and Wind only set what Settle Hair and Shake Test s
 - logged: v1.57.0 · 2026-12-22
 1. The strand buffers are made from the mesh the window already holds, so the payload stays as it was. The vertex shader widens each strand to at least a pixel, or thin hair would break into dots.
 2. Textures arrive display-encoded for every object, so a linear object's texture is decoded for lit shading and shown as it is in clay; its vertex paint is the other way round.
+3. Seen close, a head of hair is dozens of strands deep, and each one ran the whole lighting shader. Strands now draw their depth alone first and are shaded where that depth is met. The shaded pass is the same shader built without `discard`, which lets every driver test depth before it shades. Strands thinner than a pixel fade by coverage; a canvas without multisampling dithers them instead.
+
+### app.ts apply, style · a character appears whole
+- refers-to: frontend/src/app.ts :: apply, style, frameActive; frontend/src/ui/character-panel.ts :: addAndFrame
+- kind: fix
+- logged: v1.57.0 · 2026-12-22
+1. Materials came after the meshes, so a new character drew for a moment in the wrong colours, and then its eyes and hair arrived one by one. The material is now set with the mesh, and a character and its parts are shown together once all are here. A new character is framed on the face.
 
