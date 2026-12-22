@@ -91,7 +91,7 @@
       <h4>Rig</h4>
       Saved skeleton · Auto weights · Up to 8 weights a vertex · Linear blend and dual quaternion skinning · Weight brush with falloff and symmetry · Skeleton overlay and weight heat view · Sculpt while posed · Weights on subdivision levels · glTF and FBX skins in and out
       <h4>Character</h4>
-      Adult bodies on the Momentum Human Rig or MakeHuman · 30 body sliders · Sculpted detail kept through re-shaping · 14 tape measures with pins held while you shape · Fat adjustment · Measurements as CSV · Body layers that survive posing · Body blend on a triangle pad · Face markers to drag, precision handles and face fairing · 18 expressions and 72 face controls · Jaw edits · Eyes with a procedural iris, an iris palette, gaze and eye motion · Teeth, gums and tongue that ride the jaw · Painted lips · Brows and lashes from 12 and 8 styles · 26 hairstyles and grooming tools kept as editable steps · Hair dynamics with head and body contact, wind and a shake test · Hair to Alembic and .fgroom · Face fitted to a photo on your own computer · Face muscles on a real skull · Body tissue that settles under gravity · A stylised head · Bring your own MetaHuman: DNA files you choose, in and out, behind a warning you accept each time · Skin from a spectral pigment model with regional flush, sun and freckles · Eleven kinds of makeup · The look record for FormShot · Body rig ready to pose · Rigged GLB to FormFabric through GoF
+      Blender Studio's realistic and stylized adult bodies, the Momentum Human Rig, MakeHuman, Google's GNM head or Ellie as a start · 25 base meshes to sculpt from · Poses with an amount and mirroring · 30 body sliders · Sculpted detail kept through re-shaping · 14 tape measures with pins held while you shape · Fat adjustment · Measurements as CSV · Body layers that survive posing · Body blend on a triangle pad · Face markers to drag, precision handles and face fairing · 18 expressions and 72 face controls · Jaw edits · Eyes with a procedural iris, an iris palette, gaze and eye motion · Teeth, gums and tongue that ride the jaw · Painted lips · Brows and lashes from 12 and 8 styles · 24 hairstyles drawn strand by strand, and grooming tools kept as editable steps · Hair dynamics with head and body contact, wind and a shake test · Hair to Alembic and .fgroom · Face fitted to a photo on your own computer · Face muscles on a real skull · Body tissue that settles under gravity · A stylised head · Bring your own MetaHuman: DNA files you choose, in and out, behind a warning you accept each time · Skin from a spectral pigment model with regional flush, sun and freckles · Eleven kinds of makeup · The look record for FormShot · Body rig ready to pose · Rigged GLB to FormFabric through GoF
       <h4>Surface and render</h4>
       UV unwrap · UDIM tiles · Map baking · Vertex paint · Paint layers · Spotlight · Path render · Lights and HDRIs
     </td>
@@ -168,7 +168,19 @@ To run with no service, build the browser engine with `./formsculpt engine wasm`
 
 The rig and skin maths come from form3d, the Form family's shared 3D crates, published as a source archive on [formai-binaries](https://github.com/nodemode-dev/formai-binaries/releases). Every engine build first runs `setup/form3d.py`, which downloads the archive `native/form3d.json` names, checks its SHA-256 and unpacks it to `vendor/` (ignored by git); `FORM3D_ARCHIVE=/path/to/form3d-<version>.tar` uses a local copy instead, still checked.
 
-The bodies Characters are made from are data, not code: the form3d-bodies pack (144 MB), downloaded only when you first add a Character or press Download Bodies, checked against `native/form3d-bodies.json` and kept in `packs/` in your data folder. `./formsculpt packs bodies` fetches it from a terminal, and `FORM3D_BODIES_ARCHIVE=/path/to/form3d-bodies-<version>.tar` installs a local copy. The brow, lash and hairstyle library (form3d-groom, 100 KB) works the same way: Download Groom Library, `./formsculpt packs groom` or `FORM3D_GROOM_ARCHIVE`.
+What Characters are made from is data, not code. Each pack is downloaded only when you ask for something that needs it, checked against its record in `native/`, kept in `packs/` in your data folder, and removable in Character Packs or with `./formsculpt packs remove <name>`:
+
+| Pack | Size | What it holds |
+| --- | --- | --- |
+| `basemeshes` | 57 MB | Blender Studio's Human Base Meshes, the default Character among them |
+| `bodies` | 144 MB | the Momentum Human Rig and MPFB2 bodies |
+| `gnm` | 104 MB | Google's GNM head |
+| `ellie` | 166 MB | Ellie from Sprite Fright, dressed and rigged |
+| `poses` | 220 KB | the pose library |
+| `groom` | 100 KB | hairstyles, brows and lashes |
+| `anatomy`, `vision` | 620 KB, 1.5 MB | the skull for facial tissue, the face models for photos |
+
+`./formsculpt packs <name>` fetches one from a terminal, and `FORM3D_<NAME>_ARCHIVE=/path/to/form3d-<name>-<version>.tar` installs a local copy, still checked.
 
 > [!IMPORTANT]
 > **Status:** live. FormSculpt is built and released for macOS, Windows and Linux. See [`CHANGELOG.md`](CHANGELOG.md).
