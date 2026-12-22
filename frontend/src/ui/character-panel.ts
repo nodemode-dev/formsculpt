@@ -380,7 +380,7 @@ export class CharacterPanel {
       this.paintStatus();
       this.paintNeeds();
     });
-    const baseRow = el('label', 'field');
+    const baseRow = el('label', 'field char-base');
     baseRow.append(el('span', '', 'Base'), this.base);
     this.nodes.push(baseRow);
     const grid = el('div', 'add-grid two');

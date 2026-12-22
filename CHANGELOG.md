@@ -2,6 +2,37 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.57.0 · 2026-12-22
+
+New characters to start from, a pose library, and hair, brows and lashes drawn as strands.
+
+### Added
+
+- A Character can start from Blender Studio's Human Base Meshes: a realistic female (the default), a realistic male and two stylized bodies, each with a rig, three detail levels, eyes, brows, lashes and hair. Changing the level keeps your sculpt, paint and mask.
+- Base Meshes opens a gallery of all 25 meshes in that library: bodies, heads, hands, feet, eyes, teeth, skulls and skeletons.
+- The GNM Head, Google's head model, with identity sliders, a sampler for new faces and its own expressions. Its faces, and what you sculpt on them, are kept within adult proportions, and the status line says so when something is held back.
+- Ellie from Blender Studio's film Sprite Fright, with long or short hair, her clothes on or off one by one, and her poses.
+- A pose library from Blender Studio: whole body, hands, face, eyes and mouth, each with an amount and a mirrored version, on every base that can take it. Pose correctives for the Momentum Human Rig are off until you turn them on and accept their warning.
+- Character Packs lists every data pack with its size, and downloads or removes it. Nothing is downloaded before you ask.
+- `./formsculpt packs remove <name>` removes a pack, and `./formsculpt packs` lists them.
+- For agents and scripts: `set_character_level`, `list_base_meshes`, `add_base_mesh`, `set_head_identity`, `show_garment`, `list_poses`, `apply_pose`, `rest_pose` and `pose_correctives`; `character_pack` also lists and removes packs.
+
+### Fixed
+
+- Hair, brows and lashes are drawn strand by strand in the window and in renders, and no longer as flat cards. Lashes start on the lid margin of every base.
+- Brows and lashes take the hair's colour, a little darker, instead of black.
+- The eyes and mouth of the Momentum Human Rig bodies are open: the surface that closed them is left out when drawn, the teeth sit inside the lips, and the mouth has an inside.
+- The skin shows the same colours in clay shading, lit shading and renders. Projects from before keep their look.
+- A new Character appears whole, with its eyes and hair, and framed on the face.
+- More fat no longer makes the chest smaller at some settings, and freckles stay off the scalp.
+- A photo fit is described as a starting point, not a likeness, and says when a calibration was not used and why.
+
+### Changed
+
+- The engine builds on form3d 0.17.1, and the hair library is version 0.2.1 with 24 hairstyles.
+- The adult bodies come without clothes.
+- The code of conduct says what may be made with the app's human figures.
+
 ## 1.56.0 · 2026-12-21
 
 Fixes from the character round's review.

@@ -218,7 +218,9 @@ export class BaseMeshDialog extends Dialog {
     b.type = 'button';
     b.title = e.description;
     const img = el('img');
-    Object.assign(img, { alt: '', draggable: false, width: 128, height: 128, src: `data:image/png;base64,${e.png_base64 ?? ''}` });
+    // A body that becomes a Character shows the head and shoulders it is added with; the rest their own picture.
+    const src = e.character && !shape ? `/characters/${e.character}.webp` : `data:image/png;base64,${e.png_base64 ?? ''}`;
+    Object.assign(img, { alt: '', draggable: false, width: 128, height: 128, src });
     b.append(img, el('span', '', name));
     b.addEventListener('click', () => void this.choose(e, name, shape));
     this.grid.append(b);

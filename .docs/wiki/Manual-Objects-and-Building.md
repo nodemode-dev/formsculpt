@@ -59,7 +59,7 @@ A Character is a rigged person to start sculpting from, on the **Base** you pick
 - **Female, realistic** (the default), **Male, realistic**, **Female, stylized** and **Male, stylized**: Blender Studio's Human Base Meshes, with a skeleton and weights.
 - **MHR** (the Momentum Human Rig), **MHR LOD 0** (the same body with four times the vertices) and **MPFB2** (the MakeHuman base): the bodies with the 30 sliders.
 - **GNM Head**: Google's head model, with its own identity and expression controls.
-- **Ellie, dressed and rigged**: Ellie from Blender Studio's film Sprite Fright, with her clothes, hair and poses.
+- **Ellie** and **Ellie, short hair**: Ellie from Blender Studio's film Sprite Fright, dressed and rigged, with her own hair and poses.
 
 It comes with eyes, a mouth, brows, lashes and hair, stands on the floor at the origin, and the view frames its face. A scene unit is a metre unless the scene has a real size. The Character section shows only the rows this base has, so the sliders and tapes appear for MHR and MPFB2 and the expressions for the bases that have them. The adult bodies have no clothes.
 

@@ -598,8 +598,7 @@ pub(crate) fn add(s: &mut Session, args: &Value) -> Result<Value, CommandError> 
 /// The hairstyle and brows a base starts with.
 fn first_hair(base: &str) -> (&'static str, &'static str) {
     match base {
-        "male" => ("side_part_taper", "straight"),
-        "male_stylized" => ("undercut", "straight"),
+        "male" | "male_stylized" => ("side_part_taper", "straight"),
         "female_stylized" => ("pixie", "soft_arch"),
         "mpfb2" => ("textured_crop", "natural"),
         "gnm" => ("crew", "natural"),
@@ -944,8 +943,8 @@ fn face_box(s: &Session, c: &Character) -> Value {
     let [l, r] = eyes.as_slice() else { return Value::Null };
     let (a, b) = ((l.min + l.max) * 0.5, (r.min + r.max) * 0.5);
     let span = a.distance(b);
-    let middle = (a + b) * 0.5 - Vec3::Y * 0.7 * span;
-    let half = Vec3::new(1.6, 2.4, 1.4) * span;
+    let middle = (a + b) * 0.5 - Vec3::Y * 0.6 * span;
+    let half = Vec3::new(1.3, 1.9, 1.0) * span;
     json!({"min": (middle - half).to_array(), "max": (middle + half).to_array()})
 }
 

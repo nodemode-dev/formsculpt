@@ -270,7 +270,9 @@ pub(crate) fn apply(s: &mut Session, args: &Value) -> Result<Value, CommandError
         }
     }
     if let Some(rig) = rig_pose {
-        crate::skin_cmds::take_pose(s, id, "Pose", rig)?;
+        // The face just set is in the rest now; the rest taken before it would undo it and leave its opposite behind.
+        let rest = Arc::new(crate::base_cmds::rest_of(s.scene.get(id).expect("checked")));
+        crate::skin_cmds::take_pose(s, id, "Pose", Rig { rest, ..rig })?;
     }
     keep(s, id, serde_json::to_string(&next).unwrap_or_default());
     join(s, first, "Pose");

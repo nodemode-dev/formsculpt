@@ -221,6 +221,8 @@ button { font: inherit; color: inherit; }
 .char-mesh img { width: 128px; height: 128px; object-fit: contain; }
 .char-mesh:hover { border-color: var(--accent-color); }
 .char-mesh:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 1px; }
+.field.char-base { grid-template-columns: minmax(0, 1fr) 168px; }
+.field.char-base select { width: 100%; }
 .field.char-slider { grid-template-columns: minmax(0, 1fr) 96px 36px; min-height: 24px; }
 .field.char-slider .char-value { justify-self: end; font: 12px var(--font-mono); color: var(--text-primary); }
 .field.char-tape { grid-template-columns: minmax(0, 1fr) 72px 20px; min-height: 26px; }

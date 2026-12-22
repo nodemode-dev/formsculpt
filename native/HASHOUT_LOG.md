@@ -1433,7 +1433,8 @@ A blend keeps each donor's slider values as they were when it was taken (with it
 1. The state before the last pose is kept with the character, so moving the amount again starts from there and 0 gives it back. A fingerprint of the rig's pose tells a joint turned by hand since, and then the current pose is the new start.
 2. Correctives live in the session only, never in a project, and need the warning's exact text to go on: an old file or an agent cannot turn them on by accident.
 3. Ellie's shapes have no names that tell left from right, so a mirrored pose takes the partner's shape offsets across her middle by nearest vertex.
-4. Our importer reads no pictures, shapes or clips, and adding them there would change what every import gives, so her file has a reader of its own (`read_actor`).
+4. A full pose sets the face first and the rig after it, and the rig's rest is read between the two. Read before the face, it wrote the face back out: the pose showed without its expression, and Rest Pose left the opposite expression in the skin.
+5. Our importer reads no pictures, shapes or clips, and adding them there would change what every import gives, so her file has a reader of its own (`read_actor`).
 
 ### fsc-core Material::linear · paint tagged by colour space
 - refers-to: native/crates/fsc-core/src/scene.rs :: Material, to_linear, to_display; native/crates/fsc-commands/src/look_cmds.rs :: repaint

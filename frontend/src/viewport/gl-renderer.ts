@@ -24,6 +24,10 @@ uniform float uOrtho;
 uniform float uStrand;
 // The share of the drawn width a strand thinner than a pixel really fills.
 out float vCover;
+// Points a strand, and each strand's own shift of the left-out pixels: with one pattern for all, strands behind one
+// another would leave out the same pixels and never add up to a full head of hair.
+uniform int uStrandPoints;
+flat out float vShare;
 // The strands' depth pass runs this same shader, and its depths must equal the shaded pass's exactly.
 invariant gl_Position;
 out vec3 vTan;
@@ -50,7 +54,9 @@ void main() {
   vWorld = world.xyz;
   vTan = vec3(0.0);
   vCover = 1.0;
+  vShare = 0.0;
   if (uStrand > 0.0) {
+    vShare = fract(float(gl_VertexID / max(2 * uStrandPoints, 2)) * 0.61803399);
     vTan = normalize(mat3(uView) * mat3(uModel) * aStrand.xyz);
     vec3 to = uOrtho > 0.5 ? vec3(0.0, 0.0, 1.0) : normalize(-vViewPos);
     vec3 side = cross(vTan, to);
@@ -72,20 +78,20 @@ const STRAND_DEPTH_FS = `#version 300 es
 precision highp float;
 in float vCover;
 in vec2 vFx;
+flat in float vShare;
 uniform float uPainted;
 uniform float uBlend;
 uniform float uOpacity;
-uniform float uCoverOut;
 out vec4 outColor;
 void main() {
   float opacity = uPainted > 0.5 ? vFx.x : 1.0;
   if (uBlend > 0.5 && uBlend < 1.5) opacity *= uOpacity;
-  if (uCoverOut < 0.5) opacity *= vCover;
+  opacity *= vCover;
   if (opacity < 0.999) {
-    float gate = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    float gate = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + vShare);
     if (opacity <= gate) discard;
   }
-  outColor = vec4(0.0, 0.0, 0.0, uCoverOut > 0.5 ? vCover : 1.0);
+  outColor = vec4(0.0);
 }`;
 
 /** Colour grading and tone mapping, shared by the lit mesh shader and the environment background, and the same curves
@@ -147,9 +153,7 @@ in vec3 vViewPos;
 in vec3 vWorld;
 in vec3 vTan;
 in float vCover;
-// 1 while the strands' coverage goes to the multisampled framebuffer through alpha; drawing offscreen for the post
-// effects there is none, and a pattern leaves out their share instead.
-uniform float uCoverOut;
+flat in float vShare;
 uniform float uStrand;
 // 1 when the object keeps its paint in linear light: the matcaps then show it encoded for the display, and its
 // texture, which arrives encoded, is decoded for lit shading. Other paint is used as it is kept, as it always was.
@@ -371,9 +375,9 @@ void main() {
   float opacity = uPainted > 0.5 ? (uChecker > 1.5 ? texture(uPaintTex, vCol.xy).a : vFx.x) : 1.0;
   // A dithered material leaves out the same pattern by its own opacity, on top of painted opacity.
   if (uBlend > 0.5 && uBlend < 1.5) opacity *= uOpacity;
-  if (uStrand > 0.0 && uCoverOut < 0.5) opacity *= vCover;
+  if (uStrand > 0.0) opacity *= vCover;
   if (opacity < 0.999) {
-    float gate = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    float gate = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + vShare);
 #ifndef STRANDS
     if (opacity <= gate) discard;
 #endif
@@ -514,7 +518,6 @@ void main() {
   // With screen-space reflections on (drawing offscreen, never in X-ray), alpha carries the reflectivity instead; an
   // additive surface adds none.
   float a = uReflectOut > 0.5 ? (uBlend > 1.5 ? 0.0 : reflectivity) : uAlpha;
-  if (uStrand > 0.0 && uCoverOut > 0.5) a = vCover;
   outColor = vec4(col * uDim * (uBlend > 1.5 ? uOpacity : 1.0), a);
 }`;
 
@@ -681,7 +684,6 @@ export class GlRenderer {
     const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, preserveDrawingBuffer: false });
     if (!gl) throw new Error('WebGL2 is not available');
     this.gl = gl;
-    this.samples = gl.getContextAttributes()?.antialias === true;
     this.meshProgram = this.program = compile(gl, MESH_VS, MESH_FS);
     this.bgProgram = compile(gl, BG_VS, BG_FS);
     this.gradientProgram = compile(gl, BG_VS, GRADIENT_FS);
@@ -1598,7 +1600,7 @@ export class GlRenderer {
     const heatAt = gl.getUniformLocation(this.program,'uHeatOn');
     const linearAt = gl.getUniformLocation(this.program,'uLinear');
     const strandAt = gl.getUniformLocation(this.program,'uStrand');
-    const coverAt = gl.getUniformLocation(this.program,'uCoverOut');
+    const pointsAt = gl.getUniformLocation(this.program,'uStrandPoints');
     gl.uniform1f(strandAt, 0);
     // One pixel's size at distance 1, or anywhere in a parallel view, from the projection's vertical scale.
     const pixel = 2 / (Math.max(1, height) * camera.projection()[5]);
@@ -1670,10 +1672,8 @@ export class GlRenderer {
       gl.uniform1f(painted, m.paintBuf ? 1 : 0);
       const strand = mat?.strands ? this.strands(m, mat.strands) : null;
       if (strand) {
-        const cover = !post && !this.xray && this.samples;
         gl.uniform1f(strandAt, pixel);
-        gl.uniform1f(coverAt, cover ? 1 : 0);
-        if (cover) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+        gl.uniform1i(pointsAt, strand.points);
         gl.bindVertexArray(strand.vao);
         const first = program !== this.meshProgram;
         if (first) {
@@ -1686,7 +1686,7 @@ export class GlRenderer {
           gl.uniformMatrix4fv(u('uModel'), false, this.previews.get(id) ?? IDENTITY);
           gl.uniform1f(u('uOrtho'), camera.orthographic ? 1 : 0);
           gl.uniform1f(u('uStrand'), pixel);
-          gl.uniform1f(u('uCoverOut'), cover ? 1 : 0);
+          gl.uniform1i(u('uStrandPoints'), strand.points);
           gl.uniform1f(u('uPainted'), m.paintBuf ? 1 : 0);
           gl.uniform1f(u('uBlend'), mat?.blend === 'dithered' ? 1 : 0);
           gl.uniform1f(u('uOpacity'), mat?.opacity ?? 1);
@@ -1702,7 +1702,6 @@ export class GlRenderer {
           gl.depthFunc(gl.LESS);
           gl.depthMask(true);
         }
-        if (cover) gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
         gl.uniform1f(strandAt, 0);
         continue;
       }
@@ -1752,8 +1751,6 @@ export class GlRenderer {
   private strandProgram: WebGLProgram | null = null;
   /** The mesh program the draws in hand set their uniforms on. */
   private program: WebGLProgram;
-  /** Whether the canvas has more than one sample a pixel; without, thin strands are dithered. */
-  private samples: boolean;
 
   /** Draws every object's edges over it (a quad mesh's quad edges, else its triangle edges). */
   setWireframe(on: boolean): void {
