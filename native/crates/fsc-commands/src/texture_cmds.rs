@@ -19,7 +19,7 @@ pub(crate) fn texture_create_schema() -> Value {
         "properties": {
             "id": {"type": "integer", "minimum": 1, "description": "Object id; the active object when omitted."},
             "size": {"type": "integer", "minimum": TEXTURE_MIN, "maximum": TEXTURE_MAX, "default": 1024, "description": "Texels per side (square)."},
-            "from": {"type": "string", "enum": ["vertex", "blank"], "default": "vertex", "description": "vertex bakes the current vertex paint into the texels (each UV triangle rasterised with its corner paint interpolated, with a few texels of padding past the seams); blank starts from the default grey."}
+            "from": {"type": "string", "enum": ["vertex", "blank"], "default": "vertex", "description": "vertex bakes the current vertex paint into the texels (each UV triangle rasterised with its corner paint interpolated, with a few texels of padding past the seams); blank starts from the default grey. The UVs must lie in the unit square: uv_pack first when they are in several tiles, as Blender Studio's bodies have them."}
         },
         "required": [],
         "additionalProperties": false
@@ -37,12 +37,18 @@ pub(crate) fn texture_create(s: &mut Session, args: &Value) -> Result<Value, Com
     if !["vertex", "blank"].contains(&from) {
         return Err(bad("from is vertex or blank"));
     }
+    let coat = if from == "blank" { crate::base_cmds::undercoat(s, id, false)?.map(|c| c.0) } else { None };
     let object = s.scene.get_mut(id).expect("checked");
     if !object.has_uvs() {
         return Err(CommandError::new("no_uvs", "the object has no UVs; run uv_unwrap first (UVs are cleared by topology changes)"));
     }
+    if object.mesh.uvs.iter().any(|uv| uv.iter().any(|x| !(-1e-3..=1.001).contains(x))) {
+        return Err(CommandError::new("uvs_in_tiles", "the object's UVs lie in several tiles and a painted texture covers one; run uv_pack (Pack UVs) first"));
+    }
     let mut tex = if from == "vertex" {
         Texture::from_vertex(&object.mesh, size)
+    } else if let Some(paint) = coat {
+        Texture::from_vertex(&fsc_core::Mesh { paint, ..object.mesh.clone() }, size)
     } else {
         let mut t = Texture::blank(size);
         t.mark_interior(&object.mesh);

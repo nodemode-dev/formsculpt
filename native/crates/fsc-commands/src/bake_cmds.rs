@@ -286,7 +286,7 @@ pub(crate) fn bake_schema() -> Value {
             "source_id": {"type": "integer", "minimum": 1, "description": "Bake detail from this object (a high-resolution sculpt) instead; by default the object's highest subdivision level, or the object itself."},
             "path": {"type": "string", "minLength": 1, "description": "A folder to also write NAME_color.png, NAME_roughness_metal.png, NAME_normal.png and NAME_displacement.exr into (NAME_color.1001.png and so on when tile or udim is set). Optional, also with udim."},
             "tile": {"type": "integer", "minimum": 1001, "maximum": 1100, "description": "Bake only this UDIM tile: the UVs are shifted by minus the tile's offset so the tile fills the texture, and texels outside the tile are left uncovered."},
-            "udim": {"type": "boolean", "default": false, "description": "Bake every UDIM tile that holds UV islands (as uv_tiles lists them), one set of maps per tile, written as NAME_color.1001.png, NAME_roughness_metal.1001.png, NAME_normal.1001.png, NAME_displacement.1001.exr (and NAME_emissive.1001.png when it glows) when path is given. Every baked tile is also kept on the object, so GLB and glTF export gives one primitive and one material per tile with that tile's maps. Not together with tile."}
+            "udim": {"type": "boolean", "description": "Bake every UDIM tile that holds UV islands (as uv_tiles lists them; on when omitted and the UVs lie in more tiles than 1001), one set of maps per tile, written as NAME_color.1001.png, NAME_roughness_metal.1001.png, NAME_normal.1001.png, NAME_displacement.1001.exr (and NAME_emissive.1001.png when it glows) when path is given. Every baked tile is also kept on the object, so GLB and glTF export gives one primitive and one material per tile with that tile's maps. Not together with tile."}
         },
         "required": [],
         "additionalProperties": false
@@ -309,7 +309,10 @@ pub(crate) fn bake(s: &mut Session, args: &Value) -> Result<Value, CommandError>
         Some(v) => Some(v.as_u64().filter(|n| (1001..=1100).contains(n)).ok_or_else(|| bad("tile is a tile number, 1001 to 1100"))? as u32),
     };
     let udim = match args.get("udim") {
-        None | Some(Value::Null) => false,
+        None | Some(Value::Null) => {
+            let whole = tile.is_none() && object.mesh.uvs.len() == object.mesh.indices.len();
+            whole && crate::udim_cmds::occupied_tiles(&object.mesh).iter().any(|t| *t != 1001)
+        }
         Some(v) => v.as_bool().ok_or_else(|| bad("udim is true or false"))?,
     };
     if udim && tile.is_some() {
