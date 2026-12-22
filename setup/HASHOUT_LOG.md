@@ -85,3 +85,11 @@ The hair exports of 1.53.0 need form3d-export's Alembic (Ogawa) writer and its h
 - kind: rationale
 - logged: v1.54.0 · 2026-12-20
 Facial tissue needs the form3d-anatomy skull (BodyParts3D, CC BY 4.0, 620 KB) and photo fitting the form3d-vision models (MediaPipe, Apache-2.0, 1.5 MB). Both are fetched exactly like the bodies and the groom library: records copied byte for byte (`cmp`), carried by the engine, downloaded by the service only when the person asks (or `./formsculpt packs anatomy vision`, or `FORM3D_ANATOMY_ARCHIVE` and `FORM3D_VISION_ARCHIVE`), unpacked into the data folder's `packs/`. The skull's licence asks for its credit wherever it is used, so About shows the BodyParts3D credit line while the pack is on the computer; the dialog opens once that is known, so nothing moves after it shows.
+
+### form3d_data.py main, packs.py remove, engine.py _remove_pack · four more packs, listed and removable
+- refers-to: native/form3d-basemeshes.json; native/form3d-poses.json; native/form3d-gnm.json; native/form3d-ellie.json; setup/form3d_data.py :: RECORDS, main; backend/app/services/packs.py :: remove; backend/app/services/engine.py :: _remove_pack, dispatch
+- kind: rationale
+- logged: v1.57.0 · 2026-12-22
+1. The base meshes (57 MB), poses (220 KB), GNM Head (104 MB) and Ellie (166 MB) are packs like the others: records copied byte for byte, fetched only when asked, checked by SHA-256.
+2. With no name `packs` used to fetch every pack. That was 146 MB and would now be 470, so with no name it lists them and fetches nothing.
+3. Packs can be removed (`packs remove NAME`, character_pack with remove): the service deletes every stamped version of the pack, so an older one left by an update goes too. What the engine has read stays in memory until it restarts.

@@ -40,6 +40,17 @@ def installed(record: dict, into: Path | None = None) -> bool:
     return stamp.is_file() and stamp.read_text(encoding="utf-8").strip() == record["sha256"]
 
 
+def remove(record: dict, into: Path | None = None) -> int:
+    """Deletes the pack the record names, and any older version of it, from the packs folder. Returns the bytes freed."""
+    root = into or folder()
+    freed = 0
+    for target in root.glob(f"{record['library']}-*"):
+        if target.is_dir() and not target.is_symlink() and (target / ".pack-sha256").is_file():
+            freed += sum(f.stat().st_size for f in target.rglob("*") if f.is_file())
+            shutil.rmtree(target)
+    return freed
+
+
 def _unpack(archive: Path, top: str, root: Path) -> None:
     staging = Path(tempfile.mkdtemp(prefix=".pack-", dir=root))
     try:
