@@ -11,12 +11,12 @@
 </p>
 
 <p align="center">
-  <img alt="version 1.56.0" src="https://img.shields.io/badge/version-1.56.0-eef0f4?style=flat-square">
+  <img alt="version 1.57.0" src="https://img.shields.io/badge/version-1.57.0-eef0f4?style=flat-square">
   <img alt="Rust" src="https://img.shields.io/badge/rust-1.99.1-f97316?style=flat-square&logo=rust&logoColor=white">
   <img alt="TypeScript" src="https://img.shields.io/badge/typescript-vite-3178c6?style=flat-square">
   <img alt="macOS, Windows, Linux" src="https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-native-2f7bf5?style=flat-square">
   <img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache--2.0-3a3a3a?style=flat-square">
-  <img alt="Status: Live - v1.56.0" src="https://img.shields.io/badge/status-Live%20--%20v1.56.0-2ea043?style=flat-square">
+  <img alt="Status: Live - v1.57.0" src="https://img.shields.io/badge/status-Live%20--%20v1.57.0-2ea043?style=flat-square">
 </p>
 
 <p align="center">
@@ -55,7 +55,7 @@
     </td>
     <td width="25%" valign="top">
       <h3>Agent-ready</h3>
-      The UI, the keyboard and an MCP server call the same 242 commands from one registry.
+      The UI, the keyboard and an MCP server call the same 251 commands from one registry.
     </td>
   </tr>
 </table>
@@ -106,7 +106,7 @@ FormSculpt opens on **Home**: your recent sculpts with previews, ten starting me
 
 ## Built for agents
 
-242 commands live in one registry in `native/crates/fsc-commands`; the window, the keyboard and the MCP server all call them.
+251 commands live in one registry in `native/crates/fsc-commands`; the window, the keyboard and the MCP server all call them.
 
 ```sh
 ./formsculpt mcp                       # MCP server on stdio for Claude Code, Codex, OpenCode, Cursor, Antigravity and Grok Build

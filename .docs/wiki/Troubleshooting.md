@@ -28,7 +28,7 @@ Real failure modes from `CHANGELOG.md`, the HASHOUT logs and the code, each with
 
 ## Known gaps found while writing this wiki
 
-- The README, the registry and `agents/manifest.json` count 242 commands at v1.55.0 (the README said 184 while the registry held 185 at v1.42.1).
+- The README, the registry and `agents/manifest.json` count 251 commands at v1.57.0 (the README said 184 while the registry held 185 at v1.42.1).
 - `no_basemeshes_pack`, `no_gnm_pack`, `no_ellie_pack`, `no_poses_pack`: the pack this base or the pose library needs is not on this computer. Press Add Character, or download it in Character Packs (or run `character_pack` with its `library`, or `./formsculpt packs basemeshes gnm ellie poses`); offline, set `FORM3D_BASEMESHES_ARCHIVE`, `FORM3D_GNM_ARCHIVE`, `FORM3D_ELLIE_ARCHIVE` or `FORM3D_POSES_ARCHIVE` to a local archive.
 - The status line says **Held to adult proportions**: on the GNM head, part of a stroke or an identity value lay outside adult facial proportions and was held back. Other bases and ordinary objects have no such limit.
 - `no_body_pack`: the MHR and MPFB2 bodies are not downloaded. Press Add Character, or download them in Character Packs (or run `character_pack` with `download`, or `./formsculpt packs bodies`); with no network, set `FORM3D_BODIES_ARCHIVE` to a local copy of `form3d-bodies-0.3.0.tar` before starting FormSculpt. The browser engine cannot download them; it answers `needs_service`.
