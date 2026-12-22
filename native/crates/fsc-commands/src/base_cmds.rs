@@ -188,9 +188,12 @@ struct Cage {
     place: Mat4,
 }
 
+/// A skin's positions before a change and after it, vertex by vertex.
+pub(crate) type BeforeAfter = (Vec<[f32; 3]>, Vec<[f32; 3]>);
+
 /// The character's unsculpted skin where the character stands now (scene units), beside its rest: what a sculpt or an
 /// expression moved it from.
-pub(crate) fn plain(s: &mut Session, id: ObjectId) -> Option<(Vec<[f32; 3]>, Vec<[f32; 3]>)> {
+pub(crate) fn plain(s: &mut Session, id: ObjectId) -> Option<BeforeAfter> {
     let k = units(s);
     let o = s.scene.get(id)?;
     let rest = rest_of(o);

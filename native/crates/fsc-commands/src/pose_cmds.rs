@@ -417,7 +417,7 @@ pub(crate) fn corrective(s: &mut Session, id: ObjectId, rig: &Rig) -> Arc<Vec<[f
             }
         }
         let pose = Pose { rotations, ..Pose::default() };
-        let at = |m: &BodyModel, on: bool| m.evaluate_layered(&e.shape, &pose, &Options { ground: false, plant_feet: false, ..e.opts.clone() }.with_correctives(on), &e.offsets, &e.joints).map_err(failed);
+        let at = |m: &BodyModel, on: bool| m.evaluate_layered(&e.shape, &pose, &Options { ground: false, plant_feet: false, ..e.opts }.with_correctives(on), &e.offsets, &e.joints).map_err(failed);
         let (with, without) = (at(&m, true)?, at(&m, false)?);
         let moved: Vec<u32> = (0..with.positions.len() as u32).filter(|v| with.positions[*v as usize] != without.positions[*v as usize]).collect();
         let parts = crate::form3d::linear_parts(rig, &moved, 1.0);

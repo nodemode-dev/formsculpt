@@ -332,9 +332,12 @@ pub(crate) fn eyeballs(s: &mut Session, id: ObjectId) -> Result<([Vec3; 2], [f32
     Ok(([l.0, r.0], [l.1, r.1], turn))
 }
 
+/// A mesh with a colour a vertex.
+type Coloured = (Mesh, Vec<[u8; 4]>);
+
 /// The upper teeth, lower teeth and tongue at the head's identity and expression, coloured by the mouth's looks, in
 /// scene units.
-pub(crate) fn mouth(s: &mut Session, id: ObjectId, m: &crate::parts_cmds::Mouth) -> Result<[(Mesh, Vec<[u8; 4]>); 3], CommandError> {
+pub(crate) fn mouth(s: &mut Session, id: ObjectId, m: &crate::parts_cmds::Mouth) -> Result<[Coloured; 3], CommandError> {
     let k = kit(s)?;
     let u = units(s);
     let o = s.scene.get(id).expect("checked");
@@ -356,7 +359,7 @@ pub(crate) fn stands(s: &mut Session, id: ObjectId) -> Result<Mat4, CommandError
 }
 
 /// The unsculpted head with a neutral face, where the character stands (scene units), beside what it is now.
-pub(crate) fn neutral(s: &mut Session, id: ObjectId) -> Result<(Vec<[f32; 3]>, Vec<[f32; 3]>), CommandError> {
+pub(crate) fn neutral(s: &mut Session, id: ObjectId) -> Result<crate::base_cmds::BeforeAfter, CommandError> {
     let k = kit(s)?;
     let u = units(s);
     let o = s.scene.get(id).expect("checked");

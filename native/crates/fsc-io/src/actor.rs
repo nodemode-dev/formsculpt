@@ -30,11 +30,17 @@ pub struct ActorPart {
     pub surfaces: Vec<Surface>,
 }
 
+/// What a clip sets on one joint, by its place in the rig: where it is, how it is turned and its scale.
+pub type JointMove = (usize, Option<[f32; 3]>, Option<[f32; 4]>, Option<[f32; 3]>);
+
+/// A vertex as the file has it: its position's bits, and its joints with their weights' bits.
+type Corner = ([u32; 3], Vec<(u16, u32)>);
+
 /// The pose a clip holds: the joints it moves, by their place in the rig, and the shape amounts it sets, by part.
 #[derive(Debug, Clone, Default)]
 pub struct ActorPose {
     pub name: String,
-    pub joints: Vec<(usize, Option<[f32; 3]>, Option<[f32; 4]>, Option<[f32; 3]>)>,
+    pub joints: Vec<JointMove>,
     pub weights: HashMap<String, Vec<f32>>,
 }
 
@@ -68,7 +74,7 @@ pub fn read_actor(bytes: &[u8]) -> Result<Actor, String> {
         let (mut indices, mut uvs) = (Vec::<u32>::new(), Vec::<[f32; 2]>::new());
         let mut targets: Vec<Vec<(u32, [f32; 3])>> = Vec::new();
         let mut surfaces = Vec::new();
-        let mut welded: HashMap<([u32; 3], Vec<(u16, u32)>), u32> = HashMap::new();
+        let mut welded: HashMap<Corner, u32> = HashMap::new();
         for prim in source["primitives"].as_array().unwrap_or(&empty) {
             let at = &prim["attributes"];
             let p = read(&at["POSITION"])?;

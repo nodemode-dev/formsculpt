@@ -186,7 +186,7 @@ pub(crate) struct Groomed {
     /// What names the head: two grooms with one key grow the same hair.
     key: String,
     /// The bare, neutral skin and the skin as it is (scene units): strands move from the one to the other.
-    sculpt: Option<Arc<(Vec<[f32; 3]>, Vec<[f32; 3]>)>>,
+    sculpt: Option<Arc<crate::base_cmds::BeforeAfter>>,
 }
 
 impl std::fmt::Debug for Groomed {
@@ -329,13 +329,10 @@ impl Bow {
             if m[i][i].abs() < 1e-18 {
                 return Bow { eye, fit: [0.0; 5] };
             }
-            for r in 0..5 {
-                if r != i {
-                    let f = m[r][i] / m[i][i];
-                    for c in i..6 {
-                        m[r][c] -= f * m[i][c];
-                    }
-                }
+            let by = m[i];
+            for (_, row) in m.iter_mut().enumerate().filter(|(r, _)| *r != i) {
+                let f = row[i] / by[i];
+                row.iter_mut().zip(by).skip(i).for_each(|(x, y)| *x -= f * y);
             }
         }
         Bow { eye, fit: std::array::from_fn(|i| if i == 0 { 0.0 } else { (m[i][5] / m[i][i]) as f32 }) }
@@ -644,7 +641,7 @@ fn grow_mouth(s: &mut Session, id: ObjectId, mouth: &Mouth) -> Result<Vec<Grown>
             jaw = place.jaw_from(&map, &motion);
         }
     }
-    let now = make(&m, &sh, k, Some(&kit).filter(|_| !c.face.is_empty()).map(|x| x.as_ref()))?.evaluated;
+    let now = make(&m, &sh, k, (!c.face.is_empty()).then(|| kit.as_ref()))?.evaluated;
     let rest = make(&m, &sh, k, None)?.evaluated;
     let opening = crate::eye_cmds::openings(s, id);
     let lips = opening.as_ref().and_then(|o| o.mouth.as_ref());
