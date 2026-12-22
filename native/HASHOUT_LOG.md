@@ -1460,8 +1460,9 @@ A blend keeps each donor's slider values as they were when it was taken (with it
 3. The head a groom grows on is the bare neutral one, read once and kept by its key: reading it is most of the time a style takes, and strands then ride the skin to the sculpt and the face shown.
 4. `face_box` is what the window frames for a new character. The whole body puts the face, where the work starts, at a few pixels.
 
-### Cargo.toml, form3d.json · form3d 0.17.1
+### Cargo.toml, form3d.json · form3d 0.17.1, then 0.17.2
 - refers-to: native/Cargo.toml; native/form3d.json; native/crates/fsc-commands/src/look_cmds.rs :: anchors
 - kind: fix
 - logged: v1.57.0 · 2026-12-22
 1. Fixes only. S-formsculpt-006: more fat no longer makes the chest smaller at one point of the slider. S-formsculpt-020: freckles gather on the nose and cheeks and leave the scalp clear; the rule needs a chin and a forehead anchor, which the look already sends for every base with face marks.
+2. 0.17.2 changes motion clips and imported materials, neither of which this app takes from form3d. It is pinned so that every app of the family links the same release.

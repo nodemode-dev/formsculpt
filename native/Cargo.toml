@@ -29,27 +29,27 @@ fsc-topo = { path = "crates/fsc-topo", default-features = false }
 fsc-paint = { path = "crates/fsc-paint", default-features = false }
 fsc-io = { path = "crates/fsc-io" }
 fsc-commands = { path = "crates/fsc-commands", default-features = false }
-form3d-export = { path = "../vendor/form3d-0.17.1/crates/form3d-export" }
-frg-basemesh = { path = "../vendor/form3d-0.17.1/crates/frg-basemesh" }
-frg-body = { path = "../vendor/form3d-0.17.1/crates/frg-body" }
-frg-core = { path = "../vendor/form3d-0.17.1/crates/frg-core" }
-frg-dna = { path = "../vendor/form3d-0.17.1/crates/frg-dna" }
-frg-drive = { path = "../vendor/form3d-0.17.1/crates/frg-drive" }
-frg-face = { path = "../vendor/form3d-0.17.1/crates/frg-face" }
-frg-facesolve = { path = "../vendor/form3d-0.17.1/crates/frg-facesolve" }
-frg-gnm = { path = "../vendor/form3d-0.17.1/crates/frg-gnm" }
-frg-groom = { path = "../vendor/form3d-0.17.1/crates/frg-groom" }
-frg-hairsim = { path = "../vendor/form3d-0.17.1/crates/frg-hairsim" }
-frg-layers = { path = "../vendor/form3d-0.17.1/crates/frg-layers" }
-frg-look = { path = "../vendor/form3d-0.17.1/crates/frg-look" }
-frg-measure = { path = "../vendor/form3d-0.17.1/crates/frg-measure" }
-frg-mouth = { path = "../vendor/form3d-0.17.1/crates/frg-mouth" }
-frg-photofit = { path = "../vendor/form3d-0.17.1/crates/frg-photofit" }
-frg-pose = { path = "../vendor/form3d-0.17.1/crates/frg-pose" }
-frg-tissue = { path = "../vendor/form3d-0.17.1/crates/frg-tissue" }
-frg-toon = { path = "../vendor/form3d-0.17.1/crates/frg-toon" }
-frg-skin = { path = "../vendor/form3d-0.17.1/crates/frg-skin" }
-frg-weights = { path = "../vendor/form3d-0.17.1/crates/frg-weights" }
+form3d-export = { path = "../vendor/form3d-0.17.2/crates/form3d-export" }
+frg-basemesh = { path = "../vendor/form3d-0.17.2/crates/frg-basemesh" }
+frg-body = { path = "../vendor/form3d-0.17.2/crates/frg-body" }
+frg-core = { path = "../vendor/form3d-0.17.2/crates/frg-core" }
+frg-dna = { path = "../vendor/form3d-0.17.2/crates/frg-dna" }
+frg-drive = { path = "../vendor/form3d-0.17.2/crates/frg-drive" }
+frg-face = { path = "../vendor/form3d-0.17.2/crates/frg-face" }
+frg-facesolve = { path = "../vendor/form3d-0.17.2/crates/frg-facesolve" }
+frg-gnm = { path = "../vendor/form3d-0.17.2/crates/frg-gnm" }
+frg-groom = { path = "../vendor/form3d-0.17.2/crates/frg-groom" }
+frg-hairsim = { path = "../vendor/form3d-0.17.2/crates/frg-hairsim" }
+frg-layers = { path = "../vendor/form3d-0.17.2/crates/frg-layers" }
+frg-look = { path = "../vendor/form3d-0.17.2/crates/frg-look" }
+frg-measure = { path = "../vendor/form3d-0.17.2/crates/frg-measure" }
+frg-mouth = { path = "../vendor/form3d-0.17.2/crates/frg-mouth" }
+frg-photofit = { path = "../vendor/form3d-0.17.2/crates/frg-photofit" }
+frg-pose = { path = "../vendor/form3d-0.17.2/crates/frg-pose" }
+frg-tissue = { path = "../vendor/form3d-0.17.2/crates/frg-tissue" }
+frg-toon = { path = "../vendor/form3d-0.17.2/crates/frg-toon" }
+frg-skin = { path = "../vendor/form3d-0.17.2/crates/frg-skin" }
+frg-weights = { path = "../vendor/form3d-0.17.2/crates/frg-weights" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 

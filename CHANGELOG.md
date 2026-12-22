@@ -29,7 +29,7 @@ New characters to start from, a pose library, and hair, brows and lashes drawn a
 
 ### Changed
 
-- The engine builds on form3d 0.17.1, and the hair library is version 0.2.1 with 24 hairstyles.
+- The engine builds on form3d 0.17.2, and the hair library is version 0.2.1 with 24 hairstyles.
 - The adult bodies come without clothes.
 - The code of conduct says what may be made with the app's human figures.
 
