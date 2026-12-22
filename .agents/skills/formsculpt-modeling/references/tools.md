@@ -1,6 +1,6 @@
 # formsculpt tools
 
-Generated from the engine's command registry (formsculpt 1.57.0) by `./formsculpt agents sync`; do not edit by hand.
+Generated from the engine's command registry (formsculpt 1.57.1) by `./formsculpt agents sync`; do not edit by hand.
 
 ## Contents
 
@@ -647,7 +647,7 @@ Paint a whole object with a colour, roughness or metalness (only the channels gi
 
 Give an object a texture: paint kept per texel in UV space (colour, roughness, metalness, opacity, emissive) instead of per vertex, so a stroke can be finer than the mesh. Needs UVs (uv_unwrap first; refuses with no_uvs). size is texels per side, 256 to 4096 (default 1024). from vertex (default) bakes the current vertex paint into the texels by rasterising each UV triangle with its corner paint interpolated, with a few texels of padding past the seams; from blank starts from the default grey. Replaces any texture the object has. Paint it with sculpt_stroke brush paint and target texture, or paint_fill with target texture; read it with get_texture and pick_paint. GLB and glTF export and bake_maps then take colour, roughness-metal and glow from the texture, and projects save it. Changing the UVs (unwrap with a different result, uv_transform, uv_pack, relax, topology changes) drops it. One undo step.
 
-- `from`: string (vertex | blank); default "vertex"; vertex bakes the current vertex paint into the texels (each UV triangle rasterised with its corner paint interpolated, with a few texels of padding past the seams); blank starts from the default grey.
+- `from`: string (vertex | blank); default "vertex"; vertex bakes the current vertex paint into the texels (each UV triangle rasterised with its corner paint interpolated, with a few texels of padding past the seams); blank starts from the default grey. The UVs must lie in the unit square: uv_pack first when they are in several tiles, as Blender Studio's bodies have them.
 - `id`: integer; range 1 to inf; Object id; the active object when omitted.
 - `size`: integer; default 1024; range 256 to 4096; Texels per side (square).
 
@@ -814,7 +814,7 @@ Bake every visible paint layer into plain paint and remove the stack (hidden lay
 
 ## paint_clear
 
-Reset an object's paint to the default clay colour, roughness 0.5 and metalness 0.
+Reset an object's paint to the default clay colour, roughness 0.5 and metalness 0. The stylized female keeps the colour of her base layer.
 
 - `id`: integer; range 1 to inf; Object id; the active object when omitted.
 
@@ -1817,7 +1817,7 @@ Bake an unwrapped object's maps: colour and roughness-metal from paint, a tangen
 - `size`: integer (256 | 512 | 1024 | 2048 | 4096); default 1024; Texture width and height in pixels.
 - `source_id`: integer; range 1 to inf; Bake detail from this object (a high-resolution sculpt) instead; by default the object's highest subdivision level, or the object itself.
 - `tile`: integer; range 1001 to 1100; Bake only this UDIM tile: the UVs are shifted by minus the tile's offset so the tile fills the texture, and texels outside the tile are left uncovered.
-- `udim`: boolean; default false; Bake every UDIM tile that holds UV islands (as uv_tiles lists them), one set of maps per tile, written as NAME_color.1001.png, NAME_roughness_metal.1001.png, NAME_normal.1001.png, NAME_displacement.1001.exr (and NAME_emissive.1001.png when it glows) when path is given. Every baked tile is also kept on the object, so GLB and glTF export gives one primitive and one material per tile with that tile's maps. Not together with tile.
+- `udim`: boolean; Bake every UDIM tile that holds UV islands (as uv_tiles lists them; on when omitted and the UVs lie in more tiles than 1001), one set of maps per tile, written as NAME_color.1001.png, NAME_roughness_metal.1001.png, NAME_normal.1001.png, NAME_displacement.1001.exr (and NAME_emissive.1001.png when it glows) when path is given. Every baked tile is also kept on the object, so GLB and glTF export gives one primitive and one material per tile with that tile's maps. Not together with tile.
 
 Note: removes or replaces (undoable).
 

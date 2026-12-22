@@ -2,13 +2,28 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.57.1 · 2026-12-22
+
+The stylized female wears a base layer.
+
+### Changed
+
+- Female, stylized, as a Character and as primitives in Base Meshes, wears a plain grey base layer from the neck to mid thigh. It is part of her body, with nothing under it, and it is coloured everywhere: in the window, renders, pictures, painted textures and exports with colours, at every subdivision level and after sculpting. You can paint over it; Clear Paint brings its grey back.
+- The base mesh library is form3d-basemeshes 0.1.1. A copy of 0.1.0 on this computer is deleted when FormSculpt starts.
+- The stylized child head in Base Meshes is named as one.
+
+### Fixed
+
+- Make Paint Texture on a Blender Studio body no longer replaces most of its colours with blank: it asks for Pack UVs first, since those UVs lie in several tiles. `bake_maps` bakes all tiles when none is named.
+- The manual said every Blender Studio body has detail levels; the two stylized ones have one level.
+
 ## 1.57.0 · 2026-12-22
 
 New characters to start from, a pose library, and hair, brows and lashes drawn as strands.
 
 ### Added
 
-- A Character can start from Blender Studio's Human Base Meshes: a realistic female (the default), a realistic male and two stylized bodies, each with a rig, three detail levels, eyes, brows, lashes and hair. Changing the level keeps your sculpt, paint and mask.
+- A Character can start from Blender Studio's Human Base Meshes: a realistic female (the default), a realistic male and two stylized bodies, each with a rig, eyes, brows, lashes and hair. The realistic ones have three finer detail levels. Changing the level keeps your sculpt, paint and mask.
 - Base Meshes opens a gallery of all 25 meshes in that library: bodies, heads, hands, feet, eyes, teeth, skulls and skeletons.
 - The GNM Head, Google's head model, with identity sliders, a sampler for new faces and its own expressions. Its faces, and what you sculpt on them, are kept within adult proportions, and the status line says so when something is held back.
 - Ellie from Blender Studio's film Sprite Fright, with long or short hair, her clothes on or off one by one, and her poses.
