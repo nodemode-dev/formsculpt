@@ -1,3 +1,4 @@
+pub mod actor;
 mod bin;
 pub mod character;
 mod fbx;

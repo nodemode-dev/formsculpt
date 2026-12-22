@@ -4,6 +4,7 @@ mod denoise;
 mod encode;
 mod kelvin;
 mod render;
+mod strands;
 mod tone;
 mod uv;
 

@@ -61,7 +61,7 @@ pub fn assemble(skeleton: &Value, skin: Skin, rest: Vec<[f32; 3]>) -> Result<Rig
         Some(p) if p.len() == joints.len() => p.iter().zip(&joints).map(|(x, j)| xform_from(x).unwrap_or(j.rest)).collect(),
         _ => joints.iter().map(|j| j.rest).collect(),
     };
-    let rig = Rig { joints, skin: Arc::new(skin), skinning: skeleton["skinning"].as_str().and_then(Skinning::parse).unwrap_or_default(), pose, rest: Arc::new(rest) };
+    let rig = Rig { joints, skin: Arc::new(skin), skinning: skeleton["skinning"].as_str().and_then(Skinning::parse).unwrap_or_default(), pose, rest: Arc::new(rest), corrective: Arc::default() };
     rig.valid()?;
     Ok(rig)
 }

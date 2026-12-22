@@ -83,15 +83,73 @@ pub struct Material {
     /// Smooth (normals interpolated) or faceted (each face shaded on its own) shading; None follows the view's
     /// setting, as Nomad's per-material Smooth Shading Auto does.
     pub smooth: Option<bool>,
+    /// The paint and texture hold linear colour (a Character's skin, eyes, mouth and hair) rather than the display
+    /// colour the paint tool keeps, so a matcap shows them encoded and the paint tool writes linear colour here.
+    pub linear: bool,
+    /// Points per strand when the mesh is strands (each two vertices wide, as `strand_points` reads them); 0 for an
+    /// ordinary surface. Strands are drawn as thin lines that face the viewer.
+    pub strands: u16,
 }
 
 impl Default for Material {
     fn default() -> Material {
-        Material { subsurface: 0.0, subsurface_color: [1.0, 0.35, 0.25], subsurface_radius: 0.2, transmission: 0.0, ior: 1.45, blend: MaterialBlend::Opaque, opacity: 1.0, smooth: None }
+        Material { subsurface: 0.0, subsurface_color: [1.0, 0.35, 0.25], subsurface_radius: 0.2, transmission: 0.0, ior: 1.45, blend: MaterialBlend::Opaque, opacity: 1.0, smooth: None, linear: false, strands: 0 }
+    }
+}
+
+/// A display colour component (as #rrggbb over 255 holds it) as linear light.
+pub fn to_linear(x: f32) -> f32 {
+    let x = x.clamp(0.0, 1.0);
+    if x <= 0.04045 {
+        x / 12.92
+    } else {
+        ((x + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+/// Linear light as a display colour component.
+pub fn to_display(x: f32) -> f32 {
+    let x = x.clamp(0.0, 1.0);
+    if x <= 0.003_130_8 {
+        x * 12.92
+    } else {
+        1.055 * x.powf(1.0 / 2.4) - 0.055
     }
 }
 
 impl Material {
+    /// Points per strand, while a mesh of these counts is still whole strands (nothing remeshed it).
+    pub fn strand_points(&self, vertices: usize, indices: usize) -> Option<usize> {
+        let n = self.strands as usize;
+        (n >= 2 && vertices > 0 && vertices.is_multiple_of(2 * n) && indices == vertices / (2 * n) * (n - 1) * 6).then_some(n)
+    }
+
+    /// A display colour as this object's paint keeps it.
+    pub fn paint_color(&self, c: [f32; 3]) -> [f32; 3] {
+        if self.linear {
+            c.map(to_linear)
+        } else {
+            c
+        }
+    }
+
+    /// This object's paint as a display colour.
+    pub fn display_color(&self, c: [f32; 3]) -> [f32; 3] {
+        if self.linear {
+            c.map(to_display)
+        } else {
+            c
+        }
+    }
+
+    /// Texels with their colours as a picture keeps them.
+    pub fn display_paint<'a>(&self, paint: &'a [crate::Paint]) -> std::borrow::Cow<'a, [crate::Paint]> {
+        if !self.linear {
+            return std::borrow::Cow::Borrowed(paint);
+        }
+        std::borrow::Cow::Owned(paint.iter().map(|p| [to_display(p[0]), to_display(p[1]), to_display(p[2]), p[3], p[4], p[5], p[6]]).collect())
+    }
+
     /// The smooth shading setting's name: auto, on or off.
     pub fn smooth_name(&self) -> &'static str {
         match self.smooth {

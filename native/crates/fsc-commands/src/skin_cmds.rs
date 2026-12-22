@@ -649,6 +649,7 @@ pub(crate) fn reset_pose(s: &mut Session, args: &Value) -> Result<Value, Command
     }
     let mut rig = settled(o, current);
     rig.pose = rig.joints.iter().map(|j| j.rest).collect();
+    rig.corrective = std::sync::Arc::default();
     let shown = Some(rig.rest.as_ref().clone());
     Ok(commit(s, id, "Reset Pose", Some(rig), shown))
 }
@@ -670,6 +671,14 @@ pub(crate) fn joint_weights(s: &mut Session, args: &Value) -> Result<Value, Comm
 
 /// pose_joint on an object with a rig: the joint turns about its own head by angle degrees around a world axis, and
 /// the mesh follows through the rig's weights.
+/// Shows a character in a rig's pose, its rest already settled, with its eyes and parts after it. One undo step.
+pub(crate) fn take_pose(s: &mut Session, id: ObjectId, label: &str, mut rig: Rig) -> Result<Value, CommandError> {
+    rig.corrective = crate::pose_cmds::corrective(s, id, &rig);
+    let o = s.scene.get(id).expect("checked");
+    let shown = if rig.posed() { form3d::skinned(&rig, &o.mesh.indices) } else { rig.rest.as_ref().clone() };
+    Ok(commit(s, id, label, Some(rig), Some(shown)))
+}
+
 pub(crate) fn pose_rig_joint(s: &mut Session, id: ObjectId, args: &Value) -> Result<Value, CommandError> {
     let o = s.scene.get(id).expect("checked");
     let current = fresh(o)?;
@@ -690,6 +699,8 @@ pub(crate) fn pose_rig_joint(s: &mut Session, id: ObjectId, args: &Value) -> Res
     let moved = turn * world[joint];
     let local = rig.joints[joint].parent.map_or(moved, |p| world[p as usize].inverse() * moved);
     rig.pose[joint] = Xform::from_matrix(local);
+    rig.corrective = crate::pose_cmds::corrective(s, id, &rig);
+    let o = s.scene.get(id).expect("checked");
     let shown = at_level(o, &rig).map(|r| form3d::skinned(&r, &o.mesh.indices));
     let name = rig.joints[joint].name.clone();
     let mut reply = commit(s, id, "Pose Joint", Some(rig), shown);

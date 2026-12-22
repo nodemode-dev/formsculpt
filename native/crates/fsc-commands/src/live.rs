@@ -46,7 +46,7 @@ pub fn mesh_payload(s: &Session, id: u32, smooth: u32) -> Result<Vec<u8>, Comman
         return Ok(out);
     }
     let mesh = &object.mesh;
-    let (paint, groups, hidden, indices) = (mesh.paint_bytes(), mesh.groups_bytes(), mesh.hidden_bytes(), mesh.indices_bytes());
+    let (paint, groups, hidden, indices) = (mesh.paint_bytes(), mesh.groups_bytes(), hidden_bytes(object), mesh.indices_bytes());
     let flags = FLAG_MASK | if paint.is_empty() { 0 } else { FLAG_PAINT } | if groups.is_empty() { 0 } else { FLAG_GROUPS } | if hidden.is_empty() { 0 } else { FLAG_HIDDEN };
     let mut out = header(mesh.vertex_count(), indices.len(), object.revision, flags);
     out.extend_from_slice(&mesh.positions_bytes());
@@ -57,6 +57,11 @@ pub fn mesh_payload(s: &Session, id: u32, smooth: u32) -> Result<Vec<u8>, Comman
     out.extend_from_slice(&groups);
     out.extend_from_slice(&hidden);
     Ok(out)
+}
+
+/// The hidden flags the window draws by, one byte a triangle: the person's own and a Character's open eyes and lips.
+pub fn hidden_bytes(object: &Object) -> Vec<u8> {
+    object.drawn_hidden().iter().map(|&h| h as u8).collect()
 }
 
 /// A live boolean preview: the exact union, difference or intersection of objects `a` and `b` as an FSCM payload
@@ -107,7 +112,7 @@ pub fn stroke_begin(s: &mut Session, id: u32, settings: &Value) -> Result<(), Co
         crate::skin_cmds::weight_settings(s, id, settings, &mut brush)?;
     }
     let object = s.scene.get(id).ok_or_else(|| not_found(id))?;
-    crate::sculpt_cmds::local_symmetry(&mut brush, object);
+    crate::sculpt_cmds::settle_brush(&mut brush, object);
     if brush.texture && object.live_texture().is_none() {
         return Err(crate::sculpt_cmds::no_texture());
     }
@@ -116,6 +121,8 @@ pub fn stroke_begin(s: &mut Session, id: u32, settings: &Value) -> Result<(), Co
         brush.dyntopo_size = None;
     }
     let alpha = crate::stroke_alpha(s, settings)?;
+    crate::base_cmds::remember(s);
+    let object = s.scene.get(id).ok_or_else(|| not_found(id))?;
     s.live_sent = brush.dyntopo.is_some().then(|| Sent { triangles: object.mesh.triangle_count(), vertices: object.mesh.vertex_count() });
     let mut stroke = Stroke::new(brush);
     stroke.set_alpha(alpha);
@@ -234,13 +241,17 @@ pub fn stroke_end(s: &mut Session) -> Value {
     let topology = matches!(result, fsc_sculpt::StrokeEdit::Topology { .. });
     let name = BrushKind::NAMES[kind as usize];
     let label = format!("{}{} Stroke", name[..1].to_ascii_uppercase(), name[1..].replace('_', " "));
+    let pushed = s.history.pushed();
     let changed = crate::push_stroke(s, id, label, result);
+    // A character's eyes and hair follow the stroke, and a GNM head it took out of adult proportions is held to them.
+    let (followed, held) = crate::base_cmds::settle(s, s.history.pushed() != pushed);
+    let revision = if held.is_some() { s.scene.get(id).map_or(revision, |o| o.revision) } else { revision };
     crate::sync_instances(s);
     let texture_revision = s.scene.get(id).and_then(|o| o.texture.as_ref()).map(|t| t.revision);
     if on_texture {
         return json!({"ok": true, "result": {"id": id, "dabs": dabs, "vertices_changed": 0, "texels_changed": changed, "texture_revision": texture_revision, "revision": revision, "topology": false, "no_active_layer": no_layer}});
     }
-    json!({"ok": true, "result": {"id": id, "dabs": dabs, "vertices_changed": changed, "revision": revision, "topology": topology, "no_active_layer": no_layer}})
+    json!({"ok": true, "result": {"id": id, "dabs": dabs, "vertices_changed": changed, "revision": revision, "topology": topology, "no_active_layer": no_layer, "followed": followed, "held": held}})
 }
 
 /// The FSCU vertex update: magic, count, revision, object id, then indices, positions, normals, mask and (when the

@@ -496,10 +496,18 @@ fn render_pixels(s: &mut Session, args: &Value) -> Result<(Vec<[u8; 4]>, Value),
         frame
     };
     let smooth = int(args, "smooth", 0, 0, 3)? as u32;
+    // A Character's open eyes and lips are left out of its picture as they are in the window.
+    let shown: Vec<std::borrow::Cow<fsc_core::Mesh>> = drawn
+        .iter()
+        .map(|o| match o.drawn_hidden() {
+            std::borrow::Cow::Owned(hidden) => std::borrow::Cow::Owned(fsc_core::Mesh { hidden, ..o.mesh.clone() }),
+            std::borrow::Cow::Borrowed(_) => std::borrow::Cow::Borrowed(&o.mesh),
+        })
+        .collect();
     // The smooth preview draws subdivided copies without the mask, which belongs to the sculpted vertices.
     let smoothed: Vec<(fsc_core::Mesh, Vec<f32>)> = if smooth > 0 {
-        drawn.iter().map(|o| {
-            let m = fsc_topo::smooth_preview(&o.mesh, smooth);
+        drawn.iter().zip(&shown).map(|(o, mesh)| {
+            let m = if o.material.strands > 0 { mesh.as_ref().clone() } else { fsc_topo::smooth_preview(mesh, smooth) };
             let mask = vec![0.0; m.vertex_count()];
             (m, mask)
         }).collect()
@@ -512,7 +520,7 @@ fn render_pixels(s: &mut Session, args: &Value) -> Result<(Vec<[u8; 4]>, Value),
     let objects: Vec<RenderObject> = if smooth > 0 {
         drawn.iter().zip(&smoothed).map(|(o, (m, mask))| RenderObject { mesh: m, mask, active: Some(o.id) == active, material: resolved(o.material), texture: o.texture.as_ref().filter(|_| m.uvs.len() == m.indices.len()) }).collect()
     } else {
-        drawn.iter().map(|o| RenderObject { mesh: &o.mesh, mask: &o.mask, active: Some(o.id) == active, material: resolved(o.material), texture: o.texture.as_ref().filter(|_| o.mesh.uvs.len() == o.mesh.indices.len()) }).collect()
+        drawn.iter().zip(&shown).map(|(o, mesh)| RenderObject { mesh, mask: &o.mask, active: Some(o.id) == active, material: resolved(o.material), texture: o.texture.as_ref().filter(|_| o.mesh.uvs.len() == o.mesh.indices.len()) }).collect()
     };
     let view = View { yaw: yaw.to_radians(), pitch: pitch.to_radians(), width, height, shading, background, frame, supersample: if width.max(height) <= 1024 { 2 } else { 1 } };
     let out = match args.get("render").and_then(Value::as_str).unwrap_or("preview") {

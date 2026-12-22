@@ -1408,3 +1408,42 @@ A blend keeps each donor's slider values as they were when it was taken (with it
 - kind: fix
 - logged: v1.56.0 · 2026-12-21
 1. S-formsculpt-015: the lip colour stopped at the contour, and with vertices 2 to 3 mm apart that drew the mesh's edges. Vertices within 3 mm above or below the contour now take the colour of the nearest rim at up to 45 percent, falling off with distance, and inside it rises from 45 percent at the rim to full over the outer 30 percent. Lip lines and wetness are finer than the vertices and stay unseen until the skin is painted into a texture (BUILD_NOTES).
+
+### fsc-commands base_cmds.rs · Blender Studio's base meshes as Characters and objects
+- refers-to: native/crates/fsc-commands/src/base_cmds.rs; native/crates/fsc-core/src/character.rs :: MESH_BASES, ALL_BASES, Character::level
+- kind: rationale
+- logged: v1.57.0 · 2026-12-22
+1. The realistic female is the default base because an artist starts from it with nothing to set. A body starts at level 2 of 3: smooth enough to work on, and the finest one has 678,000 vertices.
+2. Each level's vertices are the first of the next one's, so a level change carries the sculpt, paint and mask by frg-basemesh's own refinement: down keeps the shared vertices, up spreads each move.
+3. `settle` runs after every step that moved a character's skin and puts the follow-up in that step's own undo: joints and eyes from `followed`, strands moved by the skin at their roots. A step that moved the whole character is recognised (`placement`) and left alone, since its children moved with it.
+4. The face marks are vertex numbers picked by eye on a rendered picture of each of the two topologies, under frg-facesolve's names, so the groom and the look read every base alike.
+5. The stylized heads are groomed at 0.66 of their size, so styles made for an adult head's proportions fit their larger one.
+
+### fsc-commands gnm_cmds.rs · the GNM head held to adult proportions
+- refers-to: native/crates/fsc-commands/src/gnm_cmds.rs :: hold, change, fit; native/crates/fsc-commands/src/live.rs :: stroke_end
+- kind: rationale
+- logged: v1.57.0 · 2026-12-22
+1. The sculpt is a layer over the identity. After every stroke it goes through `adult_layer`; when a share is held back the mesh takes the held layer and the reply says how much was kept, which the window says in its status line, so a stroke that seems to do less is explained.
+2. The second model the expression rig needs takes over a second to read, so it waits for the first expression.
+
+### fsc-commands pose_cmds.rs, ellie_cmds.rs · library poses
+- refers-to: native/crates/fsc-commands/src/pose_cmds.rs; native/crates/fsc-commands/src/ellie_cmds.rs; native/crates/fsc-io/src/actor.rs; native/crates/fsc-commands/src/history.rs :: join
+- kind: rationale
+- logged: v1.57.0 · 2026-12-22
+1. The state before the last pose is kept with the character, so moving the amount again starts from there and 0 gives it back. A fingerprint of the rig's pose tells a joint turned by hand since, and then the current pose is the new start.
+2. Correctives live in the session only, never in a project, and need the warning's exact text to go on: an old file or an agent cannot turn them on by accident.
+3. Ellie's shapes have no names that tell left from right, so a mirrored pose takes the partner's shape offsets across her middle by nearest vertex.
+4. Our importer reads no pictures, shapes or clips, and adding them there would change what every import gives, so her file has a reader of its own (`read_actor`).
+
+### fsc-core Material::linear · paint tagged by colour space
+- refers-to: native/crates/fsc-core/src/scene.rs :: Material, to_linear, to_display; native/crates/fsc-commands/src/look_cmds.rs :: repaint
+- kind: fix
+- logged: v1.57.0 · 2026-12-22
+1. S-formsculpt-026: the paint tool kept display colours and a character's skin linear ones, and clay showed both as display, so skin came out dark. The object now says which it holds. An object without the tag draws exactly as before, so old projects look unchanged; a repainted look tags its object, and the paint tool converts its colour on a tagged one.
+
+### fsc-paint strands.rs, parts_cmds.rs strand_mesh · hair, brows and lashes as strands
+- refers-to: native/crates/fsc-paint/src/strands.rs; native/crates/fsc-commands/src/parts_cmds.rs :: strand_mesh, hair_fibres, groomed_head, grow_mouth; native/crates/fsc-commands/src/eye_cmds.rs :: Openings
+- kind: fix
+- logged: v1.57.0 · 2026-12-22
+1. S-formsculpt-017, S-formsculpt-018: strands stay real ribbons in the mesh, so exports and tools read them as before, and only the renderers turn them to the viewer.
+2. S-formsculpt-011, S-formsculpt-014: MHR's closed eyes and lips are left out when drawn (`Character::open`), not cut from the mesh, so the vertex order every other tool relies on holds. The teeth are seated inside the lips at rest and in the face shown, and the opening gets a lining.

@@ -4,6 +4,9 @@
 //! character's vertex paint with its subsurface material, which the window and the path tracer show; the look record
 //! goes to FormShot for the final render.
 
+use std::collections::HashMap;
+
+use fsc_core::scene::{to_display, to_linear};
 use frg_look::makeup::{composite, vertex_masks, FaceChart, FaceFrame, Kind, Layer, Surface, KINDS};
 use frg_look::regions::{evaluate_all, Anchor, Anchors, Role};
 use frg_look::{color, subsurface_color, LookRecord, Pigment, SkinLook};
@@ -70,12 +73,59 @@ fn anchors(marks: &dyn Fn(&str) -> Option<Vec3>, joint: &dyn Fn(&str) -> Option<
     for name in ["eye_l", "eye_r"] {
         put(Role::UnderEye, marks(name).map(|p| p - Vec3::Y * 0.22 * spacing), 0.32 * spacing);
     }
-    for (role, names, r) in [(Role::Elbow, ["l_lowarm", "r_lowarm", "lowerarm_l", "lowerarm_r"], 0.05), (Role::Knee, ["l_lowleg", "r_lowleg", "calf_l", "calf_r"], 0.07)] {
+    for (role, names, r) in [(Role::Elbow, ["l_lowarm", "r_lowarm", "lowerarm_l", "lowerarm_r", "leftLowerArm", "rightLowerArm"], 0.05), (Role::Knee, ["l_lowleg", "r_lowleg", "calf_l", "calf_r", "leftLowerLeg", "rightLowerLeg"], 0.07)] {
         for n in names {
             put(role, joint(n), r);
         }
     }
     out
+}
+
+/// What a look is painted by, in metres in the base's own frame: each vertex of the rest skin, the face marks and the
+/// joints. A slider body is read without its sculpt, the other bases with it, as their marks are.
+struct Canvas {
+    body: Vec<[f32; 3]>,
+    marks: HashMap<String, Vec3>,
+    joints: HashMap<String, Vec3>,
+    surface: Option<crate::base_cmds::Surface>,
+}
+
+fn canvas(s: &mut Session, id: ObjectId, c: &Character, joints: bool) -> Result<Canvas, CommandError> {
+    let k = units(s);
+    if c.base == fsc_core::character::ELLIE {
+        return Err(CommandError::new("not_on_this_base", "Ellie keeps her own painted skin; paint on her with the brushes"));
+    }
+    if let Some(f) = crate::base_cmds::surface(s, id)? {
+        let back = f.place.inverse();
+        let o = s.scene.get(id).expect("checked");
+        let at = |p: Vec3| back.transform_point3(p / k);
+        let body = crate::base_cmds::rest_of(o).iter().map(|p| at(Vec3::from(*p)).to_array()).collect();
+        let joints = o.rig.as_deref().map(|r| r.joints.iter().zip(r.rest_world()).map(|(j, w)| (j.name.clone(), at(w.w_axis.truncate()))).collect()).unwrap_or_default();
+        return Ok(Canvas { body, marks: f.marks.clone(), joints, surface: Some(f) });
+    }
+    let m = model(s, &c.base)?;
+    let kit = crate::face_cmds::kit(s, &c.base, &m)?;
+    let body: Vec<[f32; 3]> = c.body.iter().map(|p| (Vec3::from(*p) / k).to_array()).collect();
+    let marks = kit.face.landmarks.iter().filter_map(|l| Some((l.name.clone(), Vec3::from(*body.get(l.vertex as usize)?)))).collect();
+    let mut at = HashMap::new();
+    if joints {
+        let t = table(s)?;
+        let sh = shaped(&m, &t, c)?;
+        let made = make(&m, &sh, 1.0, None)?;
+        at = m.joints.iter().cloned().zip(made.evaluated.joints.iter().map(|w| w.w_axis.truncate())).collect();
+    }
+    Ok(Canvas { body, marks, joints: at, surface: None })
+}
+
+/// The skin under a character's hair, darkened by its roots: a multiplier a vertex, or none with no hair.
+fn under_hair(s: &mut Session, id: ObjectId, cv: &Canvas, hair: &crate::parts_cmds::Hair) -> Option<Vec<[f32; 3]>> {
+    let g = crate::parts_cmds::groomed_head(s, id).ok()?;
+    let groom = crate::parts_cmds::groom_of(hair, &g.head).ok()?;
+    let points: Vec<[f32; 3]> = match &cv.surface {
+        Some(f) => cv.body.iter().map(|p| (f.origin + (Vec3::from(*p) - f.origin) * f.size).to_array()).collect(),
+        None => cv.body.clone(),
+    };
+    Some(frg_groom::scalp_shade(&groom, &g.head, &points))
 }
 
 /// The character's paint made again from its look, lips and makeup, with the skin's subsurface on its material:
@@ -84,39 +134,55 @@ pub(crate) fn repaint(s: &mut Session, id: ObjectId) -> Result<(Painted, Vec<Edi
     let c = character_of(s.scene.get(id).expect("checked"))?.clone();
     let parts = parts_of(&c);
     let k = units(s);
-    let body: Vec<[f32; 3]> = c.body.iter().map(|p| (Vec3::from(*p) / k).to_array()).collect();
+    let cv = canvas(s, id, &c, parts.look.is_some())?;
+    let body = &cv.body;
     let o = s.scene.get(id).expect("checked");
     let n = o.mesh.vertex_count();
     let mut rest = Mesh::new(body.clone(), o.mesh.indices.clone());
     rest.recompute_normals();
-    let mut paint: Vec<Paint> = if o.mesh.paint.len() == n && parts.look.is_none() { o.mesh.paint.clone() } else { vec![DEFAULT_PAINT; n] };
+    // A look or a first coat of paint is kept in linear light; paint that is there already stays as it was kept, and
+    // is only worked on in linear light.
+    let painted = o.mesh.paint.len() == n;
+    let keep_display = painted && parts.look.is_none() && !o.material.linear;
+    let mut paint: Vec<Paint> = if painted && parts.look.is_none() { o.mesh.paint.clone() } else { vec![DEFAULT_PAINT; n] };
+    if !(painted && parts.look.is_none() && o.material.linear) {
+        paint.iter_mut().for_each(|p| (0..3).for_each(|i| p[i] = to_linear(p[i])));
+    }
     let mut makeup_reached = 0;
-    let m = model(s, &c.base)?;
-    let kit = crate::face_cmds::kit(s, &c.base, &m)?;
-    let mark = |name: &str| kit.face.landmarks.iter().find(|l| l.name == name).and_then(|l| body.get(l.vertex as usize)).map(|p| Vec3::from(*p));
+    let mark = |name: &str| cv.marks.get(name).copied();
     if let Some(look) = &parts.look {
-        let t = table(s)?;
-        let sh = shaped(&m, &t, &c)?;
-        let made = make(&m, &sh, 1.0, None)?;
-        let joint = |name: &str| m.joints.iter().position(|j| j == name).and_then(|j| made.evaluated.joints.get(j)).map(|w| w.w_axis.truncate());
+        let joint = |name: &str| cv.joints.get(name).copied();
         let regions = anchors(&mark, &joint);
-        let points = evaluate_all(&look.skin.pigment.clamped(), &look.skin.modifiers, &regions, &body, &rest.normals);
+        let points = evaluate_all(&look.skin.pigment.clamped(), &look.skin.modifiers, &regions, body, &rest.normals);
         for (out, p) in paint.iter_mut().zip(&points) {
             let c = color(&p.pigment).linear_srgb.map(|v| v.clamp(0.0, 1.0));
             *out = [c[0], c[1], c[2], (0.55 - 0.3 * p.oil - 0.3 * p.wetness).clamp(0.08, 1.0), 0.0, 1.0, 0.0];
         }
+        if let Some(shade) = parts.hair.as_ref().and_then(|h| under_hair(s, id, &cv, h)) {
+            paint.iter_mut().zip(&shade).for_each(|(p, m)| (0..3).for_each(|i| p[i] *= m[i]));
+        }
     }
-    let lips = match &parts.lips {
-        Some(l) => crate::parts_cmds::paint_lips(s, &c, l, &c.body, &mut paint)?,
-        None => 0,
-    };
-    if let Some(look) = parts.look.as_ref().filter(|l| !l.makeup.is_empty()) {
+    // The lip strips need a slider body's lip contour; on the other bases the lips are the lipstick mask in the lip
+    // colour.
+    let mut coats: Vec<Makeup> = Vec::new();
+    let mut lips = 0;
+    if let Some(l) = &parts.lips {
+        if c.has_sliders() {
+            lips = crate::parts_cmds::paint_lips(s, &c, l, &c.body, &mut paint)?;
+        } else {
+            coats.push(Makeup { kind: Kind::Lipstick, color: l.color, opacity: 0.85 });
+        }
+    }
+    let own = coats.len();
+    coats.extend(parts.look.iter().flat_map(|l| l.makeup.iter().copied()));
+    if !coats.is_empty() {
         let (Some(el), Some(er)) = (mark("eye_l"), mark("eye_r")) else { return Err(failed("the face has no eye markers to place makeup by")) };
         let frame = FaceFrame::from_eyes(el, er, Vec3::Y);
         let on = |name: &str| mark(name).map(|p| frame.chart(p));
         let chart = FaceChart::fitted(on("eye_l"), on("nose_tip"), on("mouth"), on("mouth_l"), on("chin"));
-        let layers: Vec<Layer> = look.makeup.iter().map(|l| Layer::of(l.kind, l.color, l.opacity.clamp(0.0, 1.0), &chart)).collect();
-        let masks = vertex_masks(&layers, &frame, &body, &rest.normals);
+        let layers: Vec<Layer> = coats.iter().map(|l| Layer::of(l.kind, l.color, l.opacity.clamp(0.0, 1.0), &chart)).collect();
+        let masks = vertex_masks(&layers, &frame, body, &rest.normals);
+        lips += masks.iter().take(own).flatten().filter(|w| **w > 0.0).count();
         for (v, out) in paint.iter_mut().enumerate() {
             let at: Vec<(&Layer, f32)> = layers.iter().zip(&masks).map(|(l, m)| (l, m[v])).filter(|(_, w)| *w > 0.0).collect();
             if at.is_empty() {
@@ -124,14 +190,18 @@ pub(crate) fn repaint(s: &mut Session, id: ObjectId) -> Result<(Painted, Vec<Edi
             }
             let s = composite(Surface { albedo: [out[0], out[1], out[2]], roughness: out[3], oil: 0.0, shimmer: 0.0 }, &at);
             *out = [s.albedo[0], s.albedo[1], s.albedo[2], (s.roughness - 0.3 * s.oil).clamp(0.05, 1.0), out[4], out[5], (0.15 * s.shimmer).clamp(0.0, 1.0)];
-            makeup_reached += 1;
+            makeup_reached += usize::from(own < coats.len());
         }
+    }
+    if keep_display {
+        paint.iter_mut().for_each(|p| (0..3).for_each(|i| p[i] = to_display(p[i])));
     }
     let o = s.scene.get_mut(id).expect("checked");
     let old_paint = if o.mesh.paint.len() == n { o.mesh.paint.clone() } else { Vec::new() };
     let layers = o.paint_layers.clone();
     o.mesh.paint = paint;
     let old_material = o.material;
+    o.material.linear = !keep_display;
     if let Some(look) = &parts.look {
         let scale = look.skin.subsurface.scale.clamp(0.0, 5.0);
         o.material.subsurface = (0.25 + 0.15 * scale).min(1.0);
@@ -144,6 +214,16 @@ pub(crate) fn repaint(s: &mut Session, id: ObjectId) -> Result<(Painted, Vec<Edi
         edits.push(Edit::Material { object: id, material: old_material });
     }
     Ok((Painted { lips, makeup: makeup_reached }, edits))
+}
+
+/// The skin and lips a new character starts with.
+pub(crate) fn first_look(s: &mut Session, id: ObjectId) -> Result<(), CommandError> {
+    let mut parts = parts_of(character_of(s.scene.get(id).expect("checked"))?);
+    parts.lips = Some(crate::parts_cmds::Lips::default());
+    let kept = keep(s, id, "Skin", &parts);
+    s.history.push(kept);
+    let (_, melanin, eumelanin) = PRESETS[1];
+    commit(s, id, "Skin", Look { skin: SkinLook { pigment: Pigment { melanin, eumelanin, ..Pigment::default() }, ..SkinLook::default() }, makeup: Vec::new() }).map(|_| ())
 }
 
 /// Stores a new look, repaints, and pushes both as one step; a failed repaint takes the stored look back.
@@ -263,10 +343,8 @@ pub(crate) fn record(s: &mut Session, id: ObjectId) -> Result<LookRecord, Comman
     let c: Character = character_of(s.scene.get(id).expect("checked"))?.clone();
     let look = parts_of(&c).look.unwrap_or_default();
     let eyes = crate::eye_cmds::look_of(&c);
-    let k = units(s);
-    let m = model(s, &c.base)?;
-    let kit = crate::face_cmds::kit(s, &c.base, &m)?;
-    let mark = |name: &str| kit.face.landmarks.iter().find(|l| l.name == name).and_then(|l| c.body.get(l.vertex as usize)).map(|p| Vec3::from(*p) / k);
+    let cv = canvas(s, id, &c, false)?;
+    let mark = |name: &str| cv.marks.get(name).copied();
     let chart = match (mark("eye_l"), mark("eye_r")) {
         (Some(l), Some(r)) => {
             let frame = FaceFrame::from_eyes(l, r, Vec3::Y);

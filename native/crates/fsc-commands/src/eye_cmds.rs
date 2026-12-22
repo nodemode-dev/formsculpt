@@ -211,9 +211,77 @@ fn opening(body: &[[f32; 3]], indices: &[u32], joint: Vec3, k: f32) -> Option<Ve
     front.is_finite().then_some(Vec3::new(x, mid, front))
 }
 
+/// Where MHR's one closed surface opens: across the eyes (frg-facesolve, which also seats each eyeball inside the lids
+/// at rest and closed) and between the lips (frg-mouth).
+pub struct Openings {
+    pub eyes: Option<frg_facesolve::EyeOpening>,
+    pub mouth: Option<frg_mouth::MouthOpening>,
+}
+
+/// The openings of a slider body at the shape it has now, kept by that shape; None on every other base.
+pub(crate) fn openings(s: &mut Session, id: ObjectId) -> Option<Arc<Openings>> {
+    let c = s.scene.get(id)?.character.as_deref().filter(|c| c.has_sliders())?.clone();
+    let m = crate::character_cmds::model(s, &c.base).ok()?;
+    let t = crate::character_cmds::table(s).ok()?;
+    let sh = crate::character_cmds::shaped(&m, &t, &c).ok()?;
+    let key = format!("{}|{}|{}", c.base, sh.height_m, serde_json::to_string(&sh.shape).unwrap_or_default());
+    if let Some((k, o)) = &s.bodies.openings {
+        if *k == key {
+            return Some(o.clone());
+        }
+    }
+    let opts = frg_body::Options { height_m: Some(sh.height_m), ..Default::default() };
+    let o = Arc::new(Openings { eyes: frg_facesolve::EyeOpening::find(&m, &sh.shape, &opts).ok(), mouth: frg_mouth::MouthOpening::find(&m, &sh.shape, &opts).ok() });
+    s.bodies.openings = Some((key, o.clone()));
+    Some(o)
+}
+
+/// The triangles a character is drawn without, by the parts it has now.
+pub(crate) fn refresh_open(s: &mut Session, id: ObjectId) {
+    let Some((eyes, mouth)) = s.scene.get(id).and_then(|o| o.character.as_deref()).map(|c| (!c.eyes.is_empty(), crate::parts_cmds::parts_of(c).mouth.is_some())) else { return };
+    let mut open = Vec::new();
+    if eyes || mouth {
+        if let Some(at) = openings(s, id) {
+            open.extend(at.eyes.iter().filter(|_| eyes).flat_map(|e| e.removed.iter().copied()));
+            open.extend(at.mouth.iter().filter(|_| mouth).flat_map(|m| m.removed.iter().copied()));
+            open.sort_unstable();
+            open.dedup();
+        }
+    }
+    if let Some(c) = s.scene.get_mut(id).and_then(|o| o.character.as_deref_mut()) {
+        if *c.open != open {
+            c.open = Arc::new(open);
+        }
+    }
+}
+
 /// Each eye is seated in its socket (`seat`) and moves with its eye joint (MHR) or, on a skeleton without eye
-/// joints (MPFB2's), with the head joint.
+/// joints (MPFB2's), with the head joint. A base mesh and the GNM head have eyeballs of their own to sit where, and
+/// MHR's lids open round a ball frg-facesolve seats on the eye joint.
 fn sockets(s: &mut Session, id: ObjectId, radius: f32) -> Result<Sockets, CommandError> {
+    let base = s.scene.get(id).and_then(|o| o.character.as_deref()).map(|c| (c.base.clone(), c.mesh_base().is_some())).unwrap_or_default();
+    let own = if base.1 {
+        Some(crate::base_cmds::eyeballs(s, id)?)
+    } else if base.0 == fsc_core::character::GNM {
+        Some(crate::gnm_cmds::eyeballs(s, id)?)
+    } else {
+        None
+    };
+    if let Some((centre, own_radius, turn)) = own {
+        let grow = radius / (radius_default() * 0.001 * crate::character_cmds::units(s));
+        let head = s
+            .scene
+            .get(id)
+            .and_then(|o| o.rig.as_deref())
+            .and_then(|r| {
+                let j = [&LEFT, &RIGHT].map(|names| r.joints.iter().position(|j| names.contains(&j.name.to_ascii_lowercase().as_str())));
+                let (rest, posed) = (r.rest_world(), r.world(&r.pose));
+                Some([posed[j[0]?] * rest[j[0]?].inverse(), posed[j[1]?] * rest[j[1]?].inverse()])
+            })
+            .unwrap_or([Mat4::IDENTITY; 2]);
+        return Ok(Sockets { centre, radius: own_radius.map(|r| r * grow), head, aim: [turn; 2], scale: [1.0; 2] });
+    }
+    let opened = openings(s, id).and_then(|o| o.eyes.as_ref().map(|e| e.seats));
     let o = s.scene.get(id).expect("checked");
     let rig = o.rig.as_deref().ok_or_else(|| CommandError::new("no_rig", format!("Character {id} has no rig to place eyes by")))?;
     let find = |names: &[&str]| rig.joints.iter().position(|j| names.contains(&j.name.to_ascii_lowercase().as_str()));
@@ -238,6 +306,10 @@ fn sockets(s: &mut Session, id: ObjectId, radius: f32) -> Result<Sockets, Comman
         [l, r]
     };
     let k = crate::character_cmds::units(s);
+    if let Some(seats) = opened.filter(|_| eye_joints) {
+        let size = seats.map(|q| q.radius * k);
+        return Ok(Sockets { centre: guesses, radius: size, head, aim: [Quat::IDENTITY; 2], scale: size.map(|r| (radius / r).min(1.0)) });
+    }
     let seats = guesses.map(|g| seat(&body, g, eye_joints, radius, k));
     let indices = s.scene.get(id).map(|o| o.mesh.indices.clone()).unwrap_or_default();
     // A closed eye's eyeball is grown round the surface the lids close over, so its line of sight is aimed through
@@ -385,7 +457,7 @@ fn move_eye(s: &mut Session, id: ObjectId, placed: Mesh) -> Option<Edit> {
 
 /// The steps that place a character's eyes where its rig and gaze now put them; none without eyes, or for eye
 /// objects deleted or remeshed since.
-fn follow(s: &mut Session, id: ObjectId) -> Vec<Edit> {
+pub(crate) fn follow(s: &mut Session, id: ObjectId) -> Vec<Edit> {
     let Some(o) = s.scene.get(id) else { return Vec::new() };
     let Some(eyes) = o.character.as_deref().and_then(eyes_of) else { return Vec::new() };
     let radius = radius_units(s, &eyes);
@@ -427,7 +499,25 @@ fn keep(s: &mut Session, id: ObjectId, label: &str, next: &Eyes) -> Edit {
         c.eyes = serde_json::to_string(next).unwrap_or_default();
     }
     o.revision += 1;
-    Edit::Character { label: label.to_string(), object: id, character: old, rig: o.rig.clone(), positions: Vec::new() }
+    let rig = o.rig.clone();
+    refresh_open(s, id);
+    Edit::Character { label: label.to_string(), object: id, character: old, rig, positions: Vec::new() }
+}
+
+/// The gaze a Character's eyes keep, turned (or, with none given, straight ahead) as a step beside a pose's own;
+/// None without eyes.
+pub(crate) fn look_to(s: &mut Session, id: ObjectId, gaze: [[f32; 2]; 2]) -> Option<Vec<Edit>> {
+    let mut eyes = s.scene.get(id).and_then(|o| o.character.as_deref()).and_then(eyes_of)?;
+    eyes.gaze = [limit(gaze[0]), limit(gaze[1])];
+    let kept = keep(s, id, "", &eyes);
+    let mut edits = follow(s, id);
+    edits.push(kept);
+    Some(edits)
+}
+
+/// The gaze a Character's eyes keep; None without eyes.
+pub(crate) fn gaze_of(c: &Character) -> Option<[[f32; 2]; 2]> {
+    eyes_of(c).map(|e| e.gaze)
 }
 
 fn merged(look: &EyeLook, v: &Value) -> Result<EyeLook, CommandError> {
@@ -535,7 +625,7 @@ pub(crate) fn add(s: &mut Session, args: &Value) -> Result<Value, CommandError> 
         let _ = s.scene.set_parent(eid, Some(id));
         let eo = s.scene.get_mut(eid).expect("just added");
         eo.texture = Some(Texture { revision: eo.revision + 1, ..tex.clone() });
-        eo.material = Material { subsurface: 0.2, subsurface_color: [0.9, 0.45, 0.4], subsurface_radius: 0.004 * k, smooth: Some(true), ..Material::default() };
+        eo.material = Material { subsurface: 0.2, subsurface_color: [0.9, 0.45, 0.4], subsurface_radius: 0.004 * k, smooth: Some(true), linear: true, ..Material::default() };
         eo.revision += 1;
         eyes.objects[e] = eid;
         edits.push(Edit::Add { id: eid, index, parked: None });
@@ -598,6 +688,10 @@ pub(crate) fn material(s: &mut Session, args: &Value) -> Result<Value, CommandEr
         }
         let old = eo.texture.replace(Texture { revision: eo.revision + 1, ..tex.clone() });
         eo.revision += 1;
+        if !eo.material.linear {
+            edits.push(Edit::Material { object: eid, material: eo.material });
+            eo.material.linear = true;
+        }
         edits.push(Edit::TextureState { label: String::new(), object: eid, texture: old });
         edits.extend(move_eye(s, eid, placed));
     }

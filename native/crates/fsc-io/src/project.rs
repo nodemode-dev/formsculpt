@@ -41,6 +41,12 @@ pub fn save(scene: &Scene) -> Result<Vec<u8>, String> {
         if let Some(p) = o.parent {
             entry["parent"] = json!(p);
         }
+        if o.material.linear {
+            entry["material"]["linear"] = json!(true);
+        }
+        if o.material.strands > 0 {
+            entry["material"]["strands"] = json!(o.material.strands);
+        }
         if o.mesh.has_paint() {
             entry["paint"] = json!(w.put(&format!("{dir}/paint.f32"), &o.mesh.paint_bytes())?);
         }
@@ -192,6 +198,9 @@ pub fn save(scene: &Scene) -> Result<Vec<u8>, String> {
                 "skin_weights": w.put(&format!("{rd}/skin_weights.f32"), &f32s(&rig.skin.weights))?,
                 "rest": w.put(&format!("{rd}/rest.f32"), &vec3s(&rig.rest))?,
             });
+            if !rig.corrective.is_empty() {
+                entry["rig"]["corrective"] = json!(w.put(&format!("{rd}/corrective.f32"), &vec3s(&rig.corrective))?);
+            }
         }
         if let Some(c) = &o.character {
             let state = serde_json::to_vec_pretty(&crate::character::character_json(c)).map_err(|e| e.to_string())?;
@@ -387,6 +396,9 @@ pub fn open(bytes: Vec<u8>) -> Result<Scene, String> {
             opacity: f("opacity", base.opacity, 0.0, 1.0),
             // Projects from before 1.4.0 have no smooth shading; they follow the view (auto).
             smooth: m["smooth_shading"].as_str().and_then(fsc_core::Material::parse_smooth).unwrap_or(None),
+            // Projects from before 1.57.0 carry neither: their colours show as they did.
+            linear: m["linear"].as_bool().unwrap_or(false),
+            strands: m["strands"].as_u64().unwrap_or(0).min(256) as u16,
         };
         o.maps = maps;
         for t in e.get("tile_maps").and_then(|t| t.as_array()).into_iter().flatten() {
@@ -524,6 +536,8 @@ pub fn open(bytes: Vec<u8>) -> Result<Scene, String> {
             if rig.rest.len() != o.mesh.vertex_count() {
                 rig.rest = std::sync::Arc::new(o.mesh.positions.clone());
                 rig.pose = rig.joints.iter().map(|j| j.rest).collect();
+            } else if rg["corrective"].is_string() {
+                rig.corrective = std::sync::Arc::new(r.vec3(&rg["corrective"])?);
             }
             o.rig = Some(Box::new(rig));
         }

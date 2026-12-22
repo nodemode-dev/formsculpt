@@ -79,6 +79,15 @@ pub enum Edit {
 }
 
 impl Edit {
+    /// Adds the objects a character's follow-up steps changed (the kinds those steps are made of).
+    pub(crate) fn objects(&self, out: &mut Vec<ObjectId>) {
+        match self {
+            Edit::Vertices { object, .. } | Edit::Topology { object, .. } | Edit::Rig { object, .. } | Edit::Character { object, .. } => out.push(*object),
+            Edit::Many { edits, .. } => edits.iter().for_each(|e| e.objects(out)),
+            _ => {}
+        }
+    }
+
     pub fn label(&self) -> String {
         match self {
             Edit::Vertices { label, .. }
@@ -337,18 +346,36 @@ pub struct History {
     max_steps: usize,
     /// Memory the steps may keep together, in bytes; 0 is no limit.
     max_bytes: usize,
+    /// How many steps were ever pushed, so a caller sees whether a command made one (undo and redo push none).
+    pushed: u64,
 }
 
 impl Default for History {
     fn default() -> Self {
-        Self { undo: Vec::new(), redo: Vec::new(), camera: None, max_steps: DEFAULT_STEPS, max_bytes: 0 }
+        Self { undo: Vec::new(), redo: Vec::new(), camera: None, max_steps: DEFAULT_STEPS, max_bytes: 0, pushed: 0 }
     }
 }
 
 impl History {
+    pub(crate) fn pushed(&self) -> u64 {
+        self.pushed
+    }
+
     pub fn push(&mut self, edit: Edit) {
+        self.pushed += 1;
         self.redo.clear();
         self.undo.push(Step { edit, camera: self.camera });
+        self.trim();
+    }
+
+    /// Makes the newest `n` steps one, under a new label.
+    pub(crate) fn join(&mut self, n: usize, label: &str) {
+        let n = n.min(self.undo.len());
+        if n == 0 {
+            return;
+        }
+        let edits: Vec<Edit> = self.undo.split_off(self.undo.len() - n).into_iter().map(|s| s.edit).collect();
+        self.undo.push(Step { edit: Edit::Many { label: label.to_string(), edits }, camera: self.camera });
         self.trim();
     }
 

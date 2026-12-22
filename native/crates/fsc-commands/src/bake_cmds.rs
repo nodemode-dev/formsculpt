@@ -363,7 +363,11 @@ pub(crate) fn bake(s: &mut Session, args: &Value) -> Result<Value, CommandError>
         };
         let ex = fsc_paint::expand(mesh);
         let texture = object.live_texture().filter(|_| matches!(job, None | Some(1001)));
-        let baked = fsc_paint::bake(mesh, &ex, source_mesh, source_bvh, size, max_dist, 6, texture);
+        let mut baked = fsc_paint::bake(mesh, &ex, source_mesh, source_bvh, size, max_dist, 6, texture);
+        if object.material.linear {
+            let shown = |x: &mut u8| *x = (fsc_core::scene::to_display(*x as f32 / 255.0) * 255.0).round() as u8;
+            baked.color.iter_mut().chain(baked.emissive.iter_mut()).for_each(|p| p[..3].iter_mut().for_each(shown));
+        }
         let maps = Maps {
             translucent: false,
             size,

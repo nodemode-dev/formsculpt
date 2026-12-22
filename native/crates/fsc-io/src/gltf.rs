@@ -369,7 +369,22 @@ fn document(objects: &[GltfObject]) -> (Value, Vec<u8>) {
 /// Reads a file a glTF refers to by URI (a .bin beside it); the importer passes one that looks next to the .gltf.
 pub type Resolve<'a> = &'a dyn Fn(&str) -> Result<Vec<u8>, String>;
 
-fn buffer_bytes(doc: &Value, glb_bin: Option<&[u8]>, resolve: Resolve) -> Result<Vec<Vec<u8>>, String> {
+/// The JSON of a GLB or a .gltf, and the GLB's own binary chunk.
+pub(crate) fn split_glb(bytes: &[u8]) -> Result<(Value, Option<&[u8]>), String> {
+    if !bytes.starts_with(b"glTF") {
+        return Ok((serde_json::from_slice(bytes).map_err(|e| format!("the glTF JSON is broken: {e}"))?, None));
+    }
+    let jlen = u32::from_le_bytes(bytes.get(12..16).ok_or("the GLB is truncated")?.try_into().expect("4")) as usize;
+    let doc = serde_json::from_slice(bytes.get(20..20 + jlen).ok_or("the GLB is truncated")?).map_err(|e| format!("the GLB JSON is broken: {e}"))?;
+    let rest = 20 + jlen;
+    let bin = (bytes.len() >= rest + 8).then(|| {
+        let blen = u32::from_le_bytes(bytes[rest..rest + 4].try_into().expect("4")) as usize;
+        &bytes[rest + 8..(rest + 8).saturating_add(blen).min(bytes.len())]
+    });
+    Ok((doc, bin))
+}
+
+pub(crate) fn buffer_bytes(doc: &Value, glb_bin: Option<&[u8]>, resolve: Resolve) -> Result<Vec<Vec<u8>>, String> {
     let mut out = Vec::new();
     for (k, b) in doc["buffers"].as_array().cloned().unwrap_or_default().iter().enumerate() {
         match b["uri"].as_str() {
@@ -392,7 +407,7 @@ fn buffer_bytes(doc: &Value, glb_bin: Option<&[u8]>, resolve: Resolve) -> Result
     Ok(out)
 }
 
-fn accessor(doc: &Value, buffers: &[Vec<u8>], i: usize) -> Result<Vec<f64>, String> {
+pub(crate) fn accessor(doc:&Value, buffers: &[Vec<u8>], i: usize) -> Result<Vec<f64>, String> {
     accessor_as(doc, buffers, &doc["accessors"][i])
 }
 
@@ -454,7 +469,7 @@ pub fn read_gltf_with(bytes: &[u8], resolve: Resolve) -> Result<Vec<Named>, Stri
 
 /// A glTF skin as a rig at its bind pose: the skin's joints with parents found up the node tree, rest transforms
 /// from the inverse bind matrices, and each vertex's heaviest eight weights.
-fn skin_rig(doc: &Value, buffers: &[Vec<u8>], skin: usize, lists: &[Vec<(u16, f32)>], rest: Vec<[f32; 3]>) -> Result<fsc_core::Rig, String> {
+pub(crate) fn skin_rig(doc: &Value, buffers: &[Vec<u8>], skin: usize, lists: &[Vec<(u16, f32)>], rest: Vec<[f32; 3]>) -> Result<fsc_core::Rig, String> {
     let s = &doc["skins"][skin];
     let joints: Vec<usize> = s["joints"].as_array().ok_or("a skin has no joints")?.iter().filter_map(|j| j.as_u64().map(|j| j as usize)).collect();
     if joints.is_empty() || joints.len() > u16::MAX as usize {
@@ -524,18 +539,7 @@ fn accessor_mat4(doc: &Value, buffers: &[Vec<u8>], i: usize) -> Result<Vec<f64>,
 }
 
 pub fn read_gltf_rigged(bytes: &[u8], resolve: Resolve) -> Result<Vec<(String, Mesh, Option<fsc_core::Rig>)>, String> {
-    let (doc, bin): (Value, Option<&[u8]>) = if bytes.starts_with(b"glTF") {
-        let jlen = u32::from_le_bytes(bytes.get(12..16).ok_or("the GLB is truncated")?.try_into().expect("4")) as usize;
-        let doc = serde_json::from_slice(bytes.get(20..20 + jlen).ok_or("the GLB is truncated")?).map_err(|e| format!("the GLB JSON is broken: {e}"))?;
-        let rest = 20 + jlen;
-        let bin = (bytes.len() >= rest + 8).then(|| {
-            let blen = u32::from_le_bytes(bytes[rest..rest + 4].try_into().expect("4")) as usize;
-            &bytes[rest + 8..(rest + 8).saturating_add(blen).min(bytes.len())]
-        });
-        (doc, bin)
-    } else {
-        (serde_json::from_slice(bytes).map_err(|e| format!("the glTF JSON is broken: {e}"))?, None)
-    };
+    let (doc, bin) = split_glb(bytes)?;
     let buffers = buffer_bytes(&doc, bin, resolve)?;
     let scene = doc["scene"].as_u64().unwrap_or(0) as usize;
     let roots: Vec<usize> = doc["scenes"][scene]["nodes"].as_array().map(|a| a.iter().filter_map(|x| x.as_u64().map(|v| v as usize)).collect()).unwrap_or_else(|| {

@@ -201,6 +201,38 @@ fn raster_band(band: &mut [Sample], y0: usize, w: usize, projected: &[Vec<[f32; 
     }
 }
 
+/// The objects with every strand object turned to the camera (strands.rs), for one render of `rows` pixel rows.
+fn faced(objects: &[RenderObject], cam: &Camera, rows: usize, shading: bool) -> Vec<Option<Mesh>> {
+    let pixel = 2.0 * cam.tan / rows.max(1) as f32;
+    objects.iter().map(|o| o.material.strand_points(o.mesh.vertex_count(), o.mesh.indices.len()).map(|n| crate::strands::facing(o.mesh, n, cam.eye, pixel, shading))).collect()
+}
+
+fn with_faced<'a>(objects: &'a [RenderObject<'a>], faced: &'a [Option<Mesh>]) -> Vec<RenderObject<'a>> {
+    objects.iter().zip(faced).map(|(o, f)| RenderObject { mesh: f.as_ref().unwrap_or(o.mesh), mask: o.mask, active: o.active, material: o.material, texture: o.texture.filter(|_| f.is_none()) }).collect()
+}
+
+/// A strand's colour: `n` its tangent and `paint` its own colour, outward side and place along it (strands.rs).
+fn shade_strand(cam: &Camera, n: Vec3, p: Vec3, paint: &[f32; fsc_core::PAINT_LEN], linear: bool, shading: Shading) -> Vec3 {
+    let t = cam.to_view(n.normalize_or(Vec3::Y));
+    let out = cam.to_view(Vec3::new(paint[3], paint[4], paint[5]).normalize_or(-cam.fwd));
+    let v = cam.to_view((cam.eye - p).normalize_or(-cam.fwd));
+    let c = Vec3::new(paint[0], paint[1], paint[2]).max(Vec3::ZERO);
+    let c = if linear { c } else { c.powf(2.2) };
+    // Roots sit under the other hair, so they are darker.
+    let deep = 0.55 + 0.45 * (paint[6] * 4.0).clamp(0.0, 1.0);
+    let mut col = crate::strands::lit(t, out, v, KEY.normalize(), c) * 1.25;
+    col += crate::strands::lit(t, out, v, FILL.normalize(), c) * 0.3;
+    col += c * (0.16 + 0.12 * (out.y * 0.5 + 0.5));
+    let col = col * deep;
+    match shading {
+        Shading::Pbr => {
+            let col = col * 2.2;
+            (col / (col + Vec3::ONE)).powf(1.0 / 2.2)
+        }
+        _ => col.powf(1.0 / 2.2),
+    }
+}
+
 fn shade(cam: &Camera, s: &Sample, objects: &[RenderObject], shading_in: Shading) -> Option<Vec3> {
     if s.object == u32::MAX {
         return None;
@@ -223,6 +255,10 @@ fn shade(cam: &Camera, s: &Sample, objects: &[RenderObject], shading_in: Shading
         }
         mask += o.mask.get(v).copied().unwrap_or(0.0) * w;
     }
+    if o.material.strand_points(o.mesh.vertex_count(), o.mesh.indices.len()).is_some() {
+        let c = shade_strand(cam, n, p, &paint, o.material.linear, shading_in);
+        return Some(c.lerp(c * Vec3::new(0.32, 0.34, 0.4), mask.clamp(0.0, 1.0) * 0.85));
+    }
     if o.material.smooth == Some(false) {
         n = face_normal(o.mesh, t[0], t[1], t[2]);
     }
@@ -243,7 +279,8 @@ fn shade(cam: &Camera, s: &Sample, objects: &[RenderObject], shading_in: Shading
     let albedo = if matches!(shading_in, Shading::Groups) && o.mesh.has_groups() {
         group_color(o.mesh.groups[s.triangle as usize])
     } else if painted {
-        Vec3::new(paint[0], paint[1], paint[2])
+        let c = [paint[0], paint[1], paint[2]];
+        Vec3::from(if matches!(shading, Shading::Matcap { .. }) { o.material.display_color(c) } else { c })
     } else if o.active {
         Vec3::new(0.86, 0.74, 0.66)
     } else {
@@ -339,7 +376,10 @@ pub fn render(objects: &[RenderObject], view: &View) -> Result<Rendered, String>
     let ss = view.supersample.clamp(1, 3);
     let (w, h) = (view.width * ss, view.height * ss);
     let cam = Camera::new(bounds, view.yaw, view.pitch, view.width as f32 / view.height as f32);
-    let project = |o: &RenderObject| -> Vec<[f32; 3]> { o.mesh.positions.iter().map(|&p| cam.project(Vec3::from(p), w as f32, h as f32)).collect() };
+    let turned = faced(objects, &cam, h, true);
+    let objects = with_faced(objects, &turned);
+    let objects = objects.as_slice();
+    let project =|o: &RenderObject| -> Vec<[f32; 3]> { o.mesh.positions.iter().map(|&p| cam.project(Vec3::from(p), w as f32, h as f32)).collect() };
     #[cfg(feature = "parallel")]
     let projected: Vec<Vec<[f32; 3]>> = objects.par_iter().map(project).collect();
     #[cfg(not(feature = "parallel"))]
@@ -599,6 +639,9 @@ pub fn path_trace_with(objects: &[RenderObject], view: &View, options: &PathOpti
         bounds = Aabb { min: Vec3::splat(-1.0), max: Vec3::splat(1.0) };
     }
     let cam = Camera::new(bounds, view.yaw, view.pitch, view.width as f32 / view.height as f32);
+    let turned = faced(objects, &cam, view.height * 2, false);
+    let objects = with_faced(objects, &turned);
+    let objects = objects.as_slice();
     let bvhs: Vec<fsc_core::Bvh> = objects.iter().map(|o| fsc_core::Bvh::build(o.mesh)).collect();
     let eps = bounds.extent().length().max(1e-3) * 1e-4;
     let hit = |p: Vec3, d: Vec3| -> Option<(usize, fsc_core::Hit)> {

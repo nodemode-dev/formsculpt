@@ -67,14 +67,14 @@ pub(crate) fn object(o: &Object) -> usize {
 /// A character's slider values and evaluated body (shared between steps that did not change it, so counted again).
 pub(crate) fn character(c: Option<&fsc_core::Character>) -> usize {
     c.map_or(0, |c| {
-        c.base.len() + c.layers.len() + c.face.len() + c.eyes.len() + c.parts.len() + c.sliders.keys().chain(c.pins.keys()).chain(c.blend.iter().flat_map(|d| d.sliders.keys())).map(|k| k.len() + size_of::<f32>()).sum::<usize>() + len(&c.body)
+        c.base.len() + c.layers.len() + c.face.len() + c.eyes.len() + c.parts.len() + c.pose.len() + c.data.len() + len(&c.open) + c.sliders.keys().chain(c.pins.keys()).chain(c.blend.iter().flat_map(|d| d.sliders.keys())).map(|k| k.len() + size_of::<f32>()).sum::<usize>() + len(&c.body)
     })
 }
 
 /// A rig's joints, pose, weights and rest positions (the weights and rest are shared between steps that did not change
 /// them, so this counts them more than once).
 pub(crate) fn rig(r: Option<&fsc_core::Rig>) -> usize {
-    r.map_or(0, |r| r.joints.iter().map(|j| j.name.len() + size_of::<fsc_core::RigJoint>()).sum::<usize>() + len(&r.pose) + len(&r.skin.offsets) + len(&r.skin.joints) + len(&r.skin.weights) + len(&r.rest))
+    r.map_or(0, |r| r.joints.iter().map(|j| j.name.len() + size_of::<fsc_core::RigJoint>()).sum::<usize>() + len(&r.pose) + len(&r.skin.offsets) + len(&r.skin.joints) + len(&r.skin.weights) + len(&r.rest) + len(&r.corrective))
 }
 
 pub(crate) fn vertex_edit(e: &VertexEdit) -> usize {

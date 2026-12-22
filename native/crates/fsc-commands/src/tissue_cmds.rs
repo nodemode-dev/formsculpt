@@ -164,7 +164,7 @@ pub(crate) fn add_toon_head(s: &mut Session, args: &Value) -> Result<Value, Comm
     let index = s.scene.index_of(id).expect("just added");
     let o = s.scene.get_mut(id).expect("just added");
     o.texture = Some(Texture { revision: o.revision + 1, ..tex });
-    o.material = Material { subsurface: 0.3, smooth: Some(true), ..Material::default() };
+    o.material = Material { subsurface: 0.3, smooth: Some(true), linear: true, ..Material::default() };
     o.revision += 1;
     let mut edits = vec![Edit::Add { id, index, parked: None }];
     let mut eyes: Vec<ObjectId> = Vec::new();
@@ -183,7 +183,7 @@ pub(crate) fn add_toon_head(s: &mut Session, args: &Value) -> Result<Value, Comm
             let _ = s.scene.set_parent(eid, Some(id));
             let eo = s.scene.get_mut(eid).expect("just added");
             eo.texture = Some(Texture { revision: eo.revision + 1, ..tex });
-            eo.material = Material { smooth: Some(true), ..Material::default() };
+            eo.material = Material { smooth: Some(true), linear: true, ..Material::default() };
             eo.revision += 1;
             eyes.push(eid);
             edits.push(Edit::Add { id: eid, index, parked: None });

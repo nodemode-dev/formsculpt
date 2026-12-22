@@ -99,6 +99,7 @@ pub(crate) fn get_texture(s: &mut Session, args: &Value) -> Result<Value, Comman
         Some(v) => v.as_u64().filter(|n| (1..=TEXTURE_MAX as u64).contains(n)).ok_or_else(|| bad(format!("size must be an integer from 1 to {TEXTURE_MAX}")))?.min(tex.size as u64) as usize,
     };
     let texels = tex.downsampled(size);
+    let texels = object.material.display_paint(&texels);
     let (pixels, glows) = match channel {
         "color" => (color_pixels(&texels), false),
         "roughness_metal" => (mr_pixels(&texels), false),
@@ -166,6 +167,7 @@ pub(crate) fn pick_paint(s: &mut Session, args: &Value) -> Result<Value, Command
         None if m.has_paint() => (std::array::from_fn(|c| (0..3).map(|k| m.paint[ids[k] as usize][c] * bary[k]).sum()), "vertex", None),
         None => (DEFAULT_PAINT, "vertex", None),
     };
+    let paint: Paint = object.material.display_paint(&[paint])[0];
     Ok(json!({
         "id": id, "hit": true, "source": source, "color": hex(&paint), "rgb": [paint[0], paint[1], paint[2]],
         "roughness": paint[3], "metalness": paint[4], "opacity": paint[5], "emissive": paint[6],
@@ -244,11 +246,12 @@ pub(crate) fn fill_texture(s: &mut Session, id: ObjectId, fill: Paint, channels:
 pub(crate) fn export_maps(o: &Object) -> Option<Maps> {
     let t = o.live_texture()?;
     let png = |px: &[[u8; 4]]| fsc_paint::png_rgba(t.size, px).ok();
-    let (glow, glows) = emissive_pixels(&t.texels);
+    let shown = o.material.display_paint(&t.texels);
+    let (glow, glows) = emissive_pixels(&shown);
     let baked = o.maps.as_ref();
     Some(Maps {
         size: t.size,
-        color_png: png(&color_pixels(&t.texels))?,
+        color_png: png(&color_pixels(&shown))?,
         mr_png: png(&mr_pixels(&t.texels))?,
         normal_png: baked.map(|b| b.normal_png.clone()).unwrap_or_default(),
         displacement_exr: baked.map(|b| b.displacement_exr.clone()).unwrap_or_default(),
