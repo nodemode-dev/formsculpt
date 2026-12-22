@@ -36,6 +36,9 @@ pub struct Bodies {
     pub(crate) settled: HashMap<ObjectId, Arc<Vec<[f32; 3]>>>,
     pub(crate) gnm: Option<Arc<crate::gnm_cmds::GnmKit>>,
     pub(crate) openings: Option<(String, Arc<crate::eye_cmds::Openings>)>,
+    /// Heads read for growing hair on, and the last groom, by what made them.
+    pub(crate) heads: HashMap<String, crate::parts_cmds::Groomed>,
+    pub(crate) groom: Option<(String, Arc<frg_groom::Groom>)>,
     pub(crate) poses: Option<Arc<frg_pose::PoseLibrary>>,
     pub(crate) ellie: HashMap<String, Arc<crate::ellie_cmds::Ellie>>,
     /// MHR's pose correctives: off when the engine starts, and on only once a person accepted the warning.
@@ -432,8 +435,10 @@ pub(crate) fn character_of(o: &Object) -> Result<&Character, CommandError> {
 /// Re-evaluates a character from new slider values: the new body plus what the person sculpted (the rest's
 /// difference from the old body), the skeleton moved to the new shape with the pose kept, as one undo step.
 pub(crate) fn reshape(s: &mut Session, id: ObjectId, label: &str, change: impl FnOnce(&mut Character)) -> Result<Value, CommandError> {
-    let mut next = character_of(s.scene.get(id).expect("checked"))?.clone();
+    let was = character_of(s.scene.get(id).expect("checked"))?.clone();
+    let mut next = was.clone();
     change(&mut next);
+    let face_only = Character { face: was.face.clone(), ..next.clone() } == was;
     let old_body = next.body.clone();
     let m = model(s, &next.base)?;
     let t = table(s)?;
@@ -465,7 +470,7 @@ pub(crate) fn reshape(s: &mut Session, id: ObjectId, label: &str, change: impl F
     o.revision += 1;
     s.scene.active = Some(id);
     let step = Edit::Character { label: label.to_string(), object: id, character: old_character, rig: old_rig, positions };
-    let step = crate::eye_cmds::with_eyes(s, id, step, true);
+    let step = crate::eye_cmds::with_eyes(s, id, step, if face_only { crate::parts_cmds::Moved::Face } else { crate::parts_cmds::Moved::Body });
     s.history.push(step);
     s.bodies.settled.remove(&id);
     crate::base_cmds::remember(s);
@@ -595,7 +600,7 @@ fn first_hair(base: &str) -> (&'static str, &'static str) {
     match base {
         "male" => ("side_part_taper", "straight"),
         "male_stylized" => ("undercut", "straight"),
-        "female_stylized" => ("bob_blunt", "soft_arch"),
+        "female_stylized" => ("pixie", "soft_arch"),
         "mpfb2" => ("textured_crop", "natural"),
         "gnm" => ("crew", "natural"),
         _ => ("shoulder_straight", "soft_arch"),
@@ -609,10 +614,10 @@ fn finish(s: &mut Session, id: ObjectId, base: &str, args: &Value) -> Result<(),
     }
     let (hair, brows) = first_hair(base);
     if have("groom") {
-        crate::parts_cmds::set_brows(s, &json!({"id": id, "style": brows}))?;
-        crate::parts_cmds::set_lashes(s, &json!({"id": id, "style": "natural"}))?;
         let style = args.get("hair").and_then(Value::as_str).unwrap_or(hair);
         crate::parts_cmds::set_hairstyle(s, &json!({"id": id, "style": style}))?;
+        crate::parts_cmds::set_brows(s, &json!({"id": id, "style": brows}))?;
+        crate::parts_cmds::set_lashes(s, &json!({"id": id, "style": "natural"}))?;
     }
     crate::look_cmds::first_look(s, id)
 }

@@ -188,6 +188,35 @@ struct Cage {
     place: Mat4,
 }
 
+/// The character's unsculpted skin where the character stands now (scene units), beside its rest: what a sculpt or an
+/// expression moved it from.
+pub(crate) fn plain(s: &mut Session, id: ObjectId) -> Option<(Vec<[f32; 3]>, Vec<[f32; 3]>)> {
+    let k = units(s);
+    let o = s.scene.get(id)?;
+    let rest = rest_of(o);
+    let body = o.character.as_deref()?.body.clone();
+    let metres = |list: &[[f32; 3]]| -> Vec<Vec3> { list.iter().map(|p| Vec3::from(*p) / k).collect() };
+    let place = placement(&metres(&body), &metres(&rest));
+    if place == Mat4::IDENTITY {
+        return Some((body.as_ref().clone(), rest));
+    }
+    Some((metres(&body).into_iter().map(|p| (place.transform_point3(p) * k).to_array()).collect(), rest))
+}
+
+/// Where the base's own frame stands in the scene, in metres.
+pub(crate) fn stands(s: &mut Session, id: ObjectId) -> Result<Mat4, CommandError> {
+    if s.scene.get(id).and_then(|o| o.character.as_deref()).is_some_and(|c| c.base == fsc_core::character::GNM) {
+        return crate::gnm_cmds::stands(s, id);
+    }
+    Ok(cage(s, id)?.place)
+}
+
+/// `cage` with the pack's own cage in place of the sculpted one.
+fn plain_cage(s: &mut Session, id: ObjectId) -> Result<Cage, CommandError> {
+    let c = cage(s, id)?;
+    Ok(Cage { sculpted: c.base.parts[0].positions.clone(), ..c })
+}
+
 fn cage(s: &mut Session, id: ObjectId) -> Result<Cage, CommandError> {
     let o = s.scene.get(id).ok_or_else(|| CommandError::new("not_found", format!("no object {id}")))?;
     let c = crate::character_cmds::character_of(o)?.clone();
@@ -222,6 +251,10 @@ pub(crate) fn joints_now(s: &mut Session, id: ObjectId) -> Result<Vec<RigJoint>,
 /// place turned them: the pack's own eyeballs, which its lids were made round.
 pub(crate) fn eyeballs(s: &mut Session, id: ObjectId) -> Result<([Vec3; 2], [f32; 2], Quat), CommandError> {
     let c = cage(s, id)?;
+    balls_of(s, &c)
+}
+
+fn balls_of(s: &mut Session, c: &Cage) -> Result<([Vec3; 2], [f32; 2], Quat), CommandError> {
     let k = units(s);
     let parts = c.base.followed(0, &c.sculpted).map_err(failed)?;
     let (grow, turn, _) = c.place.to_scale_rotation_translation();
@@ -487,21 +520,24 @@ pub(crate) struct Surface {
     pub head: Vec<bool>,
     pub origin: Vec3,
     pub size: f32,
+    /// The eyeballs' radius in metres.
+    pub eye: f32,
     pub place: Mat4,
 }
 
-/// The surface of a base mesh or GNM Character; None on a slider body, which frg-groom reads itself.
-pub(crate) fn surface(s: &mut Session, id: ObjectId) -> Result<Option<Surface>, CommandError> {
+/// The surface of a base mesh or GNM Character, as it is sculpted or, `bare`, as its base has it; None on a slider
+/// body, which frg-groom reads itself.
+pub(crate) fn surface(s: &mut Session, id: ObjectId, bare: bool) -> Result<Option<Surface>, CommandError> {
     let c = crate::character_cmds::character_of(s.scene.get(id).ok_or_else(|| CommandError::new("not_found", format!("no object {id}")))?)?.clone();
     if c.base == fsc_core::character::GNM {
-        return crate::gnm_cmds::surface(s, id).map(Some);
+        return crate::gnm_cmds::surface(s, id, bare).map(Some);
     }
     if c.mesh_base().is_none() {
         return Ok(None);
     }
-    let cg = cage(s, id)?;
+    let cg = if bare { plain_cage(s, id)? } else { cage(s, id)? };
     let k = units(s);
-    let (centres, radii, turn) = eyeballs(s, id)?;
+    let (centres, radii, turn) = balls_of(s, &cg)?;
     let part = &cg.base.parts[0];
     let positions: Vec<Vec3> = cg.sculpted.iter().map(|p| Vec3::from(*p)).collect();
     let triangles = triangulate(&part.sizes).into_iter().map(|t| t.map(|q| part.corners[q as usize])).collect();
@@ -520,7 +556,17 @@ pub(crate) fn surface(s: &mut Session, id: ObjectId) -> Result<Option<Surface>, 
     let head = share(&head_joints);
     let neck = share(&["neck", head_joints[0], head_joints[1], head_joints[2], head_joints[3]]);
     let origin = cg.base.joints(Some(&cg.sculpted)).map_err(failed)?.into_iter().find(|j| j.name == "head").map(|j| Vec3::from(j.position)).ok_or_else(|| failed("the base mesh has no head joint"))?;
-    Ok(Some(Surface { positions, triangles, marks, neck, head, origin, size: if stylized { STYLIZED_GROOM } else { 1.0 }, place: cg.place }))
+    Ok(Some(Surface { positions, triangles, marks, neck, head, origin, size: if stylized { STYLIZED_GROOM } else { 1.0 }, eye: radii[0] / k, place: cg.place }))
+}
+
+/// Values on a base mesh's cage spread onto the vertices of the level the character is at.
+pub(crate) fn spread(s: &mut Session, c: &Character, values: Vec<[f32; 3]>) -> Result<Vec<[f32; 3]>, CommandError> {
+    if c.level == 0 {
+        return Ok(values);
+    }
+    let b = of(s, c)?;
+    let map = Refined::new(&shell(&b.parts[0].at_level(0, &[]).map_err(failed)?), c.level);
+    Ok(map.spread(&values).into_iter().map(|v| v.map(|x| x as f32)).collect())
 }
 
 const FIELD_CELL: f32 = 0.004;

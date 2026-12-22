@@ -357,10 +357,24 @@ fn joints_of(rig: &Rig, clip: &ActorPose, k: f32, mirrored: bool) -> Vec<(usize,
         let m = partner(j);
         world[m] = flip * (posed[j] * still[j].inverse()) * flip * still[m];
     }
+    // Her ponytail hangs to one side with no partner on the other: it keeps the pose as it was made.
+    let lone = |j: usize| -> bool {
+        let mut at = Some(j);
+        while let Some(i) = at {
+            if partner(i) == i && still[i].w_axis.x.abs() > 0.004 * k {
+                return true;
+            }
+            at = rig.joints[i].parent.map(|p| p as usize);
+        }
+        false
+    };
     clip.joints
         .iter()
         .filter(|j| j.0 < still.len())
         .map(|j| {
+            if lone(j.0) {
+                return (j.0, over[j.0]);
+            }
             let m = partner(j.0);
             (m, Xform::from_matrix(rig.joints[m].parent.map_or(world[m], |p| world[p as usize].inverse() * world[m])))
         })

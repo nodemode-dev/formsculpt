@@ -181,6 +181,7 @@ pub(crate) fn change(s: &mut Session, id: ObjectId, label: &str, edit: impl FnOn
     if c.base != GNM {
         return Err(CommandError::new("not_gnm", format!("Character {id} is not a GNM head")));
     }
+    let was = c.clone();
     let mut st = state_of(&c);
     edit(&k, &mut st)?;
     st.identity = k.model.adult_identity(&st.identity);
@@ -195,7 +196,8 @@ pub(crate) fn change(s: &mut Session, id: ObjectId, label: &str, edit: impl FnOn
     edits.push(Edit::Character { label: String::new(), object: id, character: old, rig: o.rig.clone(), positions: Vec::new() });
     s.scene.active = Some(id);
     let step = Edit::Many { label: label.into(), edits };
-    let step = crate::eye_cmds::with_eyes(s, id, step, true);
+    let by = if st.identity == state_of(&was).identity { crate::parts_cmds::Moved::Face } else { crate::parts_cmds::Moved::Body };
+    let step = crate::eye_cmds::with_eyes(s, id, step, by);
     s.history.push(step);
     s.bodies.settled.remove(&id);
     crate::base_cmds::remember(s);
@@ -286,7 +288,7 @@ pub(crate) fn fit(s: &mut Session, id: ObjectId, marks: &frg_photofit::Landmarks
 /// has no marker sculpt or jaw edit: the brushes and the identity shape it.
 pub(crate) fn markers(s: &mut Session, id: ObjectId) -> Result<Value, CommandError> {
     let k = kit(s)?;
-    let f = surface(s, id)?;
+    let f = surface(s, id, false)?;
     let u = units(s);
     let st = state_of(character_of(s.scene.get(id).expect("checked"))?);
     let marks: Vec<Value> = k.face.face.landmarks.iter().filter_map(|l| Some(json!({"name": l.name, "position": (f.place.transform_point3(*f.marks.get(&l.name)?) * u).to_array()}))).collect();
@@ -345,15 +347,41 @@ pub(crate) fn mouth(s: &mut Session, id: ObjectId, m: &crate::parts_cmds::Mouth)
     Ok([(mesh(&k.mouth.upper), a), (mesh(&k.mouth.lower), b), (mesh(&k.mouth.tongue), t)])
 }
 
-/// The head as the groom and the look read it, with its sculpt.
-pub(crate) fn surface(s: &mut Session, id: ObjectId) -> Result<crate::base_cmds::Surface, CommandError> {
+/// Where the head stands in the scene, in metres.
+pub(crate) fn stands(s: &mut Session, id: ObjectId) -> Result<Mat4, CommandError> {
+    let k = kit(s)?;
+    let u = units(s);
+    let o = s.scene.get(id).expect("checked");
+    Ok(layer(&k, character_of(o)?, &o.mesh.positions, u).1)
+}
+
+/// The unsculpted head with a neutral face, where the character stands (scene units), beside what it is now.
+pub(crate) fn neutral(s: &mut Session, id: ObjectId) -> Result<(Vec<[f32; 3]>, Vec<[f32; 3]>), CommandError> {
+    let k = kit(s)?;
+    let u = units(s);
+    let o = s.scene.get(id).expect("checked");
+    let c = character_of(o)?.clone();
+    let now = o.mesh.positions.clone();
+    let (_, place) = layer(&k, &c, &now, u);
+    let ev = evaluate(&k, &State { expression: BTreeMap::new(), ..state_of(&c) })?;
+    let then = skin_at(&k, &ev.positions, 1.0).into_iter().map(|p| (place.transform_point3(Vec3::from(p)) * u).to_array()).collect();
+    Ok((then, now))
+}
+
+/// The head as the groom and the look read it, with its sculpt and expression or, `bare`, without either.
+pub(crate) fn surface(s: &mut Session, id: ObjectId, bare: bool) -> Result<crate::base_cmds::Surface, CommandError> {
     let k = kit(s)?;
     let u = units(s);
     let (centres, radii, turn) = eyeballs(s, id)?;
     let o = s.scene.get(id).expect("checked");
     let c = character_of(o)?.clone();
     let (offsets, place) = layer(&k, &c, &o.mesh.positions, u);
-    let positions: Vec<Vec3> = k.skin.iter().zip(c.body.iter()).map(|(v, b)| Vec3::from(*b) / u + offsets[*v as usize]).collect();
+    let positions: Vec<Vec3> = if bare {
+        let ev = evaluate(&k, &State { expression: BTreeMap::new(), ..state_of(&c) })?;
+        skin_at(&k, &ev.positions, 1.0).into_iter().map(Vec3::from).collect()
+    } else {
+        k.skin.iter().zip(c.body.iter()).map(|(v, b)| Vec3::from(*b) / u + offsets[*v as usize]).collect()
+    };
     let mut index: HashMap<u32, usize> = HashMap::with_capacity(k.skin.len());
     k.skin.iter().enumerate().for_each(|(i, v)| {
         index.insert(*v, i);
@@ -366,5 +394,5 @@ pub(crate) fn surface(s: &mut Session, id: ObjectId) -> Result<crate::base_cmds:
     let head = k.model.joint("head").ok_or_else(|| failed("GNM has no head joint"))?;
     let origin = Vec3::from(evaluate(&k, &state_of(&c))?.joints[head]);
     let n = positions.len();
-    Ok(crate::base_cmds::Surface { positions, triangles: k.triangles.clone(), marks, neck: vec![true; n], head: vec![true; n], origin, size: 1.0, place })
+    Ok(crate::base_cmds::Surface { positions, triangles: k.triangles.clone(), marks, neck: vec![true; n], head: vec![true; n], origin, size: 1.0, eye: radii[0] / u, place })
 }

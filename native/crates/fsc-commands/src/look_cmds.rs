@@ -95,7 +95,7 @@ fn canvas(s: &mut Session, id: ObjectId, c: &Character, joints: bool) -> Result<
     if c.base == fsc_core::character::ELLIE {
         return Err(CommandError::new("not_on_this_base", "Ellie keeps her own painted skin; paint on her with the brushes"));
     }
-    if let Some(f) = crate::base_cmds::surface(s, id)? {
+    if let Some(f) = crate::base_cmds::surface(s, id, false)? {
         let back = f.place.inverse();
         let o = s.scene.get(id).expect("checked");
         let at = |p: Vec3| back.transform_point3(p / k);
@@ -120,12 +120,17 @@ fn canvas(s: &mut Session, id: ObjectId, c: &Character, joints: bool) -> Result<
 /// The skin under a character's hair, darkened by its roots: a multiplier a vertex, or none with no hair.
 fn under_hair(s: &mut Session, id: ObjectId, cv: &Canvas, hair: &crate::parts_cmds::Hair) -> Option<Vec<[f32; 3]>> {
     let g = crate::parts_cmds::groomed_head(s, id).ok()?;
-    let groom = crate::parts_cmds::groom_of(hair, &g.head).ok()?;
-    let points: Vec<[f32; 3]> = match &cv.surface {
-        Some(f) => cv.body.iter().map(|p| (f.origin + (Vec3::from(*p) - f.origin) * f.size).to_array()).collect(),
-        None => cv.body.clone(),
-    };
-    Some(frg_groom::scalp_shade(&groom, &g.head, &points))
+    let groom = crate::parts_cmds::groom_on(s, hair, &g).ok()?;
+    let Some(f) = &cv.surface else { return Some(frg_groom::scalp_shade(&groom, &g.head, &cv.body)) };
+    // The hair is grown on the bare head, so the shade is read there, on the cage, and spread to the finer levels.
+    let bare = crate::base_cmds::surface(s, id, true).ok()??;
+    let points: Vec<[f32; 3]> = bare.positions.iter().map(|p| (f.origin + (*p - f.origin) * f.size).to_array()).collect();
+    let shade = frg_groom::scalp_shade(&groom, &g.head, &points);
+    let c = character_of(s.scene.get(id)?).ok()?.clone();
+    if c.mesh_base().is_none() {
+        return Some(shade);
+    }
+    crate::base_cmds::spread(s, &c, shade).ok()
 }
 
 /// The character's paint made again from its look, lips and makeup, with the skin's subsurface on its material:

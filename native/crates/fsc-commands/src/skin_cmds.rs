@@ -155,7 +155,7 @@ pub(crate) fn rig_state(o: &Object) -> Value {
 /// Puts a changed rig on the object as one undo step. With `shown`, the mesh takes those positions too.
 fn commit(s: &mut Session, id: ObjectId, label: &str, rig: Option<Rig>, shown: Option<Vec<[f32; 3]>>) -> Value {
     let step = swap(s, id, label, rig, shown);
-    let step = crate::eye_cmds::with_eyes(s, id, step, false);
+    let step = crate::eye_cmds::with_eyes(s, id, step, crate::parts_cmds::Moved::Pose);
     let o = s.scene.get(id).expect("checked");
     let reply = json!({"object": summary(o), "rig": rig_state(o)});
     s.scene.active = Some(id);

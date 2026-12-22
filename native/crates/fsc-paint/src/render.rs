@@ -152,10 +152,21 @@ struct Sample {
 
 const EMPTY: Sample = Sample { depth: f32::INFINITY, object: u32::MAX, triangle: 0, bary: [0.0; 3] };
 
+/// A fixed number from 0 to 1 for a pixel and a triangle.
+fn speckle(x: u32, y: u32, t: u32) -> f32 {
+    let mut h = x.wrapping_mul(0x9E37_79B1) ^ y.wrapping_mul(0x85EB_CA77) ^ (t / 2).wrapping_mul(0xC2B2_AE3D);
+    h ^= h >> 15;
+    h = h.wrapping_mul(0x2C1B_3C6D);
+    h ^= h >> 13;
+    (h >> 8) as f32 / (1u32 << 24) as f32
+}
+
 fn raster_band(band: &mut [Sample], y0: usize, w: usize, projected: &[Vec<[f32; 3]>], objects: &[RenderObject]) {
     let y1 = y0 + band.len() / w;
     for (oi, (o, pts)) in objects.iter().zip(projected).enumerate() {
         let hid = o.mesh.has_hidden();
+        // `strands::facing` keeps each strand point's coverage in its mesh's UVs, one a vertex.
+        let cover = Some(&o.mesh.uvs).filter(|u| u.len() == o.mesh.vertex_count() && o.material.strands > 0);
         for (ti, t) in o.mesh.indices.as_chunks::<3>().0.iter().enumerate() {
             if hid && o.mesh.hidden[ti] {
                 continue;
@@ -192,6 +203,13 @@ fn raster_band(band: &mut [Sample], y0: usize, w: usize, projected: &[Vec<[f32; 
                     let depth = 1.0 / iz;
                     let s = &mut band[row + x];
                     if depth < s.depth {
+                        if let Some(c) = cover {
+                            // A strand thinner than the subpixel it is drawn in covers its share of them.
+                            let share = w0 * c[t[0] as usize][0] + w1 * c[t[1] as usize][0] + w2 * c[t[2] as usize][0];
+                            if share < 1.0 && share <= speckle(x as u32, y as u32, ti as u32) {
+                                continue;
+                            }
+                        }
                         let k = depth;
                         *s = Sample { depth, object: oi as u32, triangle: ti as u32, bary: [w0 * iza * k, w1 * izb * k, w2 * izc * k] };
                     }

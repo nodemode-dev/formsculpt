@@ -427,6 +427,25 @@ fn accessor_as(doc: &Value, buffers: &[Vec<u8>], a: &Value) -> Result<Vec<f64>, 
         Some(5121) => (1, |b| b[0] as f64),
         _ => return Err("an accessor component type is not supported".into()),
     };
+    // A sparse accessor is another one (or zeros) with some elements replaced, as shape targets are often kept.
+    if let Some(sparse) = a.get("sparse").filter(|s| s.is_object()) {
+        let mut whole = a.clone();
+        if let Some(m) = whole.as_object_mut() {
+            m.remove("sparse");
+        }
+        if count.saturating_mul(comps) > 1 << 28 {
+            return Err("a sparse accessor is too large".into());
+        }
+        let mut out = if a["bufferView"].is_u64() { accessor_as(doc, buffers, &whole)? } else { vec![0.0; count * comps] };
+        let part = |v: &Value, kind: &Value, component: &Value| json!({"count": sparse["count"], "type": kind, "componentType": component, "bufferView": v["bufferView"], "byteOffset": v["byteOffset"]});
+        let at = accessor_as(doc, buffers, &part(&sparse["indices"], &json!("SCALAR"), &sparse["indices"]["componentType"]))?;
+        let values = accessor_as(doc, buffers, &part(&sparse["values"], &a["type"], &a["componentType"]))?;
+        for (i, v) in at.iter().zip(values.chunks_exact(comps)) {
+            let to = (*i as usize).saturating_mul(comps);
+            out.get_mut(to..to.saturating_add(comps)).ok_or("a sparse accessor writes past its end")?.copy_from_slice(v);
+        }
+        return Ok(out);
+    }
     let Some(view_index) = a["bufferView"].as_u64() else { return Err("an accessor keeps its data outside the buffers (sparse or compressed, such as Draco), which is not read".into()) };
     let view = &doc["bufferViews"][view_index as usize];
     let buf = buffers.get(view["buffer"].as_u64().unwrap_or(0) as usize).ok_or("a view points at a missing buffer")?;

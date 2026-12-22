@@ -22,6 +22,8 @@ uniform float uOrtho;
 // aStrand its tangent and signed half width, and this one pixel's size at distance 1 (at any distance in a
 // parallel view). Each is drawn as a line that faces the viewer and never gets thinner than a pixel.
 uniform float uStrand;
+// The share of the drawn width a strand thinner than a pixel really fills.
+out float vCover;
 out vec3 vTan;
 out float vReach;
 out float vHeat;
@@ -45,6 +47,7 @@ void main() {
   vViewPos = (uView * world).xyz;
   vWorld = world.xyz;
   vTan = vec3(0.0);
+  vCover = 1.0;
   if (uStrand > 0.0) {
     vTan = normalize(mat3(uView) * mat3(uModel) * aStrand.xyz);
     vec3 to = uOrtho > 0.5 ? vec3(0.0, 0.0, 1.0) : normalize(-vViewPos);
@@ -52,7 +55,9 @@ void main() {
     float l = length(side);
     side = l > 1e-4 ? side / l : vec3(1.0, 0.0, 0.0);
     float pixel = uStrand * (uOrtho > 0.5 ? 1.0 : length(vViewPos));
-    vViewPos += side * sign(aStrand.w) * max(abs(aStrand.w) * length(uModel[0].xyz), 0.5 * pixel);
+    float half_ = abs(aStrand.w) * length(uModel[0].xyz);
+    vCover = min(half_ / max(0.5 * pixel, 1e-9), 1.0);
+    vViewPos += side * sign(aStrand.w) * max(half_, 0.5 * pixel);
     vWorld = transpose(mat3(uView)) * (vViewPos - uView[3].xyz);
     world = vec4(vWorld, 1.0);
   }
@@ -117,6 +122,10 @@ in vec3 vNrm;
 in vec3 vViewPos;
 in vec3 vWorld;
 in vec3 vTan;
+in float vCover;
+// 1 while the strands' coverage goes to the multisampled framebuffer through alpha; drawing offscreen for the post
+// effects there is none, and a pattern leaves out their share instead.
+uniform float uCoverOut;
 uniform float uStrand;
 // 1 when the object keeps its paint in linear light: the matcaps then show it encoded for the display, and its
 // texture, which arrives encoded, is decoded for lit shading. Other paint is used as it is kept, as it always was.
@@ -338,6 +347,7 @@ void main() {
   float opacity = uPainted > 0.5 ? (uChecker > 1.5 ? texture(uPaintTex, vCol.xy).a : vFx.x) : 1.0;
   // A dithered material leaves out the same pattern by its own opacity, on top of painted opacity.
   if (uBlend > 0.5 && uBlend < 1.5) opacity *= uOpacity;
+  if (uStrand > 0.0 && uCoverOut < 0.5) opacity *= vCover;
   if (opacity < 0.999) {
     float gate = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     if (opacity <= gate) discard;
@@ -478,6 +488,7 @@ void main() {
   // With screen-space reflections on (drawing offscreen, never in X-ray), alpha carries the reflectivity instead; an
   // additive surface adds none.
   float a = uReflectOut > 0.5 ? (uBlend > 1.5 ? 0.0 : reflectivity) : uAlpha;
+  if (uStrand > 0.0 && uCoverOut > 0.5) a = vCover;
   outColor = vec4(col * uDim * (uBlend > 1.5 ? uOpacity : 1.0), a);
 }`;
 
@@ -1510,6 +1521,7 @@ export class GlRenderer {
     const heatAt = gl.getUniformLocation(this.meshProgram, 'uHeatOn');
     const linearAt = gl.getUniformLocation(this.meshProgram, 'uLinear');
     const strandAt = gl.getUniformLocation(this.meshProgram, 'uStrand');
+    const coverAt = gl.getUniformLocation(this.meshProgram, 'uCoverOut');
     gl.uniform1f(strandAt, 0);
     // One pixel's size at distance 1, or anywhere in a parallel view, from the projection's vertical scale.
     const pixel = 2 / (Math.max(1, height) * camera.projection()[5]);
@@ -1581,9 +1593,13 @@ export class GlRenderer {
       gl.uniform1f(painted, m.paintBuf ? 1 : 0);
       const strand = mat?.strands ? this.strands(m, mat.strands) : null;
       if (strand) {
+        const cover = !post && !this.xray;
         gl.uniform1f(strandAt, pixel);
+        gl.uniform1f(coverAt, cover ? 1 : 0);
+        if (cover) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
         gl.bindVertexArray(strand.vao);
         gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_INT, 0);
+        if (cover) gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
         gl.uniform1f(strandAt, 0);
         continue;
       }

@@ -23,7 +23,9 @@ fn line(mesh: &Mesh, first: usize, n: usize) -> Line {
     Line { half: across.iter().map(|a| a.length() * 0.5).collect(), at, tangent, out }
 }
 
-/// The strands of `mesh` (`points` a strand) turned to `eye`, each point at least `pixel` times its distance wide.
+/// The strands of `mesh` (`points` a strand) turned to `eye`, each point at least `pixel` times its distance wide. Where
+/// that is wider than the strand, the share of it the strand fills goes into the opacity and, one a vertex, the UVs, so
+/// tips and far hair fade instead of ending in a hard line.
 /// `shading` puts what `shade` reads into the result (the tangent as the normal, the outward side in paint 3 to 5 and
 /// the place along the strand in paint 6); without it the result is an ordinary surface facing the eye.
 pub(crate) fn facing(mesh: &Mesh, points: usize, eye: Vec3, pixel: f32, shading: bool) -> Mesh {
@@ -36,11 +38,15 @@ pub(crate) fn facing(mesh: &Mesh, points: usize, eye: Vec3, pixel: f32, shading:
         for j in 0..points {
             let to = eye - l.at[j];
             let side = l.tangent[j].cross(to).normalize_or(Vec3::X);
-            let half = l.half[j].max(0.5 * pixel * to.length());
+            let least = 0.5 * pixel * to.length();
+            let half = l.half[j].max(least);
+            let share = if least > 0.0 { (l.half[j] / least).min(1.0) } else { 1.0 };
             let front = side.cross(l.tangent[j]).normalize_or(Vec3::Z);
             let n = (l.out[j] * 0.75 + front * 0.45).normalize_or(front);
             for (k, s) in [(0, -1.0f32), (1, 1.0)] {
-                let own = mesh.paint.get(first + 2 * j + k).copied().unwrap_or(fsc_core::DEFAULT_PAINT);
+                let mut own = mesh.paint.get(first + 2 * j + k).copied().unwrap_or(fsc_core::DEFAULT_PAINT);
+                out.uvs.push([share, 0.0]);
+                own[5] *= share;
                 out.positions.push((l.at[j] + side * (half * s)).to_array());
                 if shading {
                     out.normals.push(l.tangent[j].to_array());
