@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use fsc_core::{Mesh, Rig, Xform};
 use serde_json::Value;
 
-use crate::gltf::{accessor, buffer_bytes, skin_rig, split_glb};
+use crate::gltf::{accessor_with_sparse, buffer_bytes, skin_rig, split_glb};
 
 /// One primitive's surface: the corners it covers in its mesh, its flat colour (linear) with roughness and metalness,
 /// and its base colour picture as PNG bytes.
@@ -60,7 +60,7 @@ fn number(v: &Value, or: f64) -> f32 {
 pub fn read_actor(bytes: &[u8]) -> Result<Actor, String> {
     let (doc, bin) = split_glb(bytes)?;
     let buffers = buffer_bytes(&doc, bin, &|uri: &str| Err(format!("the character refers to an outside file ({uri})")))?;
-    let read = |i: &Value| -> Result<Vec<f64>, String> { accessor(&doc, &buffers, i.as_u64().ok_or("an accessor is missing")? as usize) };
+    let read = |i: &Value| -> Result<Vec<f64>, String> { accessor_with_sparse(&doc, &buffers, i.as_u64().ok_or("an accessor is missing")? as usize) };
     let empty = Vec::new();
     let nodes = doc["nodes"].as_array().unwrap_or(&empty);
     let mut parts: Vec<ActorPart> = Vec::new();

@@ -1458,7 +1458,7 @@ A blend keeps each donor's slider values as they were when it was taken (with it
 1. Brows and lashes with no colour of their own take the hair's, a little darker, and their ends thin out. One black for everybody, cut off square, read as painted on.
 2. The lash finder expects eyes of an adult's size with a lid made of outward skin only. Blender Studio's and GNM's lids are bowed and carry an inner lining, so the finder gets a copy of the head without either, and lashes start on the margin of every base.
 3. The head a groom grows on is the bare neutral one, read once and kept by its key: reading it is most of the time a style takes, and strands then ride the skin to the sculpt and the face shown.
-4. `face_box` is what the window frames for a new character. The whole body puts the face, where the work starts, at a few pixels.
+4. `face_box` is what the window frames for a new character. The whole body puts the face, where the work starts, at a few pixels. The box is measured in eye distances, which are large on the stylized heads, so it is smaller and higher for them, down to the neck. The stylized female starts with long hair, because with short hair she read younger than she is meant to.
 
 ### Cargo.toml, form3d.json · form3d 0.17.1, then 0.17.2
 - refers-to: native/Cargo.toml; native/form3d.json; native/crates/fsc-commands/src/look_cmds.rs :: anchors
