@@ -2154,7 +2154,10 @@ class SceneView {
       // Under the preview the revision stays behind, so the refresh fetches the smoothed result; after a topology
       // stroke too, since the engine renumbers the mesh when the stroke ends.
       // A weight stroke moves a posed mesh through the rig, so its new positions are fetched.
-      if (r && !this.smoothPreview && !r.topology && !r.weights) this.viewport.renderer.setRevision(r.id, r.revision);
+      // So does a GNM head held back to adult proportions.
+      const held = r?.held !== undefined && r.held !== null;
+      if (r && !this.smoothPreview && !r.topology && !r.weights && !held) this.viewport.renderer.setRevision(r.id, r.revision);
+      if (held) this.note(t('Held to adult proportions'));
       if (r?.no_active_layer) this.note(t('Layer reset needs an active sculpt layer'));
       void this.refresh();
     };
@@ -6357,7 +6360,7 @@ class SceneView {
     let restyled = false;
     for (const o of next.objects) {
       const m = o.material;
-      restyled = this.viewport.renderer.setMaterial(o.id, m ? { subsurface: m.subsurface, subsurfaceColor: m.subsurface_color, subsurfaceRadius: m.subsurface_radius, transmission: m.transmission, ior: m.ior, blend: m.blend ?? 'opaque', opacity: m.opacity ?? 1 } : null) || restyled;
+      restyled = this.viewport.renderer.setMaterial(o.id, m ? { subsurface: m.subsurface, subsurfaceColor: m.subsurface_color, subsurfaceRadius: m.subsurface_radius, transmission: m.transmission, ior: m.ior, blend: m.blend ?? 'opaque', opacity: m.opacity ?? 1, linear: m.linear ?? false, strands: m.strands ?? 0 } : null) || restyled;
       restyled = this.viewport.renderer.setSmooth(o.id, m?.smooth_shading ?? 'auto') || restyled;
     }
     if (active?.material) {

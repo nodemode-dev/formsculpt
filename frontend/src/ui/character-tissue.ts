@@ -58,7 +58,7 @@ export interface TissueHost {
 }
 
 interface PhotoFit {
-  photo: { faces: number; markers: number; error_before_px: number; error_after_px: number };
+  photo: { faces: number; markers: number; error_before_px: number; error_after_px: number; calibration?: { state: string; reason?: string } };
 }
 
 /** The Photo and tissue rows of the Character section: fit the face to a photo, contract face muscles, settle the
@@ -113,6 +113,7 @@ export class TissuePanel {
     this.amount.addEventListener('change', () => this.send('set_face_muscles', { activations: { [this.muscle.value]: Number(this.amount.value) / 100 } }));
     amountRow.append(el('span', '', LABELS[1][1]), this.amount, this.amountValue);
     this.nodes.push(amountRow);
+    this.muscleRows.push(row, amountRow);
     this.status = el('p', 'panel-note calm char-status', '');
     this.nodes.push(this.status);
     // The muscle names are composed in the language shown, so a new language lists them again.
@@ -167,7 +168,9 @@ export class TissuePanel {
       const reply = await dispatch<PhotoFit>('fit_photo', { id: o.id, png_base64: btoa(bin) });
       if (reply.ok) {
         const p = reply.result.photo;
-        setText(this.status, t('Face fitted to the photo: {markers} markers, off by {before} px before and {after} px after').replace('{markers}', String(p.markers)).replace('{before}', p.error_before_px.toFixed(1)).replace('{after}', p.error_after_px.toFixed(1)));
+        const fitted = t('A starting point from the photo, not a likeness: {markers} markers, off by {before} px before and {after} px after').replace('{markers}', String(p.markers)).replace('{before}', p.error_before_px.toFixed(1)).replace('{after}', p.error_after_px.toFixed(1));
+        const refused = p.calibration?.state === 'refused' ? ` ${t('The landmark calibration was not used')} (${p.calibration.reason ?? ''})` : '';
+        setText(this.status, fitted + refused);
       } else if (reply.error.code === 'no_face_found') {
         setText(this.status, t('No face was found in the photo; use a clear front view of a neutral face'));
       } else {
@@ -178,6 +181,18 @@ export class TissuePanel {
       this.busy = false;
     }
   }
+
+  /** Leaves out what the character's base cannot do: a photo fit needs a face of the sliders' bodies or GNM's, tissue
+   * and muscles a slider body. */
+  offer(photo: boolean, sliders: boolean): void {
+    for (const key of ['photo', 'vision']) this.buttons.get(key)!.classList.toggle('char-off', !photo);
+    for (const key of ['tissue', 'anatomy']) this.buttons.get(key)!.classList.toggle('char-off', !sliders);
+    for (const n of this.muscleRows) n.classList.toggle('char-off', !sliders);
+    this.muscular = sliders;
+  }
+
+  private readonly muscleRows: HTMLElement[] = [];
+  private muscular = true;
 
   private paintAmount(): void {
     const v = String(Math.round((this.activations[this.muscle.value] ?? 0) * 100));
@@ -196,7 +211,7 @@ export class TissuePanel {
     this.buttons.get('anatomy')!.disabled = this.packs.anatomy !== false;
     this.buttons.get('photo')!.disabled = !on || !this.packs.vision;
     this.buttons.get('tissue')!.disabled = !on;
-    const key = on && o && this.packs.anatomy ? `${o.id}:${o.revision}` : '';
+    const key = on && o && this.packs.anatomy && this.muscular ? `${o.id}:${o.revision}` : '';
     if (key !== this.musclesFor) {
       this.musclesFor = key;
       let names: string[] = [];

@@ -13,9 +13,16 @@ layout(location=4) in vec2 aMat;
 layout(location=5) in vec2 aFx;
 layout(location=6) in float aReach;
 layout(location=7) in float aHeat;
+layout(location=8) in vec4 aStrand;
 uniform mat4 uViewProj;
 uniform mat4 uView;
 uniform mat4 uModel;
+uniform float uOrtho;
+// Above 0 the mesh is strands (hair, brows, lashes): aPos is a point of one, aNrm the side of the head it lies on,
+// aStrand its tangent and signed half width, and this one pixel's size at distance 1 (at any distance in a
+// parallel view). Each is drawn as a line that faces the viewer and never gets thinner than a pixel.
+uniform float uStrand;
+out vec3 vTan;
 out float vReach;
 out float vHeat;
 out vec3 vNrm;
@@ -37,6 +44,18 @@ void main() {
   vNrm = mat3(uView) * (transpose(inverse(mat3(uModel))) * aNrm);
   vViewPos = (uView * world).xyz;
   vWorld = world.xyz;
+  vTan = vec3(0.0);
+  if (uStrand > 0.0) {
+    vTan = normalize(mat3(uView) * mat3(uModel) * aStrand.xyz);
+    vec3 to = uOrtho > 0.5 ? vec3(0.0, 0.0, 1.0) : normalize(-vViewPos);
+    vec3 side = cross(vTan, to);
+    float l = length(side);
+    side = l > 1e-4 ? side / l : vec3(1.0, 0.0, 0.0);
+    float pixel = uStrand * (uOrtho > 0.5 ? 1.0 : length(vViewPos));
+    vViewPos += side * sign(aStrand.w) * max(abs(aStrand.w) * length(uModel[0].xyz), 0.5 * pixel);
+    vWorld = transpose(mat3(uView)) * (vViewPos - uView[3].xyz);
+    world = vec4(vWorld, 1.0);
+  }
   gl_Position = uViewProj * world;
 }`;
 
@@ -97,6 +116,13 @@ precision highp float;
 in vec3 vNrm;
 in vec3 vViewPos;
 in vec3 vWorld;
+in vec3 vTan;
+uniform float uStrand;
+// 1 when the object keeps its paint in linear light: the matcaps then show it encoded for the display, and its
+// texture, which arrives encoded, is decoded for lit shading. Other paint is used as it is kept, as it always was.
+uniform float uLinear;
+vec3 encoded(vec3 c) { return mix(1.055 * pow(max(c, vec3(0.0031308)), vec3(1.0 / 2.4)) - 0.055, c * 12.92, lessThanEqual(c, vec3(0.0031308))); }
+vec3 decoded(vec3 c) { return mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, lessThanEqual(c, vec3(0.04045))); }
 uniform vec3 uKeyDir;
 uniform vec3 uKeyColor;
 uniform float uShadowOn;
@@ -291,6 +317,20 @@ vec3 light(vec3 n, vec3 v, vec3 l, vec3 radiance, vec3 albedo, float rough, floa
   vec3 kd = (1.0 - f) * (1.0 - metal);
   return (kd * albedo / PI + spec) * radiance * ndl;
 }
+// One light on a strand, as the engine's fsc-paint strands.rs shades it: the diffuse part wraps with the side of the
+// head it lies on, and two highlights sit either side of the mirror cone, white at the surface and the hair's own
+// colour after a pass through it (Kajiya and Kay 1989; Marschner and others 2003).
+vec3 strandLight(vec3 t, vec3 o, vec3 v, vec3 l, vec3 color) {
+  float tl = clamp(dot(t, l), -1.0, 1.0);
+  float wrap = pow(clamp(0.5 + 0.5 * dot(o, l), 0.0, 1.0), 1.3);
+  vec3 h = normalize(l + v + vec3(1e-5));
+  float a = dot(normalize(t + o * 0.12), h);
+  float b = dot(normalize(t - o * 0.16), h);
+  float most = max(max(color.r, color.g), max(color.b, 1e-3));
+  float first = pow(max(1.0 - a * a, 0.0), 60.0);
+  float second = pow(max(1.0 - b * b, 0.0), 18.0);
+  return color * sqrt(max(1.0 - tl * tl, 0.0)) * wrap + (vec3(0.045) * first + color / most * 0.11 * sqrt(most) * second) * wrap;
+}
 void main() {
   // Painted opacity draws as a screen-door: a fixed noise per pixel decides which fragments stay, so see-through
   // parts need no sorting and keep writing depth where they are drawn.
@@ -302,12 +342,17 @@ void main() {
     float gate = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     if (opacity <= gate) discard;
   }
-  vec3 n = uFlat > 0.5 ? normalize(cross(dFdx(vViewPos), dFdy(vViewPos))) : normalize(vNrm);
+  bool strand = uStrand > 0.0;
+  vec3 n = uFlat > 0.5 && !strand ? normalize(cross(dFdx(vViewPos), dFdy(vViewPos))) : normalize(vNrm);
   vec3 v = uOrtho > 0.5 ? vec3(0.0, 0.0, 1.0) : normalize(-vViewPos);
+  vec3 tangent = strand ? normalize(vTan) : vec3(0.0);
+  vec3 outward = n;
+  if (strand) n = normalize(outward * 0.75 + normalize(v - tangent * dot(v, tangent) + vec3(1e-5)) * 0.45);
   if (dot(n, v) < 0.0) n = -n;
-  vec3 albedo = uPainted > 0.5 ? vCol : uBase;
+  vec3 albedo = uPainted > 0.5 ? (uLinear > 0.5 && uLit < 0.5 && uChecker < 0.5 ? encoded(vCol) : vCol) : uBase;
   if (uChecker > 1.5) {
     albedo = texture(uPaintTex, vCol.xy).rgb;
+    if (uLinear > 0.5 && uLit > 0.5) albedo = decoded(albedo);
   } else if (uChecker > 0.5) {
     vec2 cell = floor(fract(vCol.xy) * 16.0);
     albedo = mod(cell.x + cell.y, 2.0) < 0.5 ? vec3(0.86, 0.86, 0.84) : vec3(0.18, 0.2, 0.24);
@@ -317,7 +362,20 @@ void main() {
   }
   vec3 col;
   float reflectivity = 0.0;
-  if (uLit > 0.5) {
+  if (uLit > 0.5 && strand) {
+    col = strandLight(tangent, outward, v, uKeyDir, albedo) * uKeyColor * keyShadow();
+    for (int i = 0; i < 3; i++) if (i < uExtraCount) {
+      float reach;
+      vec3 l = extraLight(i, vViewPos, reach);
+      if (reach > 0.0) col += strandLight(tangent, outward, v, l, albedo) * uExtraColor[i] * reach;
+    }
+    col += strandLight(tangent, outward, v, normalize(vec3(0.6, 0.1, 0.5)), albedo) * vec3(0.55, 0.62, 0.75);
+    col += strandLight(tangent, outward, v, normalize(vec3(0.0, 0.35, -1.0)), albedo) * 0.9;
+    col *= uLightScale / PI;
+    vec3 around = uEnvOn > 0.5 ? envAt(transpose(mat3(uView)) * outward, uEnvMaxLod - 1.0) : mix(vec3(0.16, 0.15, 0.14), vec3(0.42, 0.45, 0.5), outward.y * 0.5 + 0.5);
+    col += around * albedo;
+    col = tonemap(col * uExposure);
+  } else if (uLit > 0.5) {
     float rough = clamp(vMat.x, 0.05, 1.0);
     float metal = clamp(vMat.y, 0.0, 1.0);
     if (uChecker > 1.5 && uPaintMrOn > 0.5) {
@@ -406,7 +464,7 @@ void main() {
     col = pow(col, vec3(1.0 / 1.1));
   }
   // Emissive paint glows in its own colour whatever the light or matcap.
-  if (uPainted > 0.5 && vFx.y > 0.0) col = mix(col, pow(albedo, vec3(1.0 / 2.2)) * 1.15, clamp(vFx.y, 0.0, 1.0));
+  if (uPainted > 0.5 && vFx.y > 0.0) col = mix(col, (uLinear > 0.5 && uLit < 0.5 ? albedo : pow(albedo, vec3(1.0 / 2.2))) * 1.15, clamp(vFx.y, 0.0, 1.0));
   col = mix(col, col * vec3(0.32, 0.34, 0.4), clamp(vMask, 0.0, 1.0) * 0.85);
   // The weight heat view: the picked joint's weight from deep blue (none) through green and yellow to red (all),
   // over the shading so the form still reads.
@@ -470,6 +528,8 @@ interface GpuMesh {
   /** Each vertex's corners in `drawn` (`list[start[v]..start[v + 1]]`), built the first time a stroke changes a mesh
    * shown through a de-indexed copy; cleared when a topology delta replaces `drawn`. */
   cornersOf: { start: Uint32Array; list: Uint32Array } | null;
+  /** A strand mesh's points as the strand drawing reads them, and what they were built from. */
+  strand: { vao: WebGLVertexArrayObject; bufs: WebGLBuffer[]; points: number; edits: number } | null;
   /** Which upload this is, and how many updates and deltas it took since: what the shadow map was drawn from. */
   serial: number;
   edits: number;
@@ -702,7 +762,7 @@ export class GlRenderer {
         if (x > hi[c]) hi[c] = x;
       }
     }
-    const gpu: GpuMesh = { vao, buffers: paintBuf ? [pos, nrm, idx, msk, paintBuf] : [pos, nrm, idx, msk], count: drawn.length, revision: mesh.revision, cpu, paintBuf, drawn, drawnTris, expanded: null, checker: null, paintTexture, paintMr, lo, hi, lines: null, vroom: cpu.mask.length, troom: drawn.length / 3, dirty: null, cornersOf: null, serial: ++this.uploads, edits: 0 };
+    const gpu: GpuMesh = { vao, buffers: paintBuf ? [pos, nrm, idx, msk, paintBuf] : [pos, nrm, idx, msk], count: drawn.length, revision: mesh.revision, cpu, paintBuf, drawn, drawnTris, expanded: null, checker: null, paintTexture, paintMr, lo, hi, lines: null, vroom: cpu.mask.length, troom: drawn.length / 3, dirty: null, cornersOf: null, strand: null, serial: ++this.uploads, edits: 0 };
     this.meshes.set(mesh.id, gpu);
     if (this.showGroups && groups) gpu.expanded = this.expand(gpu);
   }
@@ -948,6 +1008,72 @@ export class GlRenderer {
     return was !== on;
   }
 
+  /** The strand drawing's buffers for a mesh of flat ribbons (two vertices a point, `points` a strand), built again
+   * after a stroke; null once the mesh is no longer whole strands. */
+  private strands(m: GpuMesh, points: number): GpuMesh['strand'] {
+    const n = m.cpu.mask.length;
+    if (points < 2 || n === 0 || n % (2 * points) !== 0 || m.cpu.indices.length !== (n / (2 * points)) * (points - 1) * 6) return null;
+    if (m.strand && m.strand.points === points && m.strand.edits === m.edits) return m.strand;
+    const p = m.cpu.positions;
+    const center = new Float32Array(n * 3);
+    const outward = new Float32Array(n * 3);
+    const along = new Float32Array(n * 4);
+    const mid = (v: number, c: number): number => (p[v * 3 + c] + p[v * 3 + 3 + c]) * 0.5;
+    for (let first = 0; first < n; first += 2 * points) {
+      for (let j = 0; j < points; j++) {
+        const v = first + 2 * j;
+        const a = first + 2 * Math.max(0, j - 1);
+        const b = first + 2 * Math.min(points - 1, j + 1);
+        let [tx, ty, tz] = [mid(b, 0) - mid(a, 0), mid(b, 1) - mid(a, 1), mid(b, 2) - mid(a, 2)];
+        const tl = Math.hypot(tx, ty, tz);
+        if (tl > 0) [tx, ty, tz] = [tx / tl, ty / tl, tz / tl];
+        else [tx, ty, tz] = [0, 1, 0];
+        const [sx, sy, sz] = [p[v * 3 + 3] - p[v * 3], p[v * 3 + 4] - p[v * 3 + 1], p[v * 3 + 5] - p[v * 3 + 2]];
+        let [ox, oy, oz] = [sy * tz - sz * ty, sz * tx - sx * tz, sx * ty - sy * tx];
+        const ol = Math.hypot(ox, oy, oz);
+        if (ol > 0) [ox, oy, oz] = [ox / ol, oy / ol, oz / ol];
+        else [ox, oy, oz] = [0, 0, 1];
+        const half = Math.hypot(sx, sy, sz) * 0.5 || 1e-9;
+        for (let k = 0; k < 2; k++) {
+          const at = v + k;
+          for (let c = 0; c < 3; c++) center[at * 3 + c] = mid(v, c);
+          outward[at * 3] = ox;
+          outward[at * 3 + 1] = oy;
+          outward[at * 3 + 2] = oz;
+          along[at * 4] = tx;
+          along[at * 4 + 1] = ty;
+          along[at * 4 + 2] = tz;
+          along[at * 4 + 3] = k ? half : -half;
+        }
+      }
+    }
+    const gl = this.gl;
+    const old = m.strand;
+    const vao = old?.vao ?? gl.createVertexArray();
+    const bufs = old?.bufs ?? [gl.createBuffer(), gl.createBuffer(), gl.createBuffer()];
+    gl.bindVertexArray(vao);
+    ([[0, 3, center], [1, 3, outward], [8, 4, along]] as const).forEach(([loc, size, data], i) => {
+      gl.bindBuffer(gl.ARRAY_BUFFER, bufs[i]);
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
+    });
+    gl.bindBuffer(gl.ARRAY_BUFFER, m.buffers[3]);
+    gl.enableVertexAttribArray(2);
+    gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 0, 0);
+    if (m.paintBuf) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, m.paintBuf);
+      [[3, 3, 0], [4, 2, 12], [5, 2, 20]].forEach(([loc, size, off]) => {
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, size, gl.FLOAT, false, PF * 4, off);
+      });
+    }
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.buffers[2]);
+    gl.bindVertexArray(null);
+    m.strand = { vao, bufs, points, edits: m.edits };
+    return m.strand;
+  }
+
   private flat(id: number): boolean {
     return !(this.smoothOf.get(id) ?? this.smoothShading);
   }
@@ -956,7 +1082,7 @@ export class GlRenderer {
    * whether the drawing changes, so the caller redraws only then. */
   setMaterial(id: number, m: ObjectMaterial | null): boolean {
     const was = this.materials.get(id);
-    if (m && (m.subsurface > 0 || m.transmission > 0 || m.blend !== 'opaque')) {
+    if (m && (m.subsurface > 0 || m.transmission > 0 || m.blend !== 'opaque' || m.linear || m.strands)) {
       if (was && JSON.stringify(was) === JSON.stringify(m)) return false;
       this.materials.set(id, m);
       return true;
@@ -1153,6 +1279,10 @@ export class GlRenderer {
     if (m.lines) {
       this.gl.deleteBuffer(m.lines.buf);
       this.gl.deleteVertexArray(m.lines.vao);
+    }
+    if (m.strand) {
+      m.strand.bufs.forEach((b) => this.gl.deleteBuffer(b));
+      this.gl.deleteVertexArray(m.strand.vao);
     }
     m.buffers.forEach((b) => this.gl.deleteBuffer(b));
     this.gl.deleteVertexArray(m.vao);
@@ -1378,6 +1508,11 @@ export class GlRenderer {
     if (this.reach && this.reach.cpu.length < this.reach.mesh.vroom) this.dropReach();
     if (this.heat && this.heat.count < this.heat.mesh.vroom) this.dropHeat();
     const heatAt = gl.getUniformLocation(this.meshProgram, 'uHeatOn');
+    const linearAt = gl.getUniformLocation(this.meshProgram, 'uLinear');
+    const strandAt = gl.getUniformLocation(this.meshProgram, 'uStrand');
+    gl.uniform1f(strandAt, 0);
+    // One pixel's size at distance 1, or anywhere in a parallel view, from the projection's vertical scale.
+    const pixel = 2 / (Math.max(1, height) * camera.projection()[5]);
     let adding = false;
     for (const [id, m] of order) {
       gl.uniformMatrix4fv(model, false, this.previews.get(id) ?? IDENTITY);
@@ -1394,6 +1529,7 @@ export class GlRenderer {
       gl.uniform1f(blendAt, mat?.blend === 'dithered' ? 1 : mat?.blend === 'additive' ? 2 : 0);
       gl.uniform1f(opacityAt, mat?.opacity ?? 1);
       gl.uniform1f(flatAt, this.flat(id) ? 1 : 0);
+      gl.uniform1f(linearAt, mat?.linear ? 1 : 0);
       gl.uniform1f(sss, mat?.subsurface ?? 0);
       gl.uniform3f(sssColor, ...(mat?.subsurfaceColor ?? [1, 0.35, 0.25]));
       gl.uniform1f(sssRadius, mat?.subsurfaceRadius ?? 0.2);
@@ -1443,6 +1579,14 @@ export class GlRenderer {
         continue;
       }
       gl.uniform1f(painted, m.paintBuf ? 1 : 0);
+      const strand = mat?.strands ? this.strands(m, mat.strands) : null;
+      if (strand) {
+        gl.uniform1f(strandAt, pixel);
+        gl.bindVertexArray(strand.vao);
+        gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_INT, 0);
+        gl.uniform1f(strandAt, 0);
+        continue;
+      }
       gl.bindVertexArray(m.vao);
       if (!m.paintBuf) {
         gl.vertexAttrib3f(3, PAINT_DEFAULT[0], PAINT_DEFAULT[1], PAINT_DEFAULT[2]);
@@ -2030,6 +2174,10 @@ export interface ObjectMaterial {
   /** How the surface covers what is behind it (the engine's set_material blend), and its opacity. */
   blend: 'opaque' | 'dithered' | 'additive';
   opacity: number;
+  /** Its paint is kept in linear light rather than as display colours. */
+  linear?: boolean;
+  /** Its mesh is strands, with this many points each; 0 or absent for a surface. */
+  strands?: number;
 }
 
 export interface LightSpec {

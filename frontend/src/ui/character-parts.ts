@@ -62,6 +62,8 @@ const fromHex = (h: string): number[] => [1, 3, 5].map((i) => Math.pow(parseInt(
  * there is a character (and, for the brows and lashes, the groom library), and is patched in place. */
 export class PartsPanel {
   readonly nodes: HTMLElement[] = [];
+  /** The rows only a base with a mouth has. */
+  readonly mouthNodes: HTMLElement[] = [];
   private host: PartsHost = { run: async () => undefined, note: () => undefined, active: () => undefined };
   private readonly buttons = new Map<string, HTMLButtonElement>();
   private readonly sliders = new Map<string, { range: HTMLInputElement; value: HTMLSpanElement }>();
@@ -89,6 +91,7 @@ export class PartsPanel {
       ['lashes', 'Lashes', ['lash_melanin']],
     ];
     for (const [, title, keys] of groups) {
+      const from = this.nodes.length;
       this.nodes.push(el('div', 'char-group', title));
       const grid = el('div', 'add-grid two');
       if (title === 'Mouth') grid.append(this.button('mouth', el('button', 'btn', 'Add Mouth'), () => this.send('set_mouth', {})));
@@ -134,6 +137,7 @@ export class PartsPanel {
         row.append(el('span', '', 'Lip colour'), this.lipColor);
         this.nodes.push(row);
       }
+      if (title === 'Mouth') this.mouthNodes.push(...this.nodes.slice(from));
     }
     this.status = el('p', 'panel-note calm char-status', '');
     this.nodes.push(this.status);
@@ -167,7 +171,7 @@ export class PartsPanel {
   }
 
   async sync(o: ObjectSummary | undefined, on: boolean, parts: Json | null): Promise<void> {
-    if (this.groom === null) {
+    if (!this.groom) {
       const reply = await dispatch<{ installed: boolean }>('character_pack', { library: 'groom', action: 'status' });
       this.groom = reply.ok && reply.result.installed;
     }

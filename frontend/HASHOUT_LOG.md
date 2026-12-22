@@ -2005,3 +2005,18 @@ Hair stiffness, Hair damping and Wind only set what Settle Hair and Shake Test s
 - logged: v1.56.0 · 2026-12-21
 1. S-formsculpt-012: Path render sends the window's camera (yaw and pitch from the eye's direction, the target, the distance and the vertical field of view) with the render, through the service's view route or the browser engine's own get_view.
 
+### ui/character-bases.ts, character-pose.ts, character-head.ts, character-panel.ts paintNeeds · nine bases in one section
+- refers-to: frontend/src/ui/character-bases.ts; frontend/src/ui/character-pose.ts; frontend/src/ui/character-head.ts; frontend/src/ui/character-panel.ts :: only, paintNeeds, fetchPacks, openMeshes
+- kind: rationale
+- logged: v1.57.0 · 2026-12-22
+1. The section kept every row for every base, disabled. With nine bases most of them would never apply, so a row now shows only when the active character's base has it; the set changes only when another character is picked, never while one is edited.
+2. Adding a character downloads what its base needs, after the line under the buttons has named each pack with its size. The other packs are in Character Packs, where they can be removed too.
+3. The correctives box stays off until the warning is answered: it shows the engine's own text, untranslated, since the exact wording is what the person agrees to.
+
+### viewport/gl-renderer.ts strands, uLinear · strands and linear paint
+- refers-to: frontend/src/viewport/gl-renderer.ts :: strands, strandLight, encoded, decoded, setMaterial
+- kind: rationale
+- logged: v1.57.0 · 2026-12-22
+1. The strand buffers are made from the mesh the window already holds, so the payload stays as it was. The vertex shader widens each strand to at least a pixel, or thin hair would break into dots.
+2. Textures arrive display-encoded for every object, so a linear object's texture is decoded for lit shading and shown as it is in clay; its vertex paint is the other way round.
+

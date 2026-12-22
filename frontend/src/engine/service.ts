@@ -55,7 +55,7 @@ export interface ObjectSummary {
   /** Raised by every change to the texture (null without one); absent from engines before 1.56.0. */
   texture_revision?: number | null;
   /** blend and opacity come from engines 0.80.0 and later (absent from older ones: opaque). */
-  material?: { subsurface: number; subsurface_color: [number, number, number]; subsurface_radius: number; transmission: number; ior: number; blend?: 'opaque' | 'dithered' | 'additive'; opacity?: number; smooth_shading?: 'auto' | 'on' | 'off' };
+  material?: { subsurface: number; subsurface_color: [number, number, number]; subsurface_radius: number; transmission: number; ior: number; blend?: 'opaque' | 'dithered' | 'additive'; opacity?: number; smooth_shading?: 'auto' | 'on' | 'off'; linear?: boolean; strands?: number };
   bounds: { min: [number, number, number]; max: [number, number, number] };
 }
 

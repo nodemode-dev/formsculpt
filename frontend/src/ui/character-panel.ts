@@ -7,6 +7,9 @@ import { LookPanel } from './character-look';
 import { HairPanel } from './character-hair';
 import { TissuePanel } from './character-tissue';
 import { DnaPanel } from './character-dna';
+import { addArgs, BaseMeshDialog, BASES, hasExpressions, hasMouth, hasSliders, packName, packsOf, PacksDialog, PackShelf, size } from './character-bases';
+import { HeadPanel } from './character-head';
+import { PosePanel } from './character-pose';
 
 /** The body sliders' English names by lowercased id (the pack's own names, Frame said as Skeletal frame because
  * the window already uses Frame for the view), shown and translated here. */
@@ -221,9 +224,25 @@ interface Control {
   default: number;
 }
 
-interface PackStatus {
-  installed: boolean;
+/** What get_character gives that the section shows. */
+interface CharacterState {
+  sliders: Record<string, number> | null;
+  layers: Json | null;
+  blend: { self: Json; donors: { weights: Json }[] } | null;
+  face: Partial<FaceState> | null;
+  eyes: Json | null;
+  parts: Json | null;
+  look: Json | null;
+  level: number;
+  levels: number | null;
+  pose: { last: Json | null } | null;
+  pose_kinds: string[];
+  gnm: Json | null;
+  ellie: Json | null;
 }
+
+/** What a base must have for a row to show. */
+type Needs = 'sliders' | 'expressions' | 'mouth' | 'levels' | 'groom';
 
 export interface CharacterHost {
   run(name: string, args: Record<string, unknown>): Promise<void>;
@@ -268,17 +287,24 @@ function barycentric(x: number, y: number): [number, number, number] {
   return [a / s, b / s, c / s];
 }
 
-/** The Character section: base, add, the body pack, the 30 sliders in their five groups, reset, the FormFabric
- * hand-off and detach. Every row exists from the start at a fixed height; values, ranges and enabled states are
- * patched in place, so nothing moves when a character is picked or the pack arrives. */
+/** The Character section: base, add, the base meshes and data packs, poses, the 30 sliders in their five groups, reset,
+ * the FormFabric hand-off and detach. Every row exists from the start; the ones the active character's base (or, with
+ * none, the base picked) does not have are left out, and values, ranges and enabled states are patched in place. */
 export class CharacterPanel {
   readonly nodes: HTMLElement[] = [];
   private readonly base: HTMLSelectElement;
   private readonly status: HTMLParagraphElement;
-  private readonly download: HTMLButtonElement;
+  private readonly shelf = new PackShelf();
+  private packs: PacksDialog | null = null;
+  private meshes: BaseMeshDialog | null = null;
+  private readonly level: HTMLSelectElement;
+  private readonly needs = new Map<Needs, HTMLElement[]>();
+  private readonly poses = new PosePanel();
+  private readonly head = new HeadPanel();
+  private state: CharacterState | null = null;
+  private controlsRead = false;
   private readonly needCharacter: HTMLButtonElement[] = [];
   private readonly inputs = new Map<string, { range: HTMLInputElement; value: HTMLSpanElement; control: Control }>();
-  private installed: boolean | null = null;
   private busy = false;
   private shownFor = '';
 
@@ -331,31 +357,56 @@ export class CharacterPanel {
     this.hair.attach(host);
     this.tissue.attach(host);
     this.dna.attach(host);
+    this.head.attach(host);
+    this.poses.attach(host, this.shelf);
+    this.shelf.onChange.push(() => this.paintStatus());
+  }
+
+  /** The rows pushed since `from` are for bases that have `what`. */
+  private only(what: Needs, from: number): void {
+    this.needs.set(what, [...(this.needs.get(what) ?? []), ...this.nodes.slice(from)]);
   }
 
   constructor(private readonly tapeLines: SVGPathElement, private readonly markerDots: SVGPathElement) {
     this.nodes.push(el('h2', 'gap', 'Character'));
     this.base = el('select');
     this.base.setAttribute('aria-label', 'Base');
-    for (const [value, text] of [['mhr', 'MHR'], ['mhr_lod0', 'MHR LOD 0'], ['mpfb2', 'MPFB2']]) {
+    for (const [value, text] of BASES) {
       const option = el('option', '', text);
       option.value = value;
       this.base.append(option);
     }
+    this.base.addEventListener('change', () => {
+      this.paintStatus();
+      this.paintNeeds();
+    });
     const baseRow = el('label', 'field');
     baseRow.append(el('span', '', 'Base'), this.base);
     this.nodes.push(baseRow);
     const grid = el('div', 'add-grid two');
     const add = this.button(el('button', 'btn', 'Add Character'), () => void this.add());
-    this.download = this.button(el('button', 'btn', 'Download Bodies'), () => void this.fetchPack());
+    const meshes = this.button(el('button', 'btn', 'Base Meshes...'), () => void this.openMeshes());
+    const packs = this.button(el('button', 'btn', 'Character Packs...'), () => {
+      this.packs ??= new PacksDialog(this.shelf);
+      this.packs.show();
+    });
     const reset = this.button(el('button', 'btn', 'Reset Sliders'), () => void this.onCharacter((id) => this.host.run('set_body_shape', { id, reset: true })));
     const send = this.button(el('button', 'btn', 'Send to FormFabric'), () => void this.onCharacter((id) => this.host.run('gof_send', { id, target: 'formfabric' })));
     const detach = this.button(el('button', 'btn', 'Detach Character'), () => void this.onCharacter((id) => this.host.run('detach_character', { id })));
     this.needCharacter.push(reset, send, detach);
-    grid.append(add, this.download, reset, send, detach);
+    grid.append(add, meshes, packs, send, detach, reset);
+    this.needs.set('sliders', [reset]);
     this.nodes.push(grid);
-    this.status = el('p', 'panel-note calm', '');
+    this.status = el('p', 'panel-note calm char-hint char-base-status', '');
     this.nodes.push(this.status);
+    this.level = el('select');
+    this.level.setAttribute('aria-label', 'Detail level');
+    this.level.addEventListener('change', () => void this.onCharacter((id) => this.host.run('set_character_level', { id, level: Number(this.level.value) })));
+    let from = this.nodes.length;
+    this.nodes.push(this.row('Detail level', this.level));
+    this.only('levels', from);
+    this.nodes.push(...this.head.nodes, ...this.poses.nodes);
+    from = this.nodes.length;
     for (const [gid, gname] of GROUPS) {
       this.nodes.push(el('div', 'char-group', gname));
       for (const [id, group, min, max, def] of ORDER) {
@@ -533,8 +584,12 @@ export class CharacterPanel {
     this.needCharacter.push(clearBlend);
     blendGrid.append(clearBlend);
     this.nodes.push(blendGrid);
+    this.only('sliders', from);
 
+    from = this.nodes.length;
     this.nodes.push(el('div', 'char-group', 'Face'));
+    this.only('expressions', from);
+    from = this.nodes.length;
     this.editFace = el('input');
     this.editFace.type = 'checkbox';
     this.editFace.setAttribute('aria-label', 'Edit face');
@@ -548,6 +603,8 @@ export class CharacterPanel {
     const [, radiusLabel] = RADIUS;
     this.handleRadius = this.number(radiusLabel, '22', '4', '90', '1');
     this.nodes.push(this.row(radiusLabel, this.handleRadius));
+    this.only('sliders', from);
+    from = this.nodes.length;
     this.pose = el('select');
     this.pose.setAttribute('aria-label', 'Expression');
     for (const [value, text] of POSES) {
@@ -572,6 +629,8 @@ export class CharacterPanel {
     this.needCharacterInputs.push(this.poseAmount);
     amountRow.append(el('span', '', 'Expression amount'), this.poseAmount, amountValue);
     this.nodes.push(amountRow);
+    this.only('expressions', from);
+    from = this.nodes.length;
     for (const [key, label, min, max] of JAW) {
       const n = this.number(label, '0', String(min), String(max), '0.5');
       n.addEventListener('change', () => {
@@ -596,8 +655,14 @@ export class CharacterPanel {
     this.needCharacter.push(resetFace);
     faceGrid.append(resetFace);
     this.nodes.push(faceGrid);
-    this.nodes.push(...this.eyes.nodes, ...this.parts.nodes, ...this.hair.nodes, ...this.look.nodes, ...this.tissue.nodes, ...this.dna.nodes);
+    this.only('sliders', from);
+    from = this.nodes.length;
+    this.nodes.push(...this.eyes.nodes, ...this.parts.nodes, ...this.hair.nodes, ...this.look.nodes);
+    this.only('groom', from);
+    this.nodes.push(...this.tissue.nodes, ...this.dna.nodes);
+    this.needs.set('mouth', this.parts.mouthNodes);
     for (const n of this.nodes) n.classList.add('char');
+    this.paintNeeds();
   }
 
   /** With Edit face on: a press within 8 pixels of a marker drags it (Shift: in depth), and a Ctrl-press on the
@@ -864,37 +929,64 @@ export class CharacterPanel {
     }
   }
 
-  /** Downloads the bodies once (the service fetches and checks them), then reads the slider ranges. */
-  private async fetchPack(): Promise<boolean> {
-    if (this.installed) return true;
-    this.download.disabled = true;
-    setText(this.status, t('Downloading the bodies...'));
-    const reply = await dispatch<PackStatus>('character_pack', { action: 'download' });
-    this.installed = reply.ok && reply.result.installed;
-    if (!reply.ok) this.host.note(reply.error.message);
-    await this.readControls();
-    this.paintStatus();
-    return this.installed;
+  /** Downloads the packs a base needs that are not here yet, one after another; false when one failed. */
+  private async fetchPacks(libraries: string[]): Promise<boolean> {
+    await this.shelf.read();
+    for (const p of this.shelf.missing(libraries)) {
+      setText(this.status, t('Downloading {pack}...').replace('{pack}', packName(p.library)));
+      const failed = await this.shelf.change(p.library, 'download');
+      if (failed) {
+        this.host.note(failed);
+        this.paintStatus();
+        return false;
+      }
+    }
+    return true;
   }
 
-  private async add(): Promise<void> {
+  private async add(base = this.base.value): Promise<void> {
     if (this.busy) return;
     this.busy = true;
     try {
-      if (!(await this.fetchPack())) return;
-      const before = this.host.active()?.id;
-      await this.host.run('add_character', { base: this.base.value });
-      const now = this.host.active();
-      if (now?.character && now.id !== before) this.host.frame();
+      if (!(await this.fetchPacks(packsOf(base)))) return;
+      setText(this.status, t('Adding {name}...').replace('{name}', t(BASES.find(([k]) => k === base)?.[1] ?? base)));
+      await this.addAndFrame('add_character', addArgs(base));
     } finally {
       this.busy = false;
+      this.paintStatus();
     }
   }
 
+  private async addAndFrame(command: string, args: Record<string, unknown>): Promise<void> {
+    const before = this.host.active()?.id;
+    await this.host.run(command, args);
+    if (this.host.active()?.id !== before) this.host.frame();
+  }
+
+  private async openMeshes(): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    try {
+      if (!(await this.fetchPacks(['basemeshes']))) return;
+    } finally {
+      this.busy = false;
+      this.paintStatus();
+    }
+    this.meshes ??= new BaseMeshDialog(async (e) => {
+      if (e.character) {
+        this.base.value = e.character;
+        await this.add(e.character);
+      } else await this.addAndFrame('add_base_mesh', { mesh: e.mesh, name: e.name, ...(e.shape ? { shapes: { [e.shape]: 1 } } : {}) });
+    });
+    const failed = await this.meshes.show();
+    if (failed) this.host.note(failed);
+  }
+
   private async readControls(): Promise<void> {
-    if (!this.installed) return;
+    if (this.controlsRead || !this.shelf.has('bodies')) return;
     const reply = await dispatch<{ sliders: Control[] }>('list_body_controls', {});
     if (!reply.ok) return;
+    this.controlsRead = true;
     for (const c of reply.result.sliders) {
       const row = this.inputs.get(c.id);
       if (!row) continue;
@@ -905,21 +997,50 @@ export class CharacterPanel {
   }
 
   private paintStatus(): void {
-    const o = this.host.active();
-    setText(this.status, this.installed === false ? t('The bodies are not on this computer yet (144 MB, downloaded once)') : o?.character ? '' : t('Select a Character to shape it'));
-    this.download.disabled = this.installed !== false;
+    const missing = this.shelf.missing(packsOf(this.base.value));
+    const text = missing.length
+      ? t('Adding this character downloads {packs} once').replace('{packs}', missing.map((p) => `${packName(p.library)} (${size(p.bytes)})`).join(', '))
+      : this.host.active()?.character ? '' : t('Select a Character to shape it');
+    setText(this.status, text);
+  }
+
+  /** Leaves out the rows the active character's base (or the one picked, with none active) does not have. */
+  private paintNeeds(): void {
+    const base = this.host.active()?.character?.base ?? this.base.value;
+    const has: Record<Needs, boolean> = {
+      sliders: hasSliders(base),
+      expressions: hasExpressions(base),
+      mouth: hasMouth(base),
+      levels: (this.state?.levels ?? 0) > 0,
+      groom: !base.startsWith('ellie'),
+    };
+    const off = new Map<HTMLElement, boolean>();
+    for (const [what, nodes] of this.needs) for (const n of nodes) off.set(n, (off.get(n) ?? false) || !has[what]);
+    for (const [n, hidden] of off) n.classList.toggle('char-off', hidden);
+    this.tissue.offer(hasSliders(base) || base === 'gnm', hasSliders(base));
+  }
+
+  /** The levels a base mesh character has, 0 its authored cage. */
+  private paintLevel(): void {
+    const top = this.state?.levels ?? 0;
+    if (this.level.dataset.top !== String(top)) {
+      this.level.dataset.top = String(top);
+      this.level.replaceChildren(...Array.from({ length: top + 1 }, (_, i) => Object.assign(el('option', '', String(i)), { value: String(i) })));
+    }
+    const v = String(this.state?.level ?? 0);
+    if (this.level.value !== v) this.level.value = v;
+    this.level.disabled = !this.state;
   }
 
   /** Follows the active object after a refresh: the sliders take a character's values (read again only when its
    * revision moves) and are enabled; with no character they rest at their defaults, disabled. */
   async sync(): Promise<void> {
-    if (this.installed === null) {
-      const reply = await dispatch<PackStatus>('character_pack', { action: 'status' });
-      this.installed = reply.ok && reply.result.installed;
-      await this.readControls();
-    }
+    await this.shelf.read();
+    await this.readControls();
     const o = this.host.active();
-    const on = !!o?.character && o.character.fits && this.installed === true;
+    const base = o?.character?.base ?? '';
+    const on = !!o?.character && o.character.fits && (!hasSliders(base) || this.shelf.has('bodies'));
+    const shaped = on && hasSliders(base);
     for (const b of this.needCharacter) b.disabled = !o?.character;
     this.paintDonors(o);
     const key = on && o ? `${o.id}:${o.revision}` : '';
@@ -929,15 +1050,16 @@ export class CharacterPanel {
       this.layers = {};
       this.pad = {};
       if (on && o) {
-        const reply = await dispatch<{ sliders: Record<string, number> | null; layers: Json | null; blend: { self: Json; donors: { weights: Json }[] } | null; face: Partial<FaceState> | null; eyes: Json | null; parts: Json | null; look: Json | null }>('get_character', { id: o.id });
+        const reply = await dispatch<CharacterState>('get_character', { id: o.id });
         if (this.shownFor !== key) return;
+        this.state = reply.ok ? reply.result : null;
         values = (reply.ok && reply.result.sliders) || {};
         this.eyesState = reply.ok ? reply.result.eyes : null;
         this.partsState = reply.ok ? reply.result.parts : null;
         this.lookState = reply.ok ? reply.result.look : null;
         this.layers = (reply.ok && reply.result.layers) || {};
         const face = reply.ok ? reply.result.face : null;
-        this.face = { expression: face?.expression ?? {}, jaw: face?.jaw ?? {}, fair: face?.fair ?? 0 };
+        this.face = { expression: this.state?.gnm?.expression ?? face?.expression ?? {}, jaw: face?.jaw ?? {}, fair: face?.fair ?? 0 };
         const blend = reply.ok ? reply.result.blend : null;
         if (blend) {
           for (const r of ['head', 'torso', 'arms', 'legs']) {
@@ -952,7 +1074,11 @@ export class CharacterPanel {
         this.eyesState = null;
         this.partsState = null;
         this.lookState = null;
+        this.state = null;
       }
+      this.paintNeeds();
+      this.paintLevel();
+      this.head.sync(this.state?.gnm ?? null, this.state?.ellie ?? null);
       this.paintLayers();
       this.paintPad();
       this.paintFace();
@@ -961,11 +1087,12 @@ export class CharacterPanel {
         const v = String(Math.round(values[control.id] ?? control.default));
         if (range.value !== v) range.value = v;
         setText(value, v);
-        range.disabled = !on;
+        range.disabled = !shaped;
       }
     }
-    await this.syncMeasures(o, on);
-    await this.syncMarkers(o, on);
+    await this.syncMeasures(o, shaped);
+    await this.syncMarkers(o, shaped);
+    await this.poses.sync(o, on, (this.state?.pose?.last ?? null) as Parameters<PosePanel['sync']>[2], this.state?.pose_kinds ?? []);
     await this.eyes.sync(o, on, this.eyesState as Parameters<EyesPanel['sync']>[2]);
     await this.parts.sync(o, on, this.partsState);
     this.look.sync(o, on, this.lookState);
