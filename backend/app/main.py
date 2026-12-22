@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import mimetypes
 import os
 from contextlib import asynccontextmanager
@@ -13,7 +14,7 @@ from app.core.local_guard import LocalGuard
 from app.core import agent_key, window_key
 from app.core.window_key import WindowKeyGuard
 from app.routers import android, commands, engine, events, gof, library, lightbox, mcp, nodemode, plugins, providers, system, terminal_socket
-from app.services import autosave, claude_code, cmd_chat, cmd_terminal, keys, terminal
+from app.services import autosave, claude_code, cmd_chat, cmd_terminal, keys, packs, terminal
 from app.services import events as bus
 
 mimetypes.add_type("text/javascript", ".js")
@@ -36,6 +37,10 @@ async def lifespan(_: FastAPI):
     window_key.restore(config.data_dir())
     if not window_key.stdout_mode():
         window_key.announce(os.environ.get(window_key.URL_ENV) or config.engine_url())
+    try:
+        packs.drop_withdrawn()
+    except OSError as error:
+        logging.getLogger("uvicorn.error").warning("a withdrawn data pack could not be deleted: %s", error)
     task = asyncio.create_task(autosave.loop())
     yield
     agent_key.withdraw()

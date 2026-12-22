@@ -204,7 +204,7 @@ export class BaseMeshDialog extends Dialog {
       if (!of.length) continue;
       this.grid.append(el('div', 'char-group char-meshes-kind', t(label)));
       for (const e of of) {
-        this.card(e, e.name, null);
+        this.card(e, e.id === 'head-stylized' ? t('Child head, stylized') : e.name, null);
         for (const s of e.shapes) {
           const name = SHAPES.find(([k]) => k === s.name)?.[1];
           this.card(e, name ? t(name) : `${e.name}, ${s.name.replace(/_/g, ' ')}`, s.name);

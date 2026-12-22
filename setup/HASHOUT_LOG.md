@@ -93,3 +93,4 @@ Facial tissue needs the form3d-anatomy skull (BodyParts3D, CC BY 4.0, 620 KB) an
 1. The base meshes (57 MB), poses (220 KB), GNM Head (104 MB) and Ellie (166 MB) are packs like the others: records copied byte for byte, fetched only when asked, checked by SHA-256.
 2. With no name `packs` used to fetch every pack. That was 146 MB and would now be 470, so with no name it lists them and fetches nothing.
 3. Packs can be removed (`packs remove NAME`, character_pack with remove): the service deletes every stamped version of the pack, so an older one left by an update goes too. What the engine has read stays in memory until it restarts.
+4. 1.57.1: form3d-basemeshes 0.1.0 was withdrawn, because its stylized female has no base layer. `WITHDRAWN` names it, and the service deletes a stamped copy when it starts, as `./formsculpt packs` does. Other older versions are left alone: an older FormSculpt on the same data folder may still read them.

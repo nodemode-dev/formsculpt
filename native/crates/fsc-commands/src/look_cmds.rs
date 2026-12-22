@@ -140,6 +140,7 @@ pub(crate) fn repaint(s: &mut Session, id: ObjectId) -> Result<(Painted, Vec<Edi
     let parts = parts_of(&c);
     let k = units(s);
     let cv = canvas(s, id, &c, parts.look.is_some())?;
+    let coat = crate::base_cmds::undercoat(s, id, true)?;
     let body = &cv.body;
     let o = s.scene.get(id).expect("checked");
     let n = o.mesh.vertex_count();
@@ -165,6 +166,11 @@ pub(crate) fn repaint(s: &mut Session, id: ObjectId) -> Result<(Painted, Vec<Edi
         }
         if let Some(shade) = parts.hair.as_ref().and_then(|h| under_hair(s, id, &cv, h)) {
             paint.iter_mut().zip(&shade).for_each(|(p, m)| (0..3).for_each(|i| p[i] *= m[i]));
+        }
+    }
+    if parts.look.is_some() || !painted {
+        if let Some((coat, worn)) = coat {
+            worn.iter().for_each(|v| paint[*v as usize] = coat[*v as usize]);
         }
     }
     // The lip strips need a slider body's lip contour; on the other bases the lips are the lipstick mask in the lip

@@ -16,6 +16,8 @@ RECORDS = {name: ROOT / "native" / f"form3d-{name}.json" for name in ("basemeshe
 
 
 def main(argv: list[str]) -> int:
+    for name in packs.drop_withdrawn():
+        print(f"[formsculpt] {name} was withdrawn and is deleted")
     if not argv:
         for name, path in RECORDS.items():
             record = json.loads(path.read_text(encoding="utf-8"))

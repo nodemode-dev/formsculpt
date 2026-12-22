@@ -510,6 +510,8 @@ pub(crate) fn paint_project(s: &mut Session, args: &Value) -> Result<Value, Comm
 
 pub(crate) fn paint_clear(s: &mut Session, args: &Value) -> Result<Value, CommandError> {
     let id = target(s, args)?;
+    let coat = crate::base_cmds::undercoat(s, id, false)?.map(|c| c.0);
+    let bare = |v: usize| coat.as_ref().map_or(fsc_core::DEFAULT_PAINT, |c| c[v]);
     let object = s.scene.get_mut(id).expect("checked");
     if !object.mesh.has_paint() {
         return Ok(json!({"id": id, "cleared": false}));
@@ -522,8 +524,11 @@ pub(crate) fn paint_clear(s: &mut Session, args: &Value) -> Result<Value, Comman
         // With paint layers: clears the active layer (or resets the base) and recomposites.
         match (&layer, object.paint_layers.active) {
             (Some(_), Some(_)) => object.paint_vertex(v as u32, fsc_core::DEFAULT_PAINT, [true; fsc_core::PAINT_CHANNELS], 1.0, true),
-            (Some(_), None) => object.set_paint_target(None, v as u32, [0.8, 0.8, 0.8, 0.5, 0.0, 1.0, 0.0, 1.0]),
-            _ => object.mesh.paint[v] = fsc_core::DEFAULT_PAINT,
+            (Some(_), None) => {
+                let p = bare(v);
+                object.set_paint_target(None, v as u32, [p[0], p[1], p[2], p[3], p[4], p[5], p[6], 1.0]);
+            }
+            _ => object.mesh.paint[v] = bare(v),
         }
         object.composite_paint(Some(&[v as u32]));
         let now = object.paint_target(v as u32);

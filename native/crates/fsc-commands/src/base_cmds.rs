@@ -9,7 +9,8 @@ use std::sync::Arc;
 use frg_basemesh::{triangulate, BaseMesh, Category, Index, Part, PolyMesh, Refined, Rigged};
 use frg_groom::{Anchors, Field, Head, Scalp};
 use fsc_core::character::MESH_BASES;
-use fsc_core::{Character, Material, Mesh, Object, ObjectId, Rig, RigJoint, Skin, Xform};
+use fsc_core::scene::{to_display, to_linear};
+use fsc_core::{Character, Material, Mesh, Object, ObjectId, Paint, Rig, RigJoint, Skin, Xform, DEFAULT_PAINT};
 use glam::{Mat4, Quat, Vec3};
 use serde_json::{json, Value};
 
@@ -63,6 +64,111 @@ pub(crate) fn base_mesh(s: &mut Session, entry: &str) -> Result<Arc<BaseMesh>, C
     let b = Arc::new(BaseMesh::from_bytes(&read_pack("basemeshes", &file)?).map_err(failed)?);
     s.bodies.meshes.insert(entry.to_string(), b.clone());
     Ok(b)
+}
+
+/// The base layer some bodies wear as part of their own surface: the parts it covers, each with the face set that is
+/// the layer (none: the whole part), and its colour in linear light. The mesh reader gives a body one material, so
+/// without this the layer would be drawn as skin.
+#[derive(Debug, Clone, Default, serde::Deserialize)]
+pub(crate) struct BaseLayer {
+    #[serde(default)]
+    id: String,
+    #[serde(default, rename = "base_layer")]
+    worn: bool,
+    #[serde(default, rename = "base_layer_parts")]
+    parts: HashMap<String, Option<u16>>,
+    #[serde(default, rename = "base_layer_color")]
+    color: [f32; 4],
+}
+
+impl BaseLayer {
+    /// The layer's paint: matte and opaque.
+    fn paint(&self) -> Paint {
+        [self.color[0], self.color[1], self.color[2], 0.85, 0.0, 1.0, 0.0]
+    }
+
+    /// The vertices of a part's mesh whose every face is the layer.
+    fn vertices(&self, part: &str, p: &PolyMesh) -> Vec<u32> {
+        let Some(set) = self.parts.get(part) else { return Vec::new() };
+        let mut layer = vec![true; p.positions.len()];
+        let mut at = 0;
+        for (f, n) in p.sizes.iter().enumerate() {
+            let corners = &p.corners[at..at + *n as usize];
+            at += *n as usize;
+            if set.is_some_and(|set| p.face_sets.get(f) != Some(&set)) {
+                corners.iter().for_each(|v| layer[*v as usize] = false);
+            }
+        }
+        (0..layer.len() as u32).filter(|v| layer[*v as usize]).collect()
+    }
+
+    /// A part's paint in linear light with nothing on it but the layer.
+    fn coat(&self, part: &str, p: &PolyMesh) -> Vec<Paint> {
+        let mut out = vec![bare(); p.positions.len()];
+        self.vertices(part, p).into_iter().for_each(|v| out[v as usize] = self.paint());
+        out
+    }
+}
+
+/// The colour of an unpainted surface, in linear light.
+fn bare() -> Paint {
+    let mut p = DEFAULT_PAINT;
+    (0..3).for_each(|i| p[i] = to_linear(p[i]));
+    p
+}
+
+fn base_layer(s: &mut Session, entry: &str) -> Result<Option<BaseLayer>, CommandError> {
+    let all = match &s.bodies.layers {
+        Some(all) => all.clone(),
+        None => {
+            #[derive(serde::Deserialize)]
+            struct Entries {
+                entries: Vec<BaseLayer>,
+            }
+            let read: Entries = serde_json::from_slice(&read_pack("basemeshes", "index.json")?).map_err(|e| failed(format!("the base mesh index is broken: {e}")))?;
+            let all = Arc::new(read.entries.into_iter().filter(|l| l.worn).map(|l| (l.id.clone(), l)).collect::<HashMap<_, _>>());
+            s.bodies.layers = Some(all.clone());
+            all
+        }
+    };
+    Ok(all.get(entry).cloned())
+}
+
+/// Paint for every vertex, and the vertices that are the base layer.
+type Coat = (Vec<Paint>, Vec<u32>);
+
+/// A character's paint with nothing on it but the base layer its body wears, in linear light or as the object keeps
+/// its paint, and the layer's vertices; none for a body without one. A body that has one is an error when its pack is
+/// gone, so nothing paints her as if she wore none.
+pub(crate) fn undercoat(s: &mut Session, id: ObjectId, linear: bool) -> Result<Option<Coat>, CommandError> {
+    let Some(c) = s.scene.get(id).and_then(|o| o.character.as_deref()).cloned() else { return Ok(None) };
+    let Some(entry) = c.mesh_base() else { return Ok(None) };
+    let layer = match base_layer(s, entry) {
+        Err(_) if c.base != "female_stylized" => None,
+        found => found?,
+    };
+    let Some(layer) = layer else { return Ok(None) };
+    let b = of(s, &c)?;
+    let part = &b.parts[0];
+    let poly = part.at_level(c.level, &[]).map_err(failed)?;
+    let o = s.scene.get(id).expect("found above");
+    let mut paint = layer.coat(&part.name, &poly);
+    let mut worn = layer.vertices(&part.name, &poly);
+    if let Some(m) = o.multires.as_ref().filter(|m| m.current > 0) {
+        // Subdivided above the level it was made at: each level's stencil spreads the coat as it spreads paint.
+        for level in &m.levels[1..=m.current] {
+            paint = level.stencil.apply_paint(&paint);
+        }
+        let grey = layer.paint();
+        worn = (0..paint.len() as u32).filter(|v| (0..3).all(|i| (paint[*v as usize][i] - grey[i]).abs() < 1e-4)).collect();
+    }
+    if paint.len() != o.mesh.vertex_count() {
+        return Err(CommandError::new("character_stale", format!("object {id}'s vertices no longer match its base mesh")));
+    }
+    if !linear && !o.material.linear {
+        paint.iter_mut().for_each(|p| (0..3).for_each(|i| p[i] = to_display(p[i])));
+    }
+    Ok(Some((paint, worn)))
 }
 
 /// The base mesh a Character was made from.
@@ -278,7 +384,11 @@ pub(crate) fn add(s: &mut Session, base: &str, level: Option<u32>, args: &Value)
     let level = level.unwrap_or(START_LEVEL).min(b.parts[0].levels);
     let k = units(s);
     let poly = b.parts[0].at_level(level, &[]).map_err(failed)?;
-    let mesh = mesh_of(&poly, k);
+    let mut mesh = mesh_of(&poly, k);
+    let layer = base_layer(s, entry)?;
+    if let Some(l) = &layer {
+        mesh.paint = l.coat(&b.parts[0].name, &poly);
+    }
     let rig = rig_from(&b.rigged(level, None).map_err(failed)?, &poly, k)?;
     let body = Arc::new(mesh.positions.clone());
     let reply = crate::build_cmds::add(s, args, "Character", mesh, fsc_core::time::Instant::now());
@@ -286,6 +396,7 @@ pub(crate) fn add(s: &mut Session, base: &str, level: Option<u32>, args: &Value)
     let o = s.scene.get_mut(id).expect("just added");
     o.rig = Some(Box::new(rig));
     o.character = Some(Box::new(Character { base: base.to_string(), level, body, blend_self: [1.0; 4], ..Default::default() }));
+    o.material.linear = layer.is_some();
     o.material.subsurface = o.material.subsurface.max(0.35);
     o.material.subsurface_radius = 0.004 * k;
     Ok(id)
@@ -456,11 +567,16 @@ pub(crate) fn add_mesh(s: &mut Session, args: &Value) -> Result<Value, CommandEr
     let wanted = args.get("level").and_then(Value::as_u64).map(|l| l as u32);
     let mut skin: Vec<Mesh> = Vec::new();
     let mut eyes: Vec<Mesh> = Vec::new();
+    let layer = base_layer(s, entry)?;
     for part in &b.parts {
         // Half way up, or as close to it as keeps the whole mesh light: some parts have 750,000 vertices at the top.
         let level = wanted.unwrap_or_else(|| part.levels.div_ceil(2)).min(part.levels);
         let own: Vec<(&str, f32)> = keys.iter().copied().filter(|(n, _)| part.keys.iter().any(|x| x.name == *n)).collect();
-        let m = mesh_of(&part.at_level(level, &own).map_err(failed)?, k);
+        let poly = part.at_level(level, &own).map_err(failed)?;
+        let mut m = mesh_of(&poly, k);
+        if let Some(l) = &layer {
+            m.paint = l.coat(&part.name, &poly);
+        }
         let eye = part.side.is_some() && matches!(part.role, frg_basemesh::Role::Eye | frg_basemesh::Role::Iris);
         if eye && b.category != Category::Eye {
             eyes.push(m);
@@ -474,6 +590,7 @@ pub(crate) fn add_mesh(s: &mut Session, args: &Value) -> Result<Value, CommandEr
         if list.iter().all(|m| m.uvs.len() == m.indices.len()) {
             out.uvs = list.iter().flat_map(|m| m.uvs.iter().copied()).collect();
         }
+        out.paint = list.iter().flat_map(|m| m.paint.iter().copied()).collect();
         out.recompute_normals();
         out
     };
@@ -494,10 +611,11 @@ pub(crate) fn add_mesh(s: &mut Session, args: &Value) -> Result<Value, CommandEr
         let name = s.scene.unique_name(name);
         let id = s.scene.add(name, mesh);
         let index = s.scene.index_of(id).expect("just added");
+        let linear = layer.is_some();
         if parent.is_some() {
             let _ = s.scene.set_parent(id, parent);
         }
-        s.scene.get_mut(id).expect("just added").material = Material { smooth: Some(true), ..Material::default() };
+        s.scene.get_mut(id).expect("just added").material = Material { smooth: Some(true), linear, ..Material::default() };
         edits.push(Edit::Add { id, index, parked: None });
         id
     };

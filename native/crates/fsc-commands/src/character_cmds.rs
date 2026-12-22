@@ -31,6 +31,7 @@ pub struct Bodies {
     /// Mouths built this session, by their settings.
     pub(crate) mouths: HashMap<String, Arc<crate::parts_cmds::MouthParts>>,
     pub(crate) index: Option<Arc<frg_basemesh::Index>>,
+    pub(crate) layers: Option<Arc<HashMap<String, crate::base_cmds::BaseLayer>>>,
     pub(crate) meshes: HashMap<String, Arc<frg_basemesh::BaseMesh>>,
     /// Each character's skin when a step last settled on it (base_cmds::settle).
     pub(crate) settled: HashMap<ObjectId, Arc<Vec<[f32; 3]>>>,

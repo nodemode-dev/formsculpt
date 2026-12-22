@@ -855,7 +855,7 @@ pub static COMMANDS: &[Command] = &[
         mcp: "paint_clear",
         group: Group::Paint,
         label: "Clear Paint",
-        description: "Reset an object's paint to the default clay colour, roughness 0.5 and metalness 0.",
+        description: "Reset an object's paint to the default clay colour, roughness 0.5 and metalness 0. The stylized female keeps the colour of her base layer.",
         keys: &[],
         hints: WRITE,
         schema: sculpt_cmds::id_opt_schema,

@@ -56,17 +56,17 @@ Sculpting works at rest and while posed: a stroke made in a pose is carried back
 
 A Character is a rigged person to start sculpting from, on the **Base** you pick:
 
-- **Female, realistic** (the default), **Male, realistic**, **Female, stylized** and **Male, stylized**: Blender Studio's Human Base Meshes, with a skeleton and weights.
+- **Female, realistic** (the default), **Male, realistic**, **Female, stylized** and **Male, stylized**: Blender Studio's Human Base Meshes, with a skeleton and weights. The stylized female wears a plain grey base layer that is part of her body, with nothing under it; sculpt it and paint over it like the rest of her.
 - **MHR** (the Momentum Human Rig), **MHR LOD 0** (the same body with four times the vertices) and **MPFB2** (the MakeHuman base): the bodies with the 30 sliders.
 - **GNM Head**: Google's head model, with its own identity and expression controls.
 - **Ellie** and **Ellie, short hair**: Ellie from Blender Studio's film Sprite Fright, dressed and rigged, with her own hair and poses.
 
-It comes with eyes, a mouth, brows, lashes and hair, stands on the floor at the origin, and the view frames its face. A scene unit is a metre unless the scene has a real size. The Character section shows only the rows this base has, so the sliders and tapes appear for MHR and MPFB2 and the expressions for the bases that have them. The adult bodies have no clothes.
+It comes with eyes, a mouth, brows, lashes and hair, stands on the floor at the origin, and the view frames its face. A scene unit is a metre unless the scene has a real size. The Character section shows only the rows this base has, so the sliders and tapes appear for MHR and MPFB2 and the expressions for the bases that have them. The other adult bodies have no clothes.
 
 - **Add Character**: adds the chosen base. The line under the buttons names what has to be downloaded first and how large it is; nothing is downloaded before you ask.
-- **Base Meshes...**: a gallery of all 25 meshes in the Human Base Meshes pack: bodies, heads, hands, feet, eyes, teeth, skulls and skeletons. A body is added as a Character with a rig, everything else as an object to sculpt. The two child heads are single heads, named as such.
+- **Base Meshes...**: a gallery of all 25 meshes in the Human Base Meshes pack: bodies, heads, hands, feet, eyes, teeth, skulls and skeletons. A body is added as a Character with a rig, everything else as an object to sculpt. The child heads are single heads, named as such.
 - **Character Packs...**: every pack with its size, whether it is on this computer, and a button to download or remove it. `./formsculpt packs` does the same from a terminal. Characters already in your scene stay as they are when a pack is removed.
-- **Detail level**: a Blender Studio body starts at level 2. A finer level carries your sculpt, paint and mask with it; a coarser one keeps what its vertices can hold.
+- **Detail level**: the realistic Blender Studio bodies start at level 2 of 3; the stylized ones have one level. A finer level carries your sculpt, paint and mask with it; a coarser one keeps what its vertices can hold.
 - **Pose Library**: pick a **Pose kind** (whole body, hands, face, eyes, mouth) and a **Library pose**, set the **Pose amount** and **Mirrored**, for hands which hand, and press **Apply Pose**. Moving the amount changes the same pose; 0 takes it off. **Rest Pose** returns to the rest pose. Face poses show only on bases with expressions.
 - **Pose correctives** (MHR): off by default. Turning them on first shows a warning: "MHR pose correctives may be covered by third-party patents. Turn them on only if you have the right to use them."
 - **Head Identity** (GNM Head): the first identity values as sliders, **Draw Face** for a new face from the model's own sampler (its class and group are rough labels), **Next Face** and **Mean Face**. Every identity, and what you sculpt on this head, is kept within adult proportions; when something is held back the status line says **Held to adult proportions**.

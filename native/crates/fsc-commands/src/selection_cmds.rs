@@ -388,6 +388,7 @@ pub(crate) fn clear_schema() -> Value {
 pub(crate) fn channel_clear(s: &mut Session, args: &Value) -> Result<Value, CommandError> {
     let id = target(s, args)?;
     let channel = clip_channel(args, true)?.expect("required");
+    let coat = if channel == "paint" { crate::base_cmds::undercoat(s, id, false)?.map(|c| c.0) } else { None };
     let o = s.scene.get(id).expect("checked");
     let mut state = ChannelState::default();
     let label = match channel {
@@ -405,7 +406,7 @@ pub(crate) fn channel_clear(s: &mut Session, args: &Value) -> Result<Value, Comm
         }
         _ => {
             if o.mesh.has_paint() || !o.paint_layers.is_empty() {
-                state.paint = Some((Vec::new(), PaintLayers::default()));
+                state.paint = Some((coat.unwrap_or_default(), PaintLayers::default()));
             }
             "Clear Vertex Paint"
         }

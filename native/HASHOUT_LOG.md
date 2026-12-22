@@ -1419,6 +1419,16 @@ A blend keeps each donor's slider values as they were when it was taken (with it
 4. The face marks are vertex numbers picked by eye on a rendered picture of each of the two topologies, under frg-facesolve's names, so the groom and the look read every base alike.
 5. The stylized heads are groomed at 0.66 of their size, so styles made for an adult head's proportions fit their larger one.
 
+### fsc-commands base_cmds.rs BaseLayer, undercoat · the stylized female's base layer
+- refers-to: native/crates/fsc-commands/src/base_cmds.rs :: BaseLayer, base_layer, undercoat, add, add_mesh; native/crates/fsc-commands/src/look_cmds.rs :: repaint; native/crates/fsc-commands/src/sculpt_cmds.rs :: paint_clear; native/crates/fsc-commands/src/selection_cmds.rs :: channel_clear; native/crates/fsc-commands/src/texture_cmds.rs :: texture_create
+- kind: rationale
+- logged: v1.57.1 · 2026-12-22
+1. From form3d-basemeshes 0.1.1 she wears a layer that is her own surface. frg-basemesh gives a body one material, so drawn as it comes the layer has her skin's colour and she looks undressed. The layer is kept as paint, which every renderer, level change, remesh and coloured export already carries.
+2. The face sets that are the layer come from the pack's index, not from a list here. A vertex is the layer only when all its faces are, so the colour never runs past the hem.
+3. The three places that would otherwise give back plain paint (a new look, clearing the paint, a texture from blank) start from `undercoat`. Painting over the layer with a brush stays as free as anywhere else.
+4. Blender Studio's bodies have their UVs in several tiles. A painted texture covers one, so on them it showed most of the body blank, her layer with it; it is refused now, with Pack UVs named as the step before. A bake with no tile named takes every tile, as the window already asked for, or a GLB would carry one tile's colours stretched over the rest.
+5. With the pack gone `undercoat` is an error for her and nothing for the others, so she is refused a repaint and not repainted as bare skin.
+
 ### fsc-commands gnm_cmds.rs · the GNM head held to adult proportions
 - refers-to: native/crates/fsc-commands/src/gnm_cmds.rs :: hold, change, fit; native/crates/fsc-commands/src/live.rs :: stroke_end
 - kind: rationale
