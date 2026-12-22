@@ -44,7 +44,7 @@ A rig is a skeleton saved with the object, with each vertex's weights (up to eig
 - **Smooth Weights**, **Mirror Weights** (left to right, by joint names), **Normalize Weights**.
 - **Reset Pose**: every joint back to rest and the mesh to its rest shape.
 - **Delete Rig**: removes the rig and keeps the posed shape.
-- **Joint**: the joint the Weight brush paints, the heat view shows and Pose Joint turns. With **Show skeleton** on, the bones and joints are drawn over the viewport; press a joint there to pick it.
+- **Joint**: the joint the Weight brush paints, the heat view shows and Pose Joint turns. With **Show skeleton** on, the bones and joints are drawn over the viewport; press a joint there to pick it. Add Character turns it off, so the face is clear.
 - **Skinning**: linear blend, or dual quaternion, which keeps volume at bending and twisting joints.
 - **Weight heat**: the picked joint's weights on the surface, from blue (none) through green and yellow to red (all).
 - **Weight** (brush): paints the picked joint's weights with the brush's radius, strength, falloff, pressure and symmetry, in the **Weight mode** chosen (add, subtract, replace, smooth, scale, sharpen; invert swaps add and subtract). Mirror X paints the mirror joint (`_l` and `_r`, or left and right) on the other side. One stroke is one undo step.

@@ -943,8 +943,10 @@ fn face_box(s: &Session, c: &Character) -> Value {
     let [l, r] = eyes.as_slice() else { return Value::Null };
     let (a, b) = ((l.min + l.max) * 0.5, (r.min + r.max) * 0.5);
     let span = a.distance(b);
-    let middle = (a + b) * 0.5 - Vec3::Y * 0.6 * span;
-    let half = Vec3::new(1.3, 1.9, 1.0) * span;
+    // Measured in eyes, a stylized head is smaller, and the same box would reach far down the body.
+    let (down, size) = if c.base.ends_with("_stylized") { (0.3, 0.68) } else { (0.45, 0.92) };
+    let middle = (a + b) * 0.5 - Vec3::Y * down * span;
+    let half = Vec3::new(1.3, 1.9, 1.0) * size * span;
     json!({"min": (middle - half).to_array(), "max": (middle + half).to_array()})
 }
 

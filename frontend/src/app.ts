@@ -2179,7 +2179,12 @@ class SceneView {
       this.drawSkeleton();
       this.viewport.invalidate();
     });
-    shell.character.attach({ run: (name, args) => this.run(name, args), preview: (name, args) => this.preview(name, args), frame: (box) => (box ? this.viewport.frameBounds(box.min, box.max) : this.frameActive()), refresh: () => this.refresh(), note: (text) => this.note(text), active: () => this.activeObject(), projector: () => this.projector(), save: (blob, name) => saveBlob(blob, name), objects: () => this.scene.objects, ray: (x, y) => this.viewport.rayAtClient(x, y) });
+    const runCharacter = (name: string, args: Record<string, unknown>): Promise<void> => {
+      // A new character is met face to face, without its skeleton drawn across the face; Show skeleton brings it back.
+      if (name === 'add_character') shell.rigSkeleton.checked = false;
+      return this.run(name, args);
+    };
+    shell.character.attach({ run: runCharacter, preview: (name, args) => this.preview(name, args), frame: (box) => (box ? this.viewport.frameBounds(box.min, box.max) : this.frameActive()), refresh: () => this.refresh(), note: (text) => this.note(text), active: () => this.activeObject(), projector: () => this.projector(), save: (blob, name) => saveBlob(blob, name), objects: () => this.scene.objects, ray: (x, y) => this.viewport.rayAtClient(x, y) });
     // With Edit face on, a press on a face marker (or a Ctrl-press on the head) is the Character section's.
     shell.canvas.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || !shell.character.pointerDown(e)) return;

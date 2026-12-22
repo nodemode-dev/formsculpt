@@ -1602,8 +1602,10 @@ export class GlRenderer {
     const strandAt = gl.getUniformLocation(this.program,'uStrand');
     const pointsAt = gl.getUniformLocation(this.program,'uStrandPoints');
     gl.uniform1f(strandAt, 0);
-    // One pixel's size at distance 1, or anywhere in a parallel view, from the projection's vertical scale.
-    const pixel = 2 / (Math.max(1, height) * camera.projection()[5]);
+    // One pixel's size at distance 1, or anywhere in a parallel view, from the projection's vertical scale; half of it
+    // where a pixel has several samples to draw a finer line with (never offscreen, where the post effects draw).
+    const fine = !post && gl.getContextAttributes()?.antialias === true;
+    const pixel = (fine ? 1 : 2) / (Math.max(1, height) * camera.projection()[5]);
     let adding = false;
     for (const [id, m] of objects) {
       gl.uniformMatrix4fv(model, false, this.previews.get(id) ?? IDENTITY);

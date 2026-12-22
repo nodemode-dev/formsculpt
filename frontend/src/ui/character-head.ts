@@ -104,7 +104,7 @@ export class HeadPanel {
       this.shapes.push({ range, value });
       this.gnm.push(r);
     }
-    this.ellie.push(el('div', 'char-group', "Ellie's garments"));
+    this.ellie.push(el('div', 'char-group', "Ellie's Garments"));
     for (const [key, label] of GARMENTS) {
       const worn = el('input');
       worn.type = 'checkbox';
