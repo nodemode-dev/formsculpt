@@ -154,11 +154,16 @@ export function startSelectLists(): void {
   }, true);
   document.addEventListener('keydown', (e) => {
     if (!listed(e.target) || e.ctrlKey || e.metaKey) return;
-    if (e.key !== ' ' && e.key !== 'Enter' && e.key !== 'F4' && !(e.altKey && e.key === 'ArrowDown')) return;
+    if (e.key !== ' ' && e.key !== 'F4' && !(e.altKey && e.key === 'ArrowDown')) return;
     e.preventDefault();
     e.stopPropagation();
     open(e.target);
   }, true);
+  document.addEventListener('keydown', (e) => {
+    if (e.defaultPrevented || e.key !== 'Enter' || !listed(e.target) || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    open(e.target);
+  });
   document.addEventListener('scroll', (e) => {
     if (owner && !pop?.contains(e.target as Node)) close(false);
   }, true);

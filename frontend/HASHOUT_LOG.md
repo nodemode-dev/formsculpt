@@ -2050,7 +2050,7 @@ The shared module sets its flag only when the tour is finished, so closing the d
 - refers-to: src/ui/select-list.ts (new) :: startSelectLists, open, place; src/styles/select-list.css (new)
 - kind: feat
 - logged: v1.56.0 · 2026-12-21
-FormVis puts a button over each `<select>`. Here selects also lie transparent over the tablet and ZUI buttons and are moved between panels, so the select stays as it is and only its list is replaced: a press, Space, Enter, F4 or Alt+Down on any single select opens one shared card in the overlay root, and a choice sets the value and fires `input` and `change`. Sixteen options or more get a search field. Android keeps the system's list.
+FormVis puts a button over each `<select>`. Here selects also lie transparent over the tablet and ZUI buttons and are moved between panels, so the select stays as it is and only its list is replaced: a press, Space, Enter, F4 or Alt+Down on any single select opens one shared card in the overlay root, and a choice sets the value and fires `input` and `change`. Enter waits for the select's own listeners first: the choice dialog in `app-dialogs.ts` reads it as OK. Sixteen options or more get a search field. Android keeps the system's list.
 
 ### src/ui/icons.ts, src/ui/home.ts, src/app.ts, src/ui/zbrush-layout.ts · FormDeck's gear and Home's seam
 - refers-to: src/ui/icons.ts :: GLYPHS.settings; src/app.ts :: buildShell (barTools); src/ui/zbrush-layout.ts :: title tools; src/ui/home.ts :: sidePanel, NAV_MIN, NAV_MAX, NAV_DEFAULT
