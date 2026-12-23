@@ -866,3 +866,16 @@ The engine knows the bodies record and where it reads the pack but has no networ
 - kind: fix
 - logged: v1.56.0 · 2026-12-21
 1. S-formsculpt-012: `/api/engine/view` passes `yaw`, `pitch`, `distance`, `fov_deg` and `target` ("x,y,z", read into three numbers or refused with 400) on to get_view when given, so the window's Path render renders the window's own camera. Without them the route behaves as before.
+
+## formsculpt 1.57.2 · asking about a pack is not a change
+
+### app/services/engine.py PACK_QUESTIONS, _asks_only, dispatch
+- refers-to: backend/app/services/engine.py :: PACK_QUESTIONS, _asks_only, dispatch; frontend/src/ui/character-parts.ts :: PartsPanel.sync; frontend/src/ui/agent-link.ts :: AgentLink.tick
+- kind: fix
+- logged: v1.57.2 · 2026-12-23
+1. CI's window check never saw the network go quiet. `character_pack` also downloads and removes, so it is not marked read-only, and `dispatch` raised the change epoch even for `status` and `list`. The window refreshes when the epoch moves, and since 1.57.0 each refresh asks for the hair pack's status while the pack is missing, so a computer without it refreshed about once a second for good, and the autosave took each question for a change. `status` and `list` no longer raise the epoch; `download` still does, so a pack an agent fetches shows in the window. Was, in `dispatch`:
+   ```python
+       if reply.get("ok") and not read_only(name):
+           _bump()
+   ```
+2. The check could pass with the loop there: it waits for the first half second without a request, which can come before the window has started. A slower runner has no such gap.

@@ -63,6 +63,12 @@ def read_only(name: str) -> bool:
 
 
 PACK_COMMANDS = {"character.pack", "character_pack"}
+PACK_QUESTIONS = {"status", "list"}
+
+
+def _asks_only(name: str, args: dict | None) -> bool:
+    """Whether a command leaves everything as it was: a read-only one, or character_pack asked about the packs."""
+    return read_only(name) or (name in PACK_COMMANDS and ((args or {}).get("action") or "status") in PACK_QUESTIONS)
 
 
 def _fetch_pack(library: str = "bodies") -> dict | None:
@@ -117,7 +123,7 @@ def dispatch(name: str, args: dict | None) -> dict:
             return failed
     with _lock:
         reply = json.loads(_engine.dispatch(name, json.dumps(args or {})))
-    if reply.get("ok") and not read_only(name):
+    if reply.get("ok") and not _asks_only(name, args):
         _bump()
     return reply
 
