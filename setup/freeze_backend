@@ -10,8 +10,10 @@ cd "$FSC_ROOT/backend"
 sep=":"
 [ "$(fs_os)" = windows ] && sep=";"
 ext="$(fs_exe)"
+files="formsculpt-engine-files"
+if [ "$(fs_os)" = windows ]; then form=(--onedir --contents-directory "$files"); else form=(--onefile); fi
 rm -rf build/pyinstaller dist-engine
-pyinstaller --noconfirm --clean --onefile --name formsculpt-engine \
+pyinstaller --noconfirm --clean "${form[@]}" --name formsculpt-engine \
   --distpath dist-engine --workpath build/pyinstaller --specpath build/pyinstaller \
   --add-data "$(fs_native_path "$FSC_ROOT/frontend/dist")${sep}frontend_dist" \
   --add-data "$(fs_native_path "$FSC_ROOT/integrations/blender/formsculpt_link")${sep}integrations/blender/formsculpt_link" \
@@ -19,13 +21,21 @@ pyinstaller --noconfirm --clean --onefile --name formsculpt-engine \
   --add-data "$(fs_native_path "$FSC_ROOT/integrations/unity")${sep}integrations/unity" \
   --add-data "$(fs_native_path "$FSC_ROOT/plugins")${sep}plugins" \
   --add-data "$(fs_native_path "$FSC_ROOT/THIRD-PARTY-NOTICES.txt")${sep}." \
-  --collect-submodules app --collect-submodules uvicorn --collect-all fsc_engine \
+  --add-data "$(fs_native_path "$FSC_ROOT/setup/mcp_stdio.py")${sep}." \
+  --collect-submodules app --collect-submodules uvicorn --collect-submodules keyring --collect-all fsc_engine \
   --hidden-import app.services.cmd_terminal --hidden-import app.services.claude_code --hidden-import app.services.cmd_chat \
   $([ "$(fs_os)" = windows ] && echo --hidden-import winpty || echo --hidden-import ptyprocess) \
   $([ "$(fs_os)" = windows ] && [ "${FSC_ENGINE_WINDOWED:-1}" != 0 ] && echo --noconsole) \
   "$(fs_native_path "$FSC_ROOT/backend/formsculpt_engine.py")"
 mkdir -p "$FSC_ROOT/src-tauri/binaries"
 out="$FSC_ROOT/src-tauri/binaries/formsculpt-engine-${triple}${ext}"
-cp "dist-engine/formsculpt-engine${ext}" "$out"
-"$out" --selfcheck
+if [ "$(fs_os)" = windows ]; then
+  "dist-engine/formsculpt-engine/formsculpt-engine${ext}" --selfcheck
+  rm -rf "$FSC_ROOT/src-tauri/binaries/$files"
+  cp "dist-engine/formsculpt-engine/formsculpt-engine${ext}" "$out"
+  cp -R "dist-engine/formsculpt-engine/$files" "$FSC_ROOT/src-tauri/binaries/$files"
+else
+  cp "dist-engine/formsculpt-engine${ext}" "$out"
+  "$out" --selfcheck
+fi
 fs_say "sidecar ready: $out"

@@ -27,7 +27,8 @@ usage: ./formsculpt [command] [options]
   bench [level]       time mesh build, normals, BVH, raycasts and brush-radius queries (icosphere level, default 8)
   bench perf [small|full] [runs]
                       time the sculpting suite natively and in each browser engine build, side by side
-  mcp                 formsculpt over MCP's stdio transport (starts the engine if it is not running)
+  run mcp [--check]   formsculpt over MCP's stdio transport (starts the engine if it is not running); --check prints its name, version and tool count
+  mcp                 the same as run mcp
   script FILE [JSON]  run a Python script with fsc.call(command, **args), on the running engine or its own
   i18n extract|check  collect the English interface strings, or report each language table's coverage
   packs [NAME..]      list form3d's data packs, or fetch some (basemeshes, groom, poses, bodies, gnm, ellie, anatomy, vision) into the data folder, checked against their records in native/; packs remove NAME deletes one
@@ -70,7 +71,11 @@ case "$cmd" in
   doctor) exec setup/doctor "$@" ;;
   bench) exec setup/bench "$@" ;;
   test) exec setup/run_tests "$@" ;;
-  mcp) exec python3 setup/mcp_stdio.py "$@" ;;
+  mcp|--mcp) exec python3 setup/mcp_stdio.py "$@" ;;
+  run)
+    [ "${1:-}" = mcp ] || { usage; exit 2; }
+    shift
+    exec python3 setup/mcp_stdio.py "$@" ;;
   script)
     # Scripts are named relative to where the command was typed, before the cd above.
     py=python3

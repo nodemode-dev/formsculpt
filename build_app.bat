@@ -49,11 +49,13 @@ echo [formsculpt] == freezing the service and engine into the app's sidecar
 pushd backend
 if exist build\pyinstaller rmdir /s /q build\pyinstaller
 if exist dist-engine rmdir /s /q dist-engine
-pyinstaller --noconfirm --clean --onefile --name formsculpt-engine --distpath dist-engine --workpath build\pyinstaller --specpath build\pyinstaller --add-data "%~dp0frontend\dist;frontend_dist" --add-data "%~dp0integrations\blender\formsculpt_link;integrations/blender/formsculpt_link" --add-data "%~dp0integrations\unreal;integrations/unreal" --add-data "%~dp0integrations\unity;integrations/unity" --add-data "%~dp0plugins;plugins" --add-data "%~dp0THIRD-PARTY-NOTICES.txt;." --collect-submodules app --collect-submodules uvicorn --collect-all fsc_engine --hidden-import app.services.cmd_terminal --hidden-import app.services.claude_code --hidden-import app.services.cmd_chat --hidden-import winpty "%~dp0backend\formsculpt_engine.py" || ( popd & goto :failed )
+pyinstaller --noconfirm --clean --onedir --contents-directory formsculpt-engine-files --name formsculpt-engine --distpath dist-engine --workpath build\pyinstaller --specpath build\pyinstaller --add-data "%~dp0frontend\dist;frontend_dist" --add-data "%~dp0integrations\blender\formsculpt_link;integrations/blender/formsculpt_link" --add-data "%~dp0integrations\unreal;integrations/unreal" --add-data "%~dp0integrations\unity;integrations/unity" --add-data "%~dp0plugins;plugins" --add-data "%~dp0THIRD-PARTY-NOTICES.txt;." --add-data "%~dp0setup\mcp_stdio.py;." --collect-submodules app --collect-submodules uvicorn --collect-submodules keyring --collect-all fsc_engine --hidden-import app.services.cmd_terminal --hidden-import app.services.claude_code --hidden-import app.services.cmd_chat --hidden-import winpty "%~dp0backend\formsculpt_engine.py" || ( popd & goto :failed )
 popd
 if not exist src-tauri\binaries mkdir src-tauri\binaries
-copy /y backend\dist-engine\formsculpt-engine.exe "src-tauri\binaries\formsculpt-engine-%TRIPLE%.exe" >nul || goto :failed
-"src-tauri\binaries\formsculpt-engine-%TRIPLE%.exe" --selfcheck || goto :failed
+backend\dist-engine\formsculpt-engine\formsculpt-engine.exe --selfcheck || goto :failed
+copy /y backend\dist-engine\formsculpt-engine\formsculpt-engine.exe "src-tauri\binaries\formsculpt-engine-%TRIPLE%.exe" >nul || goto :failed
+if exist src-tauri\binaries\formsculpt-engine-files rmdir /s /q src-tauri\binaries\formsculpt-engine-files
+xcopy /e /i /q /y backend\dist-engine\formsculpt-engine\formsculpt-engine-files src-tauri\binaries\formsculpt-engine-files >nul || goto :failed
 
 echo.
 echo [formsculpt] == building the desktop app (the first build compiles several hundred Rust crates)

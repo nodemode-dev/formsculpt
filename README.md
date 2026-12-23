@@ -109,7 +109,8 @@ FormSculpt opens on **Home**: your recent sculpts with previews, ten starting me
 251 commands live in one registry in `native/crates/fsc-commands`; the window, the keyboard and the MCP server all call them.
 
 ```sh
-./formsculpt mcp                       # MCP server on stdio for Claude Code, Codex, OpenCode, Cursor, Antigravity and Grok Build
+./formsculpt run mcp                   # MCP server on stdio for Claude Code, Codex, OpenCode, Cursor, Antigravity and Grok Build (./formsculpt mcp is the same)
+./formsculpt run mcp --check           # one line of JSON: the name, version, tool count and transports of that server
 ./formsculpt agents install            # register FormSculpt with Claude Code, Codex, Cursor, Antigravity and Grok Build
 ./formsculpt agents install --dry-run  # say what install would change, and change nothing
 ./formsculpt agents sync               # refresh the skill's tool reference, its .agents/skills mirror and agents/manifest.json

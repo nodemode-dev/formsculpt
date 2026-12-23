@@ -29,7 +29,9 @@ def _view() -> dict:
 
 
 @router.get("/providers")
-def read() -> dict:
+def read(settings: bool = False) -> dict:
+    if settings:
+        providers.keys.adopt()
     return _view()
 
 

@@ -879,3 +879,18 @@ The engine knows the bodies record and where it reads the pack but has no networ
            _bump()
    ```
 2. The check could pass with the loop there: it waits for the first half second without a request, which can come before the window has started. A slower runner has no such gap.
+## formsculpt 1.56.0 · the engine's first step, MCP in the packaged engine, key status
+
+### formsculpt_engine.py, engine_start.py, engine_mcp.py · main, mcp
+- refers-to: engine_start.py (new) :: prepare, watch_start; engine_mcp.py (new) :: serve; formsculpt_engine.py :: main, mcp, serve, selfcheck; app/services/engine.py :: declared; app/routers/mcp.py :: tools, mcp; ../agents/commands.json
+- kind: feat
+- logged: v1.56.0 · 2026-12-21
+1. Both new files are the family's shared copies, unchanged. `prepare()` is the first call in `main()`: Python 3.12's `platform` asks WMI on Windows with no time limit, and on a PC whose WMI never answers the app never opened. After 30 seconds without a server the log says where the start is stuck.
+2. The packaged engine had no MCP entry; only a checkout's `setup/mcp_stdio.py` did. `formsculpt-engine run mcp` asks the running app, or answers the lists from the route in its own process, taking no lock and writing nothing, and opens the app for a tool call. The bridge file is packed for its address and key, and `--selfcheck` fails without it.
+3. `tools/list` needed the native module. Without it the list now comes from `agents/commands.json`, the engine's catalogue written by `agents sync`; `tools/call` is refused as before. `/api/capabilities` and the window still report the module as missing.
+
+### app/core/key_index.py, app/services/keys.py, app/services/providers.py · a status check opens no keychain
+- refers-to: app/core/key_index.py (new); app/services/keys.py :: get, put, summary, adopt, kept; app/services/providers.py :: key_views; app/routers/providers.py :: read
+- kind: fix
+- logged: v1.56.0 · 2026-12-21
+Listing the providers read every key from the keychain, which on a Mac with an unsigned engine is a password prompt. `keys.json` in the data folder names the saved keys with their last four characters, never a key; the store itself (`form_secrets.py`) and the saved keys stay as they are. `GET /api/providers?settings=true`, sent only when Preferences opens, lists keys saved before this release once. The shared file listed them only while `keys.json` did not exist, so a key used first would have hidden the older ones; this copy marks the step as done instead (`.adopted`).

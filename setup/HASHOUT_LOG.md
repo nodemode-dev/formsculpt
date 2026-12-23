@@ -94,3 +94,16 @@ Facial tissue needs the form3d-anatomy skull (BodyParts3D, CC BY 4.0, 620 KB) an
 2. With no name `packs` used to fetch every pack. That was 146 MB and would now be 470, so with no name it lists them and fetches nothing.
 3. Packs can be removed (`packs remove NAME`, character_pack with remove): the service deletes every stamped version of the pack, so an older one left by an update goes too. What the engine has read stays in memory until it restarts.
 4. 1.57.1: form3d-basemeshes 0.1.0 was withdrawn, because its stylized female has no base layer. `WITHDRAWN` names it, and the service deletes a stamped copy when it starts, as `./formsculpt packs` does. Other older versions are left alone: an older FormSculpt on the same data folder may still read them.
+## formsculpt 1.56.0 · a one-folder Windows engine, `run mcp`, and the Linux mirrors
+
+### freeze_backend, desktop_dev, clean, ../formsculpt.bat, ../build_app.bat · the Windows engine is a folder
+- refers-to: setup/freeze_backend; setup/desktop_dev; setup/clean; formsculpt.bat :: :freeze, :desktopdev, :clean; build_app.bat; src-tauri/tauri.windows.conf.json (new)
+- kind: fix
+- logged: v1.56.0 · 2026-12-21
+A `--onefile` engine unpacks itself into %TEMP% at every start and antivirus can hold it past the window's 90 seconds. On Windows all three freeze paths (the release build runs the bash one in Git Bash) use `--onedir --contents-directory formsculpt-engine-files`, run `--selfcheck` in the folder, and copy the program and the folder into `src-tauri/binaries`; `tauri.windows.conf.json` packs the folder beside the engine. Linux and macOS stay one file. `setup/mcp_stdio.py` and keyring's backends are packed on every system. No Windows build was made here.
+
+### agents.py, mcp_stdio.py, ../formsculpt, ../.github/workflows/ci.yml · one MCP command, and faster packages in CI
+- refers-to: setup/agents.py :: commands_text, launch, manifest_text, sync; setup/mcp_stdio.py :: check; formsculpt; formsculpt.bat :: :runmcp; .github/workflows/ci.yml :: window, desktop-shell
+- kind: feat
+- logged: v1.56.0 · 2026-12-21
+The launchers take `run mcp` beside `mcp` and `--mcp`; `--check` runs the engine's own check. `agents/manifest.json` gains `mcp.launch`, read from `externalBin`, the engine's entry and `engine_start.MCP_WORDS`, and `agents check` fails when they part. The CI's Apt mirror step deleted the fastest mirror and pinned a slow one; formcompiler's `linux-packages` action measures them and keeps packages and Playwright's browser between runs.

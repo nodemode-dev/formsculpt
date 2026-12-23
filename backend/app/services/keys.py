@@ -4,7 +4,7 @@ start() runs once when the engine starts, before any key is read. formsculpt kep
 there is nothing earlier to move into the store.
 """
 
-from app.core import config, form_secrets
+from app.core import config, form_secrets, key_index
 
 APP_ID = "formsculpt"
 SecretsError = form_secrets.SecretsError
@@ -26,17 +26,30 @@ def ready() -> None:
 
 def get(name: str) -> str | None:
     ready()
-    return form_secrets.get(name)
+    return key_index.get(name)
 
 
 def put(name: str, value: str) -> None:
     ready()
     if value:
-        form_secrets.set(name, value)
+        key_index.put(name, value)
     else:
-        form_secrets.delete(name)
+        key_index.delete(name)
+
+
+def summary(name: str) -> tuple[bool, str]:
+    ready()
+    return key_index.summary(name)
+
+
+def adopt() -> None:
+    ready()
+    try:
+        key_index.adopt()
+    except (SecretsError, OSError):
+        return
 
 
 def kept() -> str:
     ready()
-    return "keychain" if form_secrets.where()["store"] == "system" else "file"
+    return "keychain" if key_index.store() == "system" else "file"
