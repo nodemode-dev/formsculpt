@@ -21,6 +21,20 @@ speaking for the project elsewhere.
 - Publishing anyone's private information without their explicit permission.
 - Deliberately derailing discussions, or sustained disruption of any kind.
 
+## Acceptable use
+
+You are responsible for what you make with this app and for following the laws that apply to you.
+
+Do not use it to:
+
+- make sexual content involving anyone under 18, or any character who is or appears to be under 18;
+- harass, threaten or demean a person;
+- make a likeness of a real person without the right to do so, or to deceive others.
+
+Characters and models that come from others keep their own licences and credits; keep those with your work where the licence asks for it.
+
+To the extent the law allows, NodeAgentc, Inc. is not responsible or liable for how people use this app or for what they make with it.
+
 ## Reporting
 
 Report anything that breaks this code by opening an

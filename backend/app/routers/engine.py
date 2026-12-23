@@ -115,12 +115,24 @@ async def export_file(format: str = Query("glb", pattern="^(obj|stl|ply|glb|3mf|
 
 
 @router.get("/view")
-async def view_image(view: str = "three_quarter", width: int = Query(640, ge=64, le=4096), height: int = Query(640, ge=64, le=4096), shading: str = "clay", background: str = "dark", render: str = Query("preview", pattern="^(preview|path)$"), samples: int = Query(32, ge=1, le=1024), bounces: int = Query(4, ge=1, le=8), pass_: str = Query("beauty", alias="pass", pattern="^(beauty|depth|normal|ao)$"), aperture: float = Query(0.0, ge=0.0, le=1.0), denoise: bool = False) -> Response:
+async def view_image(view: str = "three_quarter", width: int = Query(640, ge=64, le=4096), height: int = Query(640, ge=64, le=4096), shading: str = "clay", background: str = "dark", render: str = Query("preview", pattern="^(preview|path)$"), samples: int = Query(32, ge=1, le=1024), bounces: int = Query(4, ge=1, le=8), pass_: str = Query("beauty", alias="pass", pattern="^(beauty|depth|normal|ao)$"), aperture: float = Query(0.0, ge=0.0, le=1.0), denoise: bool = False, yaw: float | None = Query(None, ge=-360, le=360), pitch: float | None = Query(None, ge=-90, le=90), target: str | None = None, distance: float | None = Query(None, gt=0), fov_deg: float | None = Query(None, ge=5, le=120)) -> Response:
     """The scene rendered headless (the get_view command) as a PNG, for previews and for anything that wants a picture;
     render=path is the path-traced production render, with pass (depth, normal, ao), aperture (depth of field) and
-    denoise (the edge-aware filter over the beauty pass)."""
+    denoise (the edge-aware filter over the beauty pass). yaw, pitch, target ("x,y,z"), distance and fov_deg give
+    the window's own camera."""
     _guard()
     args = {"view": view, "width": width, "height": height, "shading": shading, "background": background, "render": render, "samples": samples, "bounces": bounces}
+    for key, value in (("yaw", yaw), ("pitch", pitch), ("distance", distance), ("fov_deg", fov_deg)):
+        if value is not None:
+            args[key] = value
+    if target is not None:
+        try:
+            point = [float(x) for x in target.split(",")]
+        except ValueError:
+            raise HTTPException(status_code=400, detail="target is x,y,z")
+        if len(point) != 3:
+            raise HTTPException(status_code=400, detail="target is x,y,z")
+        args["target"] = point
     if render == "path":
         args.update({"pass": pass_, "aperture": aperture, "denoise": denoise})
     try:

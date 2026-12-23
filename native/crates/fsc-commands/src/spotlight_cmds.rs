@@ -475,7 +475,8 @@ pub(crate) fn spotlight_apply(s: &mut Session, args: &Value) -> Result<Value, Co
     for &(v, c, wgt) in &hits {
         let before = object.mesh.paint[v as usize];
         let was = object.paint_target(v);
-        object.paint_vertex(v, fsc_core::paint_from5(&[srgb(c[0]), srgb(c[1]), srgb(c[2]), 0.5, 0.0]), [true, false, false, false, false], wgt.min(1.0), false);
+        let own = object.material.paint_color([srgb(c[0]), srgb(c[1]), srgb(c[2])]);
+        object.paint_vertex(v, fsc_core::paint_from5(&[own[0], own[1], own[2], 0.5, 0.0]), [true, false, false, false, false], wgt.min(1.0), false);
         object.composite_paint(Some(&[v]));
         let after = object.mesh.paint[v as usize];
         let now = object.paint_target(v);

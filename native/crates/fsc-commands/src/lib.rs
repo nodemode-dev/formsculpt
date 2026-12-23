@@ -1,16 +1,19 @@
 mod arrange_cmds;
 mod bake_cmds;
+mod base_cmds;
 mod bridge_cmds;
 mod build_cmds;
 mod character_cmds;
 mod curve_cmds;
 mod cut_cmds;
 mod dna_cmds;
+mod ellie_cmds;
 mod exchange;
 mod eye_cmds;
 mod face_cmds;
 mod file_cmds;
 mod form3d;
+mod gnm_cmds;
 mod gof_cmds;
 mod group_cmds;
 mod hierarchy_cmds;
@@ -27,6 +30,7 @@ mod paint_layer_cmds;
 mod parts_cmds;
 mod patch_cmds;
 mod place_cmds;
+mod pose_cmds;
 mod repeat_cmds;
 mod rig_cmds;
 mod scene_cmds;
@@ -851,7 +855,7 @@ pub static COMMANDS: &[Command] = &[
         mcp: "paint_clear",
         group: Group::Paint,
         label: "Clear Paint",
-        description: "Reset an object's paint to the default clay colour, roughness 0.5 and metalness 0.",
+        description: "Reset an object's paint to the default clay colour, roughness 0.5 and metalness 0. The stylized female keeps the colour of her base layer.",
         keys: &[],
         hints: WRITE,
         schema: sculpt_cmds::id_opt_schema,
@@ -1180,8 +1184,8 @@ pub static COMMANDS: &[Command] = &[
         id: "character.pack",
         mcp: "character_pack",
         group: Group::Character,
-        label: "Body Pack",
-        description: "The bodies Characters are made from (the form3d-bodies pack: the Momentum Human Rig, Apache-2.0, and the MPFB2 base, CC0): status says whether they are on this computer and where; download fetches them once (144 MB) through the engine service, checked against the SHA-256 the engine carries. Nothing is downloaded until this is asked for.",
+        label: "Character Packs",
+        description: "The data packs Characters are made from: basemeshes (the default bodies, 57 MB), groom (hair, 100 KB), poses (220 KB), bodies (MHR and MPFB2, 144 MB), gnm (the GNM Head, 104 MB), ellie (166 MB), anatomy and vision. status says whether one is on this computer and where, and list says it of all; download fetches one once through the engine service, checked against the SHA-256 the engine carries; remove deletes one from this computer. Nothing is downloaded until this is asked for.",
         keys: &[],
         hints: hints(false, false, true, false),
         schema: character_cmds::pack_schema,
@@ -1203,7 +1207,7 @@ pub static COMMANDS: &[Command] = &[
         mcp: "add_character",
         group: Group::Character,
         label: "Add Character",
-        description: "Add a Character: an adult body from the body pack (base mhr, the Momentum Human Rig, by default; mpfb2 the MakeHuman base) shaped by the body sliders, with UVs, a saved rig of the body's own skeleton and skin weights, standing on the floor at the origin, a scene unit a metre unless the scene has a real size. Its vertex order is fixed: topology tools refuse it until detach_character. Every body is 18 or older. One undo step.",
+        description: "Add a Character with UVs, a saved rig and skin weights, standing on the floor at the origin, a scene unit a metre unless the scene has a real size: Blender Studio's realistic female body by default (base female; male and the two stylized ones beside it), MHR or MPFB2 shaped by the body sliders, Google's GNM Head, or Ellie dressed. Unless finish is false it comes with eyes, skin, lips, brows, lashes, hair and, where the base has a mouth, teeth and a tongue. Its vertex order is fixed: topology tools refuse it until detach_character. Every body the sliders make is 18 or older. missing_packs in the reply names packs it could have used. One undo step.",
         keys: &[],
         hints: WRITE,
         schema: character_cmds::add_schema,
@@ -1225,7 +1229,7 @@ pub static COMMANDS: &[Command] = &[
         mcp: "get_character",
         group: Group::Character,
         label: "Character Info",
-        description: "A Character's base, its slider values as shown and as stored, and whether its body still fits the mesh. Read-only.",
+        description: "A Character's base and what it can do (has_sliders, has_mouth, levels, pose_kinds), its slider values as shown and as stored, its subdivision level, library pose, eyes, parts and look, a GNM head's identity and expression, Ellie's garments, and whether its body still fits the mesh. Read-only.",
         keys: &[],
         hints: READ,
         schema: character_cmds::target_schema,
@@ -1241,6 +1245,105 @@ pub static COMMANDS: &[Command] = &[
         hints: WRITE,
         schema: character_cmds::target_schema,
         run: character_cmds::detach,
+    },
+    Command {
+        id: "character.level",
+        mcp: "set_character_level",
+        group: Group::Character,
+        label: "Character Level",
+        description: "Put a Character made from a base mesh at another of its subdivision levels (0 the authored cage, up to the finest get_character gives as levels), its sculpt, paint, mask, rig and pose carried: up spreads each move onto the vertices between, down keeps the vertices both levels share. Refuses with has_layers while it has sculpt layers. One undo step.",
+        keys: &[],
+        hints: WRITE,
+        schema: base_cmds::level_schema,
+        run: base_cmds::set_level,
+    },
+    Command {
+        id: "character.base_meshes",
+        mcp: "list_base_meshes",
+        group: Group::Character,
+        label: "Base Meshes",
+        description: "Blender Studio's Human Base Meshes (CC0) as the form3d-basemeshes pack lists them: id, name, category (body, head, hand, foot and others), style, authors, height, levels, vertex counts, the shapes a mesh has and whom each shows, and the Character base a body is; with thumbnails, each one's picture as a base64 PNG. Read-only.",
+        keys: &[],
+        hints: READ,
+        schema: base_cmds::list_schema,
+        run: base_cmds::list,
+    },
+    Command {
+        id: "character.add_base_mesh",
+        mcp: "add_base_mesh",
+        group: Group::Character,
+        label: "Add Base Mesh",
+        description: "Add one of Blender Studio's base meshes as an ordinary object to sculpt, beside what is in the scene, at a subdivision level and with shape amounts for a mesh that has shapes; a head's or body's eyes are an object of their own under it. The child heads (shapes of head-generic) are standalone heads. For a body with a rig, hair and poses use add_character. One undo step.",
+        keys: &[],
+        hints: WRITE,
+        schema: base_cmds::add_schema,
+        run: base_cmds::add_mesh,
+    },
+    Command {
+        id: "character.head_identity",
+        mcp: "set_head_identity",
+        group: Group::Character,
+        label: "Head Identity",
+        description: "Shape a GNM head: identity components by name (-3 to 3), a whole face drawn from GNM's own sampler by its two class labels and a seed (the labels are GNM's and rough), or back to the mean face. What was sculpted stays on it, and the head is held to adult proportions; held in the reply gives the share of the sculpt that was kept. One undo step.",
+        keys: &[],
+        hints: WRITE,
+        schema: gnm_cmds::identity_schema,
+        run: gnm_cmds::set_identity,
+    },
+    Command {
+        id: "character.garment",
+        mcp: "show_garment",
+        group: Group::Character,
+        label: "Ellie's Garments",
+        description: "Show or hide one of Ellie's garments with all its parts (jacket, shorts, boots, handkerchief, fannypack, watch, earrings); her closed bodysuit is under them. Not an undo step.",
+        keys: &[],
+        hints: WRITE,
+        schema: ellie_cmds::garment_schema,
+        run: ellie_cmds::garment,
+    },
+    Command {
+        id: "pose.list",
+        mcp: "list_poses",
+        group: Group::Character,
+        label: "Pose Library",
+        description: "The library poses a Character's base can take, by category (full, hands, face, eyes, mouth), with the last one it took and the library's credit: Blender Studio's Ellie Pose Library (CC-BY) from the form3d-poses pack, or on Ellie her own clips. Bases without face controls list no face, eye or mouth poses. Read-only.",
+        keys: &[],
+        hints: READ,
+        schema: pose_cmds::list_schema,
+        run: pose_cmds::list,
+    },
+    Command {
+        id: "pose.apply",
+        mcp: "apply_pose",
+        group: Group::Character,
+        label: "Apply Pose",
+        description: "Put a Character in a library pose by an amount 0 to 1, mirrored if asked, a hand pose on the left, right or both hands. A full pose stands the body on the floor; a hand, face, eye or mouth pose changes only its own part, so they layer. The same pose again with another amount starts from what the character was doing before it. Eyes, hair and parts follow. One undo step.",
+        keys: &[],
+        hints: WRITE,
+        schema: pose_cmds::apply_schema,
+        run: pose_cmds::apply,
+    },
+    Command {
+        id: "pose.rest",
+        mcp: "rest_pose",
+        group: Group::Character,
+        label: "Rest Pose",
+        description: "Put a Character back in its rest pose with a neutral face and its eyes ahead. Anything sculpted while it was posed is kept. One undo step.",
+        keys: &[],
+        hints: WRITE,
+        schema: character_cmds::target_schema,
+        run: pose_cmds::reset,
+    },
+    Command {
+        id: "pose.correctives",
+        mcp: "pose_correctives",
+        group: Group::Character,
+        label: "Pose Correctives",
+        description: "MHR's pose correctives (skin shapes that follow the bend of a joint): off until a person turns them on, for this run of the engine only. Turning them on needs accepted_warning with the exact warning text the reply gives, after the person has read it and agreed; never answer for them. Without arguments it says how they are set.",
+        keys: &[],
+        hints: hints(false, false, true, false),
+        schema: pose_cmds::correctives_schema,
+        run: pose_cmds::correctives,
     },
     Command {
         id: "character.measure",
@@ -1478,7 +1581,7 @@ pub static COMMANDS: &[Command] = &[
         mcp: "set_brows",
         group: Group::Character,
         label: "Brows",
-        description: "Grow brows on a Character from a brow style of the form3d-groom library, as tapered hair ribbons that ride the head, with a hair colour; or remove them. One undo step.",
+        description: "Grow brows on a Character from a brow style of the form3d-groom library, as strands that ride the head, with a hair colour; or remove them. One undo step.",
         keys: &[],
         hints: WRITE,
         schema: parts_cmds::brows_schema,
@@ -1489,7 +1592,7 @@ pub static COMMANDS: &[Command] = &[
         mcp: "set_lashes",
         group: Group::Character,
         label: "Lashes",
-        description: "Grow lashes on a Character from a lash style of the form3d-groom library, as cards along the lid lines with a coverage texture, with a hair colour; or remove them. One undo step.",
+        description: "Grow lashes on a Character from a lash style of the form3d-groom library, as strands along the lid lines, with a hair colour; or remove them. One undo step.",
         keys: &[],
         hints: WRITE,
         schema: parts_cmds::lashes_schema,
@@ -1500,7 +1603,7 @@ pub static COMMANDS: &[Command] = &[
         mcp: "list_groom_styles",
         group: Group::Character,
         label: "Groom Styles",
-        description: "The form3d-groom library's styles (26 hairstyles, 12 brows, 8 lashes): kind, id, name, description and, for hair, length and texture.",
+        description: "The form3d-groom library's styles (24 hairstyles, 12 brows, 8 lashes): kind, id, name, description and, for hair, length and texture.",
         keys: &[],
         hints: READ,
         schema: parts_cmds::styles_schema,
@@ -1511,7 +1614,7 @@ pub static COMMANDS: &[Command] = &[
         mcp: "set_hairstyle",
         group: Group::Character,
         label: "Hairstyle",
-        description: "Grow a hairstyle from the form3d-groom library (26 styles from buzz cut to long curls, locs and updos) on a Character's own head, set its colour and density, or remove it; the hair rides the head and grows again on a reshaped body. One undo step.",
+        description: "Grow a hairstyle from the form3d-groom library (24 styles from buzz cut to long curls, locs and updos) on a Character's own head, set its colour and density, or remove it; the hair rides the head and grows again on a reshaped body. One undo step.",
         keys: &[],
         hints: WRITE,
         schema: parts_cmds::hairstyle_schema,
@@ -1555,7 +1658,7 @@ pub static COMMANDS: &[Command] = &[
         mcp: "fit_photo",
         group: Group::Character,
         label: "Fit Photo",
-        description: "Fit a Character's face to a front photograph (PNG) of a neutral face: the face found and its landmarks read by MediaPipe's models from the form3d-vision pack (run by frg-photofit's own reader, nothing leaves the computer), then the head pose and the face's own shapes fitted to them. One undo step, with the reprojection error before and after.",
+        description: "Fit a Character's face to a front photograph (PNG) of a neutral face: the face found and its landmarks read by MediaPipe's models from the form3d-vision pack (run by frg-photofit's own reader, nothing leaves the computer), then the head pose and the face's own shapes (or a GNM head's identity, held to adult proportions) fitted to them. It gives a starting point to sculpt from, not a likeness. One undo step, with the reprojection error before and after and whether the landmark calibration was applied or refused, and why.",
         keys: &[],
         hints: WRITE,
         schema: face_cmds::photo_schema,
@@ -2829,7 +2932,13 @@ pub fn dispatch(session: &mut Session, name: &str, args: &Value) -> Result<Value
     }
     coerce_scalars(command, &mut args);
     character_cmds::lock_check(session, command.id, &args)?;
-    let result = (command.run)(session, &args);
+    base_cmds::remember(session);
+    let pushed = session.history.pushed();
+    let mut result = (command.run)(session, &args);
+    let (_, held) = base_cmds::settle(session, result.is_ok() && session.history.pushed() != pushed);
+    if let (Ok(Value::Object(reply)), Some(share)) = (&mut result, held) {
+        reply.insert("held".into(), json!(share));
+    }
     // Linked copies follow any change the command made to their originals (undo and redo included).
     if result.is_ok() {
         place_cmds::sync_instances(session);

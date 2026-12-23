@@ -1370,3 +1370,109 @@ A blend keeps each donor's slider values as they were when it was taken (with it
 - kind: fix
 - logged: v1.55.1 · 2026-12-21
 1. `character_pack` was declared `hints(false, false, true, true)`, open world, and the registry test `every_command_has_a_title_and_consistent_hints` refuses any open-world command: an engine command never reaches outside this computer. That holds here: the engine has no network and answers `download` with `needs_service` when the pack is missing; the service's `engine.dispatch` does the download (backend log, 1.45.0) before it hands the call on, only when the person or an agent asks for `download`, and as a changing call an agent's download is asked about in the window. The command is now `hints(false, false, true, false)`, like the round's other non-read-only, non-destructive, idempotent commands. The round's other commands were checked against the same rule: all have their own title, none is read-only and destructive, none is open world.
+
+## formsculpt 1.56.0 · the round 4 fixes
+
+### fsc-paint render.rs RenderObject, frame_for; fsc-commands view_cmds.rs render_pixels; scene_cmds.rs summary · textures in renders and the window's camera
+- refers-to: native/crates/fsc-paint/src/render.rs :: RenderObject, RenderObject::textured, shade, surface, frame_for; native/crates/fsc-commands/src/view_cmds.rs :: view_schema, render_pixels; native/crates/fsc-commands/src/scene_cmds.rs :: summary
+- kind: fix
+- logged: v1.56.0 · 2026-12-21
+1. S-formsculpt-010 was ours, not form3d's: the engine lane drew frg-look's eye texture with an iris, pupil and cornea in form3d-view (/home/claude/shots5/engine/S-formsculpt-010-engine-check.png). Our renderers never read an object's painted texture: `RenderObject` carried the mesh, mask and material, and both the preview and the path tracer took colour, roughness and metalness from vertex paint only. The eyes keep their iris in a texture (1024 texels on a 1,922-vertex ball), so every render showed a plain ball. `RenderObject` now carries the object's texture when its per-corner UVs match its triangles, and both renderers sample it bilinearly at the hit's barycentric UV in place of vertex paint. The lash cards, the stylised head's painted mouth and any painted texture render the same way.
+2. S-formsculpt-012: get_view framed a box (all objects or the active one), so the window's Path render showed the default three-quarter of the whole scene. get_view takes `target`, `distance` and `fov_deg`; `frame_for` turns them into the box whose framing puts our camera on that target and shows what the window's camera shows at that distance, its vertical field of view matched through our fixed 40 degrees (the picture's width follows its own aspect). yaw and pitch already came through.
+3. The scene summary gives `texture_revision` (the texture's own revision), so the window can keep a textured object's pictures while only its mesh moves.
+
+### fsc-commands eye_cmds.rs opening, sockets, eyeball, GAZE_LIMITS · eyes in the openings
+- refers-to: native/crates/fsc-commands/src/eye_cmds.rs :: Sockets, opening, sockets, eyeball, place, local, rest_frame, move_eye, follow, add, material, toward, gaze, gaze_schema, GAZE_LIMITS
+- kind: fix
+- logged: v1.56.0 · 2026-12-21
+1. S-formsculpt-011, measured on MHR before changing anything: the lids close over a surface standing for the eyeball, 15.4 to 16.1 mm from the eye joint, so `seat` grows the eyeball to 16.1 mm to hold it (the 12 mm ball hid behind the lids). The ball looked straight down +Z from the joint, which is not through the middle of the lids' opening, and on a 16.1 mm ball the iris and cornea, sized as shares of the ball, came out a third too large (16.1 over 12); that is the off-centre, oversized cornea of shots 22 and 23.
+2. `opening` finds the middle of the lids' opening from a front depth map of the rest body (half-millimetre cells, 36 by 24 mm round the joint): per column the upper lid's margin is the steepest drop of at least 1 mm going down and the lower lid's ridge the highest point below it; the run of such columns round the joint gives the middle across, the mean of the margins the middle up and down. The eye is turned (`aim`) so its line of sight passes through that point at gaze 0; gaze and `target` act from the aim. The lower lid on MHR rises only 0.7 mm above the closed surface, too little for a symmetric trough test, which is why the upper margin's drop and the lower ridge are found separately.
+3. `eyeball` takes the share of an eye's own size the iris and cornea take (the asked radius over the fitted one): the limbus keeps its width on the larger ball (its angle from asin of the nominal sine times the share), the cornea sphere shrinks by the same share, and the UVs are stretched so frg-look's limbus lands on it. `move_eye` now carries UVs with positions, so eyes made before this release take the new mapping on their next move.
+4. The gaze limit: a measured test was tried first (cornea points over lid skin seen from the front, compared with gaze 0, both eyes scaled together). It refused nasal gaze beyond a few degrees because MHR's closed surface reaches in front of the ball at the inner corner, where the cornea passing in front of it looks right, so it could not tell lid from that surface and was dropped. Close front renders of MHR at yaw 20, 30 and 40 showed the cornea over the lid at the outer corner at 40 and behind it at 30, so the limits are 30 degrees of yaw and 25 of pitch, in the schema and the window's sliders; both bases were then rendered and looked at at 0, yaw 30 and -30, pitch 25 and -25 (/home/claude/shots5/formsculpt/S-formsculpt-011.png).
+5. What is left: MHR's closed surface is flatter than a sphere, so at the inner corner it still reaches in front of the eyeball, and the eye's white there is the body's own surface in the body's colour, with an edge that shows when the eye turns. A larger ball that covered it would pass through the lower lid. The body needs an open lid aperture (filed by FormRig as S-formrig-013 in the round's joins); nothing here hides it.
+
+### fsc-commands tissue_cmds.rs add_toon_head · the stylised head beside the scene
+- refers-to: native/crates/fsc-commands/src/tissue_cmds.rs :: add_toon_head
+- kind: fix
+- logged: v1.56.0 · 2026-12-21
+1. S-formsculpt-023: the head was made at the origin, inside a Character's legs. It now stands to the +x of everything visible, a tenth of its height clear, with its eyes moved with it; the window frames it. Its painted mouth and its eyes' irises now render through the textures (above). The eye gap of shot 46 did not show in a front render after the change (the shots are at /home/claude/shots5/formsculpt/S-formsculpt-023*.png); FormCharacter's join on frg-toon's apertures stands for depth fighting there.
+
+### fsc-commands face_cmds.rs markers · precision handles listed
+- refers-to: native/crates/fsc-commands/src/face_cmds.rs :: markers
+- kind: fix
+- logged: v1.56.0 · 2026-12-21
+1. S-formsculpt-009: list_face_markers also gives the precision handles with their place on the shown mesh, radius and offset, so the window draws them with the markers.
+
+### fsc-commands parts_cmds.rs paint_lips · a soft lip border
+- refers-to: native/crates/fsc-commands/src/parts_cmds.rs :: paint_lips
+- kind: fix
+- logged: v1.56.0 · 2026-12-21
+1. S-formsculpt-015: the lip colour stopped at the contour, and with vertices 2 to 3 mm apart that drew the mesh's edges. Vertices within 3 mm above or below the contour now take the colour of the nearest rim at up to 45 percent, falling off with distance, and inside it rises from 45 percent at the rim to full over the outer 30 percent. Lip lines and wetness are finer than the vertices and stay unseen until the skin is painted into a texture (BUILD_NOTES).
+
+### fsc-commands base_cmds.rs · Blender Studio's base meshes as Characters and objects
+- refers-to: native/crates/fsc-commands/src/base_cmds.rs; native/crates/fsc-core/src/character.rs :: MESH_BASES, ALL_BASES, Character::level
+- kind: rationale
+- logged: v1.57.0 · 2026-12-22
+1. The realistic female is the default base because an artist starts from it with nothing to set. A body starts at level 2 of 3: smooth enough to work on, and the finest one has 678,000 vertices.
+2. Each level's vertices are the first of the next one's, so a level change carries the sculpt, paint and mask by frg-basemesh's own refinement: down keeps the shared vertices, up spreads each move.
+3. `settle` runs after every step that moved a character's skin and puts the follow-up in that step's own undo: joints and eyes from `followed`, strands moved by the skin at their roots. A step that moved the whole character is recognised (`placement`) and left alone, since its children moved with it.
+4. The face marks are vertex numbers picked by eye on a rendered picture of each of the two topologies, under frg-facesolve's names, so the groom and the look read every base alike.
+5. The stylized heads are groomed at 0.66 of their size, so styles made for an adult head's proportions fit their larger one.
+
+### fsc-commands base_cmds.rs BaseLayer, undercoat · the stylized female's base layer
+- refers-to: native/crates/fsc-commands/src/base_cmds.rs :: BaseLayer, base_layer, undercoat, add, add_mesh; native/crates/fsc-commands/src/look_cmds.rs :: repaint; native/crates/fsc-commands/src/sculpt_cmds.rs :: paint_clear; native/crates/fsc-commands/src/selection_cmds.rs :: channel_clear; native/crates/fsc-commands/src/texture_cmds.rs :: texture_create
+- kind: rationale
+- logged: v1.57.1 · 2026-12-22
+1. From form3d-basemeshes 0.1.1 she wears a layer that is her own surface. frg-basemesh gives a body one material, so drawn as it comes the layer has her skin's colour and she looks undressed. The layer is kept as paint, which every renderer, level change, remesh and coloured export already carries.
+2. The face sets that are the layer come from the pack's index, not from a list here. A vertex is the layer only when all its faces are, so the colour never runs past the hem.
+3. The three places that would otherwise give back plain paint (a new look, clearing the paint, a texture from blank) start from `undercoat`. Painting over the layer with a brush stays as free as anywhere else.
+4. Blender Studio's bodies have their UVs in several tiles. A painted texture covers one, so on them it showed most of the body blank, her layer with it; it is refused now, with Pack UVs named as the step before. A bake with no tile named takes every tile, as the window already asked for, or a GLB would carry one tile's colours stretched over the rest.
+5. With the pack gone `undercoat` is an error for her and nothing for the others, so she is refused a repaint and not repainted as bare skin.
+
+### fsc-commands gnm_cmds.rs · the GNM head held to adult proportions
+- refers-to: native/crates/fsc-commands/src/gnm_cmds.rs :: hold, change, fit; native/crates/fsc-commands/src/live.rs :: stroke_end
+- kind: rationale
+- logged: v1.57.0 · 2026-12-22
+1. The sculpt is a layer over the identity. After every stroke it goes through `adult_layer`; when a share is held back the mesh takes the held layer and the reply says how much was kept, which the window says in its status line, so a stroke that seems to do less is explained.
+2. The second model the expression rig needs takes over a second to read, so it waits for the first expression.
+
+### fsc-commands pose_cmds.rs, ellie_cmds.rs · library poses
+- refers-to: native/crates/fsc-commands/src/pose_cmds.rs; native/crates/fsc-commands/src/ellie_cmds.rs; native/crates/fsc-io/src/actor.rs; native/crates/fsc-commands/src/history.rs :: join
+- kind: rationale
+- logged: v1.57.0 · 2026-12-22
+1. The state before the last pose is kept with the character, so moving the amount again starts from there and 0 gives it back. A fingerprint of the rig's pose tells a joint turned by hand since, and then the current pose is the new start.
+2. Correctives live in the session only, never in a project, and need the warning's exact text to go on: an old file or an agent cannot turn them on by accident.
+3. Ellie's shapes have no names that tell left from right, so a mirrored pose takes the partner's shape offsets across her middle by nearest vertex.
+4. A full pose sets the face first and the rig after it, and the rig's rest is read between the two. Read before the face, it wrote the face back out: the pose showed without its expression, and Rest Pose left the opposite expression in the skin.
+5. Our importer reads no pictures, shapes or clips, and adding them there would change what every import gives, so her file has a reader of its own (`read_actor`).
+
+### fsc-core Material::linear · paint tagged by colour space
+- refers-to: native/crates/fsc-core/src/scene.rs :: Material, to_linear, to_display; native/crates/fsc-commands/src/look_cmds.rs :: repaint
+- kind: fix
+- logged: v1.57.0 · 2026-12-22
+1. S-formsculpt-026: the paint tool kept display colours and a character's skin linear ones, and clay showed both as display, so skin came out dark. The object now says which it holds. An object without the tag draws exactly as before, so old projects look unchanged; a repainted look tags its object, and the paint tool converts its colour on a tagged one.
+
+### fsc-paint strands.rs, parts_cmds.rs strand_mesh · hair, brows and lashes as strands
+- refers-to: native/crates/fsc-paint/src/strands.rs; native/crates/fsc-commands/src/parts_cmds.rs :: strand_mesh, hair_fibres, groomed_head, grow_mouth; native/crates/fsc-commands/src/eye_cmds.rs :: Openings
+- kind: fix
+- logged: v1.57.0 · 2026-12-22
+1. S-formsculpt-017, S-formsculpt-018: strands stay real ribbons in the mesh, so exports and tools read them as before, and only the renderers turn them to the viewer.
+2. S-formsculpt-011, S-formsculpt-014: MHR's closed eyes and lips are left out when drawn (`Character::open`), not cut from the mesh, so the vertex order every other tool relies on holds. The teeth are seated inside the lips at rest and in the face shown, and the opening gets a lining.
+3. The outer 12 percent of the lips' band stays drawn as skin. Cut out to the corner, the opening's edge followed single triangles and looked torn.
+4. Teeth and tongue darken toward the back in their own paint, because no renderer here works out the light in so small a hollow. The lining sits a millimetre back, or it showed through the lips.
+
+### fsc-commands parts_cmds.rs, base_cmds.rs · brows, lashes and the groomed head
+- refers-to: native/crates/fsc-commands/src/parts_cmds.rs :: colour_strands, thin_tails; native/crates/fsc-commands/src/base_cmds.rs :: lash_head, Bow, groomed_head; native/crates/fsc-commands/src/character_cmds.rs :: face_box
+- kind: rationale
+- logged: v1.57.0 · 2026-12-22
+1. Brows and lashes with no colour of their own take the hair's, a little darker, and their ends thin out. One black for everybody, cut off square, read as painted on.
+2. The lash finder expects eyes of an adult's size with a lid made of outward skin only. Blender Studio's and GNM's lids are bowed and carry an inner lining, so the finder gets a copy of the head without either, and lashes start on the margin of every base.
+3. The head a groom grows on is the bare neutral one, read once and kept by its key: reading it is most of the time a style takes, and strands then ride the skin to the sculpt and the face shown.
+4. `face_box` is what the window frames for a new character. The whole body puts the face, where the work starts, at a few pixels. The box is measured in eye distances, which are large on the stylized heads, so it is smaller and higher for them, down to the neck. The stylized female starts with long hair, because with short hair she read younger than she is meant to.
+
+### Cargo.toml, form3d.json · form3d 0.17.1, then 0.17.2
+- refers-to: native/Cargo.toml; native/form3d.json; native/crates/fsc-commands/src/look_cmds.rs :: anchors
+- kind: fix
+- logged: v1.57.0 · 2026-12-22
+1. Fixes only. S-formsculpt-006: more fat no longer makes the chest smaller at one point of the slider. S-formsculpt-020: freckles gather on the nose and cheeks and leave the scalp clear; the rule needs a chin and a forehead anchor, which the look already sends for every base with face marks.
+2. 0.17.2 changes motion clips and imported materials, neither of which this app takes from form3d. It is pinned so that every app of the family links the same release.

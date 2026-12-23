@@ -63,6 +63,12 @@ def read_only(name: str) -> bool:
 
 
 PACK_COMMANDS = {"character.pack", "character_pack"}
+PACK_QUESTIONS = {"status", "list"}
+
+
+def _asks_only(name: str, args: dict | None) -> bool:
+    """Whether a command leaves everything as it was: a read-only one, or character_pack asked about the packs."""
+    return read_only(name) or (name in PACK_COMMANDS and ((args or {}).get("action") or "status") in PACK_QUESTIONS)
 
 
 def _fetch_pack(library: str = "bodies") -> dict | None:
@@ -87,16 +93,37 @@ def _fetch_pack(library: str = "bodies") -> dict | None:
     return None
 
 
+def _remove_pack(library: str = "bodies") -> dict:
+    """character_pack's remove: the service, which put the pack in the data folder, takes it out again."""
+    with _lock:
+        status = json.loads(_engine.dispatch("character_pack", json.dumps({"action": "status", "library": library})))
+    if not status.get("ok"):
+        return status
+    result = status["result"]
+    freed = 0
+    if result.get("folder"):
+        from pathlib import Path
+
+        from app.services import packs
+        try:
+            freed = packs.remove(result["record"], into=Path(result["folder"]).parent)
+        except OSError as error:
+            return {"ok": False, "error": {"code": "remove_failed", "message": f"could not remove the pack: {error}"}}
+    return {"ok": True, "result": {**result, "installed": False, "removed": True, "freed_bytes": freed}}
+
+
 def dispatch(name: str, args: dict | None) -> dict:
     if _engine is None:
         raise EngineUnavailable("the engine module is not built; run ./formsculpt engine build")
+    if name in PACK_COMMANDS and (args or {}).get("action") == "remove":
+        return _remove_pack(str((args or {}).get("library") or "bodies"))
     if name in PACK_COMMANDS and (args or {}).get("action") == "download":
         failed = _fetch_pack(str((args or {}).get("library") or "bodies"))
         if failed is not None:
             return failed
     with _lock:
         reply = json.loads(_engine.dispatch(name, json.dumps(args or {})))
-    if reply.get("ok") and not read_only(name):
+    if reply.get("ok") and not _asks_only(name, args):
         _bump()
     return reply
 

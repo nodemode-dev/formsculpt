@@ -2,6 +2,81 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.57.2 · 2026-12-23
+
+### Fixed
+
+- On a computer without the hair library, the window no longer asks the engine for the whole scene again and again while nothing happens, and automatic saving no longer takes those questions for changes. Both came in with 1.57.0.
+
+## 1.57.1 · 2026-12-22
+
+The stylized female wears a base layer.
+
+### Changed
+
+- Female, stylized, as a Character and as primitives in Base Meshes, wears a plain grey base layer from the neck to mid thigh. It is part of her body, with nothing under it, and it is coloured everywhere: in the window, renders, pictures, painted textures and exports with colours, at every subdivision level and after sculpting. You can paint over it; Clear Paint brings its grey back.
+- The base mesh library is form3d-basemeshes 0.1.1. A copy of 0.1.0 on this computer is deleted when FormSculpt starts.
+- The stylized child head in Base Meshes is named as one.
+
+### Fixed
+
+- Make Paint Texture on a Blender Studio body no longer replaces most of its colours with blank: it asks for Pack UVs first, since those UVs lie in several tiles. `bake_maps` bakes all tiles when none is named.
+- The manual said every Blender Studio body has detail levels; the two stylized ones have one level.
+
+## 1.57.0 · 2026-12-22
+
+New characters to start from, a pose library, and hair, brows and lashes drawn as strands.
+
+### Added
+
+- A Character can start from Blender Studio's Human Base Meshes: a realistic female (the default), a realistic male and two stylized bodies, each with a rig, eyes, brows, lashes and hair. The realistic ones have three finer detail levels. Changing the level keeps your sculpt, paint and mask.
+- Base Meshes opens a gallery of all 25 meshes in that library: bodies, heads, hands, feet, eyes, teeth, skulls and skeletons.
+- The GNM Head, Google's head model, with identity sliders, a sampler for new faces and its own expressions. Its faces, and what you sculpt on them, are kept within adult proportions, and the status line says so when something is held back.
+- Ellie from Blender Studio's film Sprite Fright, with long or short hair, her clothes on or off one by one, and her poses.
+- A pose library from Blender Studio: whole body, hands, face, eyes and mouth, each with an amount and a mirrored version, on every base that can take it. Pose correctives for the Momentum Human Rig are off until you turn them on and accept their warning.
+- Character Packs lists every data pack with its size, and downloads or removes it. Nothing is downloaded before you ask.
+- `./formsculpt packs remove <name>` removes a pack, and `./formsculpt packs` lists them.
+- For agents and scripts: `set_character_level`, `list_base_meshes`, `add_base_mesh`, `set_head_identity`, `show_garment`, `list_poses`, `apply_pose`, `rest_pose` and `pose_correctives`; `character_pack` also lists and removes packs.
+
+### Fixed
+
+- Hair, brows and lashes are drawn strand by strand in the window and in renders, and no longer as flat cards. Lashes start on the lid margin of every base.
+- Brows and lashes take the hair's colour, a little darker, instead of black.
+- The eyes and mouth of the Momentum Human Rig bodies are open: the surface that closed them is left out when drawn, the teeth sit inside the lips, and the mouth has an inside.
+- The skin shows the same colours in clay shading, lit shading and renders. Projects from before keep their look.
+- A new Character appears whole, with its eyes and hair, and framed on the face.
+- More fat no longer makes the chest smaller at some settings, and freckles stay off the scalp.
+- A photo fit is described as a starting point, not a likeness, and says when a calibration was not used and why.
+
+### Changed
+
+- The engine builds on form3d 0.17.2, and the hair library is version 0.2.1 with 24 hairstyles.
+- The adult bodies come without clothes.
+- The code of conduct says what may be made with the app's human figures.
+
+## 1.56.0 · 2026-12-21
+
+Fixes from the character round's review.
+
+### Fixed
+
+- Eyes show their iris, pupil and glossy cornea in the viewport whichever object is selected, in the preview render and in the path render; the lash cards show as lashes instead of dark wedges, and the stylised head's painted mouth shows in renders. Every object with a painted texture now draws it everywhere.
+- Eyes on the Momentum Human Rig look through the middle of the lids' opening, with an iris and cornea of an eye's own size; Look left and Look up turn up to 30 and 25 degrees, where the cornea stays behind the lids (it passed over the lid at 40). At the inner corner that body's own closed surface still shows beside the eyeball.
+- Path render renders what the window shows, from its own camera.
+- Preview Eye Motion no longer freezes the window: each pose sends only the eyes that moved, their textures stay on the GPU, and the next pose waits until the last is drawn, so a slow computer plays fewer poses.
+- Add Character and Add Stylised Head frame what they add; the stylised head stands beside the scene instead of inside a Character.
+- Show tapes draws the tapes at once; precision handles are drawn as small squares with the face markers.
+- Labels and button names in the Character section fit their rows and buttons in every language, the MetaHuman DNA buttons no longer cover the DNA mesh row, the face hint shows whole, the blank band under the lashes is gone, and the panel no longer scrolls sideways in German.
+- A grooming step pressed while another runs waits its turn, and its button shows it is busy.
+- Fit Photo says how well the face fitted, or why it could not; a refused MetaHuman DNA file is reported next to the DNA rows, in the window's language.
+- The face muscle list shows the muscles' anatomical names and sides.
+- The lip colour fades out at the lip border instead of stopping at the mesh's edges.
+- The README and manual call the body blend's pad a triangle, as it is.
+
+### Changed
+
+- `get_view` takes `target`, `distance` and `fov_deg` to render from a camera; `set_gaze` takes yaw up to 30 and pitch up to 25; `list_face_markers` lists the precision handles; the scene summary gives `texture_revision`.
+
 ## 1.55.1 · 2026-12-21
 
 A fix release for the character round's checks.

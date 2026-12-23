@@ -1,6 +1,6 @@
 # formsculpt tools
 
-Generated from the engine's command registry (formsculpt 1.55.1) by `./formsculpt agents sync`; do not edit by hand.
+Generated from the engine's command registry (formsculpt 1.57.2) by `./formsculpt agents sync`; do not edit by hand.
 
 ## Contents
 
@@ -14,7 +14,7 @@ Generated from the engine's command registry (formsculpt 1.55.1) by `./formsculp
 - Sculpting: `sculpt_stroke`, `brush_reach`, `alpha_load`, `vdm_stamp`, `vdm_capture`
 - Files: `send_to_substance`, `substance_sync`, `save_project`, `open_project`, `import_mesh`, `export_mesh`, `bridge_send`, `bridge_sync`, `gof_send`, `link_pull`, `link_push`, `print_check`, `set_real_size`
 - Rigging: `create_rig`, `get_rig`, `delete_rig`, `auto_weights`, `paint_weights`, `smooth_weights`, `mirror_weights`, `normalize_weights`, `set_skinning`, `reset_pose`, `joint_weights`
-- Characters: `character_pack`, `list_body_controls`, `add_character`, `set_body_shape`, `get_character`, `detach_character`, `body_measurements`, `pin_measurement`, `adjust_fat`, `export_measurements`, `edit_body_layers`, `blend_bodies`, `list_face_markers`, `drag_face_marker`, `face_precision`, `fair_face`, `set_expression`, `edit_jaw`, `reset_face`, `add_eyes`, `set_eye_material`, `iris_palette`, `set_gaze`, `generate_eye_motion`, `set_mouth`, `set_lips`, `export_lip_maps`, `set_brows`, `set_lashes`, `list_groom_styles`, `set_hairstyle`, `groom_hair`, `simulate_hair`, `export_hair`, `fit_photo`, `set_face_muscles`, `list_face_muscles`, `settle_body_tissue`, `add_stylised_head`, `dna_warning`, `inspect_dna`, `import_dna`, `export_dna`, `set_skin`, `set_makeup`, `export_look`
+- Characters: `character_pack`, `list_body_controls`, `add_character`, `set_body_shape`, `get_character`, `detach_character`, `set_character_level`, `list_base_meshes`, `add_base_mesh`, `set_head_identity`, `show_garment`, `list_poses`, `apply_pose`, `rest_pose`, `pose_correctives`, `body_measurements`, `pin_measurement`, `adjust_fat`, `export_measurements`, `edit_body_layers`, `blend_bodies`, `list_face_markers`, `drag_face_marker`, `face_precision`, `fair_face`, `set_expression`, `edit_jaw`, `reset_face`, `add_eyes`, `set_eye_material`, `iris_palette`, `set_gaze`, `generate_eye_motion`, `set_mouth`, `set_lips`, `export_lip_maps`, `set_brows`, `set_lashes`, `list_groom_styles`, `set_hairstyle`, `groom_hair`, `simulate_hair`, `export_hair`, `fit_photo`, `set_face_muscles`, `list_face_muscles`, `settle_body_tissue`, `add_stylised_head`, `dna_warning`, `inspect_dna`, `import_dna`, `export_dna`, `set_skin`, `set_makeup`, `export_look`
 - Masking: `mask_invert`, `mask_clear`, `mask_blur`, `mask_sharpen`, `mask_cavity`, `mask_by_color`, `mask_grow`, `mask_topology`, `mask_shape`, `mask_by_group`, `extract_mask`, `extrude_mask`, `inset_mask`
 - Face groups: `group_from_mask`, `group_from_outline`, `group_paint`, `group_auto`, `group_clear`, `hide_faces`, `hide_shape`
 - Layers: `layer_add`, `surface_noise`, `layer_select`, `layer_set_strength`, `layer_delete`, `layer_apply`, `layer_set`, `layer_offset`, `layer_bake`, `layer_extract`
@@ -44,8 +44,10 @@ Render the scene to a PNG and return it, so you can see the model: drawn on the 
 - `bounces`: integer; default 4; range 1 to 8; Path render: how many times light may bounce.
 - `contrast`: number; default 1; range 0.25 to 2.5; Path render grade: contrast about mid grey (1 as rendered).
 - `denoise`: boolean; default false; Path render: smooth the noise with an edge-aware filter guided by the surfaces' normals, depth and colour, keeping edges and painted detail sharp; away from edges 32 samples denoised are about as clean as 128 without it. The beauty pass only.
+- `distance`: number; range 0 to inf; With target: the eye's distance from it.
 - `exposure`: number; default 1; range 0 to 16; Path render grade: a multiplier on the light (2 is a stop brighter).
 - `focus`: number; range 0 to inf; Path render: distance from the camera that stays sharp, in world units; the framed centre when omitted.
+- `fov_deg`: number; default 40; range 5 to 120; With target: the window's vertical field of view; the picture shows what that view shows at that distance.
 - `frame`: string (all | active); default "all"; Fit the camera to all drawn objects or to the active one (others still drawn).
 - `height`: integer; default 640; range 64 to 4096
 - `ids`: array of integer; Only these objects; every visible object when omitted.
@@ -60,6 +62,7 @@ Render the scene to a PNG and return it, so you can see the model: drawn on the 
 - `smooth`: integer; default 0; range 0 to 3; Dynamic subdivision: draw each object Loop-subdivided this many levels (the window's Smooth preview); the meshes are not changed.
 - `smooth_shading`: boolean; default true; Shade smooth (normals blended across faces) or, when false, faceted, so the topology shows; an object's own smooth_shading (set_material) wins over this unless it is auto.
 - `sun`: boolean; default true; Path render: keep the window's key light.
+- `target`: array of number; With distance: look at this point from yaw and pitch, as the window's camera does, instead of fitting a frame.
 - `temperature`: number; default 0; range -1 to 1; Path render grade: white balance, negative cooler, positive warmer.
 - `tone`: string (reinhard | aces | none | agx | neutral); default "reinhard"; Path render: how light is brought to the screen. reinhard is soft; aces filmic and contrasty; agx keeps hot colours from skewing, fading them toward white as film does; neutral keeps base colours almost exact and only compresses highlights; none clips.
 - `view`: string (three_quarter | front | back | right | left | top | bottom); default "three_quarter"; Camera direction; three_quarter is front-right and a little above, as the window opens. Front looks along -z.
@@ -644,7 +647,7 @@ Paint a whole object with a colour, roughness or metalness (only the channels gi
 
 Give an object a texture: paint kept per texel in UV space (colour, roughness, metalness, opacity, emissive) instead of per vertex, so a stroke can be finer than the mesh. Needs UVs (uv_unwrap first; refuses with no_uvs). size is texels per side, 256 to 4096 (default 1024). from vertex (default) bakes the current vertex paint into the texels by rasterising each UV triangle with its corner paint interpolated, with a few texels of padding past the seams; from blank starts from the default grey. Replaces any texture the object has. Paint it with sculpt_stroke brush paint and target texture, or paint_fill with target texture; read it with get_texture and pick_paint. GLB and glTF export and bake_maps then take colour, roughness-metal and glow from the texture, and projects save it. Changing the UVs (unwrap with a different result, uv_transform, uv_pack, relax, topology changes) drops it. One undo step.
 
-- `from`: string (vertex | blank); default "vertex"; vertex bakes the current vertex paint into the texels (each UV triangle rasterised with its corner paint interpolated, with a few texels of padding past the seams); blank starts from the default grey.
+- `from`: string (vertex | blank); default "vertex"; vertex bakes the current vertex paint into the texels (each UV triangle rasterised with its corner paint interpolated, with a few texels of padding past the seams); blank starts from the default grey. The UVs must lie in the unit square: uv_pack first when they are in several tiles, as Blender Studio's bodies have them.
 - `id`: integer; range 1 to inf; Object id; the active object when omitted.
 - `size`: integer; default 1024; range 256 to 4096; Texels per side (square).
 
@@ -811,7 +814,7 @@ Bake every visible paint layer into plain paint and remove the stack (hidden lay
 
 ## paint_clear
 
-Reset an object's paint to the default clay colour, roughness 0.5 and metalness 0.
+Reset an object's paint to the default clay colour, roughness 0.5 and metalness 0. The stylized female keeps the colour of her base layer.
 
 - `id`: integer; range 1 to inf; Object id; the active object when omitted.
 
@@ -1103,10 +1106,10 @@ Note: read-only.
 
 ## character_pack
 
-The bodies Characters are made from (the form3d-bodies pack: the Momentum Human Rig, Apache-2.0, and the MPFB2 base, CC0): status says whether they are on this computer and where; download fetches them once (144 MB) through the engine service, checked against the SHA-256 the engine carries. Nothing is downloaded until this is asked for.
+The data packs Characters are made from: basemeshes (the default bodies, 57 MB), groom (hair, 100 KB), poses (220 KB), bodies (MHR and MPFB2, 144 MB), gnm (the GNM Head, 104 MB), ellie (166 MB), anatomy and vision. status says whether one is on this computer and where, and list says it of all; download fetches one once through the engine service, checked against the SHA-256 the engine carries; remove deletes one from this computer. Nothing is downloaded until this is asked for.
 
-- `action`: string (status | download); default "status"; status says whether the pack is on this computer and where; download fetches it once through the engine service, checked against the SHA-256 the engine carries.
-- `library`: string (bodies | groom | anatomy | vision); default "bodies"; bodies: the form3d-bodies pack (144 MB) Characters are made from; groom: the form3d-groom library (100 KB) of 12 brow, 8 lash and 26 hairstyles; anatomy: the form3d-anatomy skull (620 KB, BodyParts3D, CC BY 4.0) facial tissue is built on; vision: the form3d-vision face models (1.5 MB, MediaPipe, Apache-2.0) photo fitting runs.
+- `action`: string (status | download | remove | list); default "status"; status says whether the pack is on this computer and where; download fetches it once through the engine service, checked against the SHA-256 the engine carries; remove deletes it from this computer (it can be downloaded again); list gives the status of every pack.
+- `library`: string (basemeshes | groom | poses | bodies | gnm | ellie | anatomy | vision); default "bodies"; basemeshes: Blender Studio's Human Base Meshes (57 MB, CC0), the default bodies and the base mesh library; groom: 24 hairstyles, 12 brow and 8 lash styles (100 KB); poses: Blender Studio's pose library (220 KB, CC-BY); bodies: the MHR and MPFB2 bodies the sliders shape (144 MB); gnm: Google's GNM Head (104 MB, Apache-2.0); ellie: Blender Studio's Ellie (166 MB, CC-BY); anatomy: the skull facial tissue is built on (620 KB, BodyParts3D, CC BY 4.0); vision: the face models photo fitting runs (1.5 MB, MediaPipe, Apache-2.0).
 
 Note: safe to repeat.
 
@@ -1120,11 +1123,14 @@ Note: read-only.
 
 ## add_character
 
-Add a Character: an adult body from the body pack (base mhr, the Momentum Human Rig, by default; mpfb2 the MakeHuman base) shaped by the body sliders, with UVs, a saved rig of the body's own skeleton and skin weights, standing on the floor at the origin, a scene unit a metre unless the scene has a real size. Its vertex order is fixed: topology tools refuse it until detach_character. Every body is 18 or older. One undo step.
+Add a Character with UVs, a saved rig and skin weights, standing on the floor at the origin, a scene unit a metre unless the scene has a real size: Blender Studio's realistic female body by default (base female; male and the two stylized ones beside it), MHR or MPFB2 shaped by the body sliders, Google's GNM Head, or Ellie dressed. Unless finish is false it comes with eyes, skin, lips, brows, lashes, hair and, where the base has a mouth, teeth and a tongue. Its vertex order is fixed: topology tools refuse it until detach_character. Every body the sliders make is 18 or older. missing_packs in the reply names packs it could have used. One undo step.
 
-- `base`: string (mhr | mhr_lod0 | mpfb2); default "mhr"; mhr: the Momentum Human Rig (18,439 vertices, 127 joints, the default); mhr_lod0: its 73,639-vertex level; mpfb2: the MakeHuman base (13,380 vertices, 53 joints).
+- `base`: string (female | male | female_stylized | male_stylized | mhr | mhr_lod0 | mpfb2 | gnm | ellie); default "female"; female and male: Blender Studio's realistic bodies; female_stylized and male_stylized: its stylized ones; mhr: the Momentum Human Rig (18,439 vertices, 127 joints) and mhr_lod0 its 73,639-vertex level, shaped by body sliders with a full face rig; mpfb2: the MakeHuman base (13,380 vertices, 53 joints), with sliders; gnm: Google's GNM Head, a head with identity and expression controls; ellie: Blender Studio's Ellie, dressed. Each needs its data pack (character_pack).
+- `finish`: boolean; default true; Give it eyes, a skin look, lips, brows, lashes, hair and, where the base has a mouth, teeth and a tongue. false adds the bare body.
+- `hair`: string; The hairstyle it starts with, an id from list_groom_styles (kind hair); for ellie, short gives her short hair.
+- `level`: integer; range 0 to 5; For female and male: the subdivision level to start at (a middle one when omitted; set_character_level changes it).
 - `name`: string; The object's name; Character when omitted.
-- `sliders`: object; Slider values to start from, as shown (most -100 to 100 with 0 average, height in cm 145 to 210, age in years 18 to 90); list_body_controls names them. Unset sliders are at their default.
+- `sliders`: object; For mhr and mpfb2: slider values to start from, as shown (most -100 to 100 with 0 average, height in cm 145 to 210, age in years 18 to 90); list_body_controls names them. Unset sliders are at their default.
 
 ## set_body_shape
 
@@ -1136,7 +1142,7 @@ Set a Character's body sliders (as shown: most -100 to 100, height in cm, age in
 
 ## get_character
 
-A Character's base, its slider values as shown and as stored, and whether its body still fits the mesh. Read-only.
+A Character's base and what it can do (has_sliders, has_mouth, levels, pose_kinds), its slider values as shown and as stored, its subdivision level, library pose, eyes, parts and look, a GNM head's identity and expression, Ellie's garments, and whether its body still fits the mesh. Read-only.
 
 - `id`: integer; range 1 to inf; Character object id; the active object when omitted.
 
@@ -1147,6 +1153,82 @@ Note: read-only.
 Make a Character a plain mesh as it stands now, keeping its rig, so topology tools can change it; its sliders stop applying. One undo step.
 
 - `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+
+## set_character_level
+
+Put a Character made from a base mesh at another of its subdivision levels (0 the authored cage, up to the finest get_character gives as levels), its sculpt, paint, mask, rig and pose carried: up spreads each move onto the vertices between, down keeps the vertices both levels share. Refuses with has_layers while it has sculpt layers. One undo step.
+
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `level`: integer; required; range 0 to 5; 0 the authored cage, higher ones finer, up to the finest the base has (get_character gives it as levels).
+
+## list_base_meshes
+
+Blender Studio's Human Base Meshes (CC0) as the form3d-basemeshes pack lists them: id, name, category (body, head, hand, foot and others), style, authors, height, levels, vertex counts, the shapes a mesh has and whom each shows, and the Character base a body is; with thumbnails, each one's picture as a base64 PNG. Read-only.
+
+- `category`: string (body | head | hand | foot | eye | jaw | skull | skeleton); Only this kind; every base mesh when omitted.
+- `thumbnails`: boolean; default false; Give each entry's picture too, as a base64 PNG.
+
+Note: read-only.
+
+## add_base_mesh
+
+Add one of Blender Studio's base meshes as an ordinary object to sculpt, beside what is in the scene, at a subdivision level and with shape amounts for a mesh that has shapes; a head's or body's eyes are an object of their own under it. The child heads (shapes of head-generic) are standalone heads. For a body with a rig, hair and poses use add_character. One undo step.
+
+- `level`: integer; range 0 to 5; Subdivision level: 0 the authored cage, higher ones finer. A middle one when omitted.
+- `mesh`: string; required; A base mesh id from list_base_meshes.
+- `name`: string
+- `shapes`: object; Shape amounts by name, for a mesh that has them (head-generic); together they reach 1 at most.
+
+## set_head_identity
+
+Shape a GNM head: identity components by name (-3 to 3), a whole face drawn from GNM's own sampler by its two class labels and a seed (the labels are GNM's and rough), or back to the mean face. What was sculpted stays on it, and the head is held to adult proportions; held in the reply gives the share of the sculpt that was kept. One undo step.
+
+- `components`: object; Identity components by name (get_character lists them under gnm), -3 to 3, merged over the head's own.
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `reset`: boolean; default false; Start from the mean face.
+- `sample`: object; Draw a whole identity from GNM's sampler: its two class labels are GNM's own and rough; the same seed gives the same face.; fields ethnicity, gender, seed
+
+## show_garment
+
+Show or hide one of Ellie's garments with all its parts (jacket, shorts, boots, handkerchief, fannypack, watch, earrings); her closed bodysuit is under them. Not an undo step.
+
+- `garment`: string; A garment id from get_character: jacket, shorts, boots, handkerchief, fannypack, watch or earrings.
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `worn`: boolean; default true; Show it, or hide it over her bodysuit.
+
+## list_poses
+
+The library poses a Character's base can take, by category (full, hands, face, eyes, mouth), with the last one it took and the library's credit: Blender Studio's Ellie Pose Library (CC-BY) from the form3d-poses pack, or on Ellie her own clips. Bases without face controls list no face, eye or mouth poses. Read-only.
+
+- `category`: string (full | hands | face | eyes | mouth | hair); Only this kind; every kind the base takes when omitted.
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+
+Note: read-only.
+
+## apply_pose
+
+Put a Character in a library pose by an amount 0 to 1, mirrored if asked, a hand pose on the left, right or both hands. A full pose stands the body on the floor; a hand, face, eye or mouth pose changes only its own part, so they layer. The same pose again with another amount starts from what the character was doing before it. Eyes, hair and parts follow. One undo step.
+
+- `amount`: number; default 1; range 0 to 1; How much of the pose; asking for the same pose again with another amount starts from what the character was doing before it.
+- `hands`: string (left | right | both); default "both"; For a hand pose: which hands take it.
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+- `mirrored`: boolean; default false; Left and right exchanged.
+- `pose`: string; A pose id from list_poses.
+
+## rest_pose
+
+Put a Character back in its rest pose with a neutral face and its eyes ahead. Anything sculpted while it was posed is kept. One undo step.
+
+- `id`: integer; range 1 to inf; Character object id; the active object when omitted.
+
+## pose_correctives
+
+MHR's pose correctives (skin shapes that follow the bend of a joint): off until a person turns them on, for this run of the engine only. Turning them on needs accepted_warning with the exact warning text the reply gives, after the person has read it and agreed; never answer for them. Without arguments it says how they are set.
+
+- `accepted_warning`: string; Needed to turn them on: the warning, word for word, once the person has read it and agreed. It says: MHR pose correctives may be covered by third-party patents. Turn them on only if you have the right to use them.
+- `on`: boolean; Turn the correctives on or off; the setting as it is when omitted.
+
+Note: safe to repeat.
 
 ## body_measurements
 
@@ -1309,11 +1391,11 @@ Turn a Character's eyes by yaw and pitch, each eye on its own, or toward a scene
 
 - `id`: integer; range 1 to inf; Character object id (or one of its eyes); the active object when omitted.
 - `left`: array of number
-- `pitch`: number; range -35 to 35; Degrees up, both eyes.
+- `pitch`: number; range -25 to 25; Degrees up, both eyes; within 25.
 - `preview`: boolean; default false; Move the eyes for a preview only: no undo step and the kept gaze stays, so a later preview call with it puts them back.
 - `right`: array of number
 - `target`: array of number; A scene point both eyes turn to (each eye on its own line, so near points converge).
-- `yaw`: number; range -45 to 45; Degrees toward the character's left, both eyes.
+- `yaw`: number; range -30 to 30; Degrees toward the character's left, both eyes; the cornea stays behind the lids within 30.
 
 ## generate_eye_motion
 
@@ -1360,25 +1442,25 @@ Note: safe to repeat.
 
 ## set_brows
 
-Grow brows on a Character from a brow style of the form3d-groom library, as tapered hair ribbons that ride the head, with a hair colour; or remove them. One undo step.
+Grow brows on a Character from a brow style of the form3d-groom library, as strands that ride the head, with a hair colour; or remove them. One undo step.
 
 - `id`: integer; range 1 to inf; Character object id; the active object when omitted.
-- `melanin`: ['number', 'null']; range 0 to 1; Hair colour from fair (0) to black (1); null keeps the style's own.
+- `melanin`: ['number', 'null']; range 0 to 1; A colour of their own, from fair (0) to black (1); null takes the hair's, a little darker, and follows it.
 - `remove`: boolean; default false; Take the part away (its object is deleted).
 - `style`: string; A brow style id from list_groom_styles (kind brow).
 
 ## set_lashes
 
-Grow lashes on a Character from a lash style of the form3d-groom library, as cards along the lid lines with a coverage texture, with a hair colour; or remove them. One undo step.
+Grow lashes on a Character from a lash style of the form3d-groom library, as strands along the lid lines, with a hair colour; or remove them. One undo step.
 
 - `id`: integer; range 1 to inf; Character object id; the active object when omitted.
-- `melanin`: ['number', 'null']; range 0 to 1; Hair colour from fair (0) to black (1); null keeps the style's own.
+- `melanin`: ['number', 'null']; range 0 to 1; A colour of their own, from fair (0) to black (1); null takes the hair's, a little darker, and follows it.
 - `remove`: boolean; default false; Take the part away (its object is deleted).
 - `style`: string; A lash style id from list_groom_styles (kind lash).
 
 ## list_groom_styles
 
-The form3d-groom library's styles (26 hairstyles, 12 brows, 8 lashes): kind, id, name, description and, for hair, length and texture.
+The form3d-groom library's styles (24 hairstyles, 12 brows, 8 lashes): kind, id, name, description and, for hair, length and texture.
 
 - `kind`: string (hair | brow | lash); Only styles of this kind; every style when omitted.
 
@@ -1386,9 +1468,9 @@ Note: read-only.
 
 ## set_hairstyle
 
-Grow a hairstyle from the form3d-groom library (26 styles from buzz cut to long curls, locs and updos) on a Character's own head, set its colour and density, or remove it; the hair rides the head and grows again on a reshaped body. One undo step.
+Grow a hairstyle from the form3d-groom library (24 styles from buzz cut to long curls, locs and updos) on a Character's own head, set its colour and density, or remove it; the hair rides the head and grows again on a reshaped body. One undo step.
 
-- `density`: number; range 0.05 to 1; How many of the style's followers are drawn, 1 all of them.
+- `density`: number; range 0.05 to 1; How many of the style's followers are drawn, 1 all of them, up to 300,000 points of hair.
 - `id`: integer; range 1 to inf; Character object id; the active object when omitted.
 - `melanin`: ['number', 'null']; range 0 to 1; Hair colour from fair (0) to black (1); null keeps the style's own.
 - `remove`: boolean; default false
@@ -1426,7 +1508,7 @@ Note: safe to repeat.
 
 ## fit_photo
 
-Fit a Character's face to a front photograph (PNG) of a neutral face: the face found and its landmarks read by MediaPipe's models from the form3d-vision pack (run by frg-photofit's own reader, nothing leaves the computer), then the head pose and the face's own shapes fitted to them. One undo step, with the reprojection error before and after.
+Fit a Character's face to a front photograph (PNG) of a neutral face: the face found and its landmarks read by MediaPipe's models from the form3d-vision pack (run by frg-photofit's own reader, nothing leaves the computer), then the head pose and the face's own shapes (or a GNM head's identity, held to adult proportions) fitted to them. It gives a starting point to sculpt from, not a likeness. One undo step, with the reprojection error before and after and whether the landmark calibration was applied or refused, and why.
 
 - `focal_mm`: number; range 10 to 300; The lens's 35 mm equivalent focal length, instead of fov_deg.
 - `fov_deg`: number; default 50; range 10 to 120; The camera's vertical field of view.
@@ -1735,7 +1817,7 @@ Bake an unwrapped object's maps: colour and roughness-metal from paint, a tangen
 - `size`: integer (256 | 512 | 1024 | 2048 | 4096); default 1024; Texture width and height in pixels.
 - `source_id`: integer; range 1 to inf; Bake detail from this object (a high-resolution sculpt) instead; by default the object's highest subdivision level, or the object itself.
 - `tile`: integer; range 1001 to 1100; Bake only this UDIM tile: the UVs are shifted by minus the tile's offset so the tile fills the texture, and texels outside the tile are left uncovered.
-- `udim`: boolean; default false; Bake every UDIM tile that holds UV islands (as uv_tiles lists them), one set of maps per tile, written as NAME_color.1001.png, NAME_roughness_metal.1001.png, NAME_normal.1001.png, NAME_displacement.1001.exr (and NAME_emissive.1001.png when it glows) when path is given. Every baked tile is also kept on the object, so GLB and glTF export gives one primitive and one material per tile with that tile's maps. Not together with tile.
+- `udim`: boolean; Bake every UDIM tile that holds UV islands (as uv_tiles lists them; on when omitted and the UVs lie in more tiles than 1001), one set of maps per tile, written as NAME_color.1001.png, NAME_roughness_metal.1001.png, NAME_normal.1001.png, NAME_displacement.1001.exr (and NAME_emissive.1001.png when it glows) when path is given. Every baked tile is also kept on the object, so GLB and glTF export gives one primitive and one material per tile with that tile's maps. Not together with tile.
 
 Note: removes or replaces (undoable).
 

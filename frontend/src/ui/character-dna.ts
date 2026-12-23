@@ -21,6 +21,7 @@ const CHOICES: [string, string][] = [
 
 export interface DnaHost {
   run(name: string, args: Record<string, unknown>): Promise<void>;
+  refresh(): Promise<void>;
   note(text: string): void;
   active(): ObjectSummary | undefined;
   save(blob: Blob, name: string): void;
@@ -67,10 +68,11 @@ const toBase64 = async (f: File): Promise<string> => {
  * active object into a DNA template they supply, each behind the warning they accept that time. */
 export class DnaPanel {
   readonly nodes: HTMLElement[] = [];
-  private host: DnaHost = { run: async () => undefined, note: () => undefined, active: () => undefined, save: () => undefined };
+  private host: DnaHost = { run: async () => undefined, refresh: async () => undefined, note: () => undefined, active: () => undefined, save: () => undefined };
   private readonly buttons = new Map<string, HTMLButtonElement>();
   private readonly mesh: HTMLInputElement;
   private readonly file: HTMLInputElement;
+  private readonly status: HTMLParagraphElement;
   private dialog: WarningDialog | null = null;
   private pending: { op: string; english: string } | null = null;
   private busy = false;
@@ -97,6 +99,8 @@ export class DnaPanel {
     this.mesh.setAttribute('aria-label', 'DNA mesh');
     row.append(el('span', '', 'DNA mesh'), this.mesh);
     this.nodes.push(row);
+    this.status = el('p', 'panel-note calm char-status', '');
+    this.nodes.push(this.status);
     this.file = el('input');
     Object.assign(this.file, { type: 'file', accept: '.dna', hidden: true });
     this.file.addEventListener('change', () => void this.picked());
@@ -121,16 +125,21 @@ export class DnaPanel {
     if (!f || !job) return;
     const mesh = Math.max(0, Math.floor(Number(this.mesh.value) || 0));
     this.busy = true;
+    setText(this.status, '');
+    // A refusal is told here, next to the DNA rows: the translated reason, then the file's own detail.
+    const refused = (lead: string, detail: string): void => setText(this.status, `${lead} (${detail})`);
     try {
       const data = await toBase64(f);
       if (job.op === 'import') {
-        await this.host.run('import_dna', { dna_base64: data, accepted_warning: job.english, meshes: [mesh] });
+        const reply = await dispatch<unknown>('import_dna', { dna_base64: data, accepted_warning: job.english, meshes: [mesh] });
+        if (!reply.ok) refused(t('This file could not be used as a MetaHuman DNA file'), reply.error.message);
+        await this.host.refresh();
         return;
       }
       const o = this.host.active();
       if (!o) return;
       const reply = await dispatch<{ dna_base64: string }>('export_dna', { id: o.id, template_base64: data, mesh, accepted_warning: job.english });
-      if (!reply.ok) return this.host.note(reply.error.message);
+      if (!reply.ok) return refused(t('The shape could not be written into this DNA template'), reply.error.message);
       const bytes = Uint8Array.from(atob(reply.result.dna_base64), (c) => c.charCodeAt(0));
       this.host.save(new Blob([bytes], { type: 'application/octet-stream' }), `${o.name.replace(/[^A-Za-z0-9_-]+/g, '_') || 'head'}.dna`);
     } finally {

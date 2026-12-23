@@ -251,17 +251,25 @@ pub(crate) fn fit_photo(s: &mut Session, args: &Value) -> Result<Value, CommandE
         None => frg_photofit::Camera::from_fov(w, h, args.get("fov_deg").and_then(Value::as_f64).unwrap_or(50.0).clamp(10.0, 120.0)),
     };
     let c = character_of(s.scene.get(id).expect("checked"))?.clone();
+    if c.base == fsc_core::character::GNM {
+        let mut reply = crate::gnm_cmds::fit(s, id, &marks, &camera)?;
+        reply["photo"]["width"] = json!(w);
+        reply["photo"]["height"] = json!(h);
+        reply["photo"]["faces"] = json!(found.len());
+        reply["photo"]["ms"] = json!(started.elapsed().as_millis());
+        return Ok(reply);
+    }
     let m = model(s, &c.base)?;
     let k = kit(s, &c.base, &m)?;
     let t = crate::character_cmds::table(s)?;
     let sh = crate::character_cmds::shaped(&m, &t, &c)?;
-    let fit = frg_photofit::fit_face(&m, &sh.shape, &k.face, &marks, &camera, &frg_photofit::FitOptions::default()).map_err(failed)?;
+    let fit =frg_photofit::fit_face(&m, &sh.shape, &k.face, &marks, &camera, &frg_photofit::FitOptions::default()).map_err(failed)?;
     let coefficients = fit.coefficients.clone();
     let mut reply = change(s, id, "Fit Photo", |f| {
         f.coefficients = coefficients;
         Ok(())
     })?;
-    reply["photo"] = json!({"width": w, "height": h, "faces": found.len(), "markers": fit.markers.len(), "error_before_px": fit.error_before_px, "error_after_px": fit.error_after_px, "ms": started.elapsed().as_millis()});
+    reply["photo"] = json!({"width": w, "height": h, "faces": found.len(), "markers": fit.markers.len(), "error_before_px": fit.error_before_px, "error_after_px": fit.error_after_px, "calibration": fit.calibration, "note": "a starting point for sculpting, not a likeness", "ms": started.elapsed().as_millis()});
     Ok(reply)
 }
 
@@ -273,6 +281,14 @@ fn change(s: &mut Session, id: ObjectId, label: &str, edit: impl FnOnce(&mut Fac
     let mut reply = reshape(s, id, label, |c| c.face = text)?;
     reply["face"] = summary(&f);
     Ok(reply)
+}
+
+/// Sets a face's expression controls whole, for a library pose. One undo step.
+pub(crate) fn set_controls(s: &mut Session, id: ObjectId, controls: BTreeMap<String, f32>) -> Result<Value, CommandError> {
+    change(s, id, "Expression", |f| {
+        f.expression = controls.into_iter().filter(|(_, v)| *v != 0.0).collect();
+        Ok(())
+    })
 }
 
 fn summary(f: &FaceState) -> Value {
@@ -302,14 +318,19 @@ pub(crate) fn markers_schema() -> Value {
 pub(crate) fn markers(s: &mut Session, args: &Value) -> Result<Value, CommandError> {
     let id = target(s, args)?;
     let c = character_of(s.scene.get(id).expect("checked"))?.clone();
+    if c.base == fsc_core::character::GNM {
+        return crate::gnm_cmds::markers(s, id);
+    }
     let m = model(s, &c.base)?;
     let k = kit(s, &c.base, &m)?;
     let o = s.scene.get(id).expect("checked");
     let marks: Vec<Value> = k.face.landmarks.iter().map(|l| json!({"name": l.name, "vertex": l.vertex, "position": o.mesh.positions.get(l.vertex as usize)})).collect();
     let controls: Vec<Value> = k.rig.as_ref().map(|r| r.controls().iter().map(|c| json!({"id": c.id, "group": c.group, "side": c.side})).collect()).unwrap_or_default();
     let jaw: Vec<Value> = JAW_LIMITS.iter().map(|(n, lo, hi)| json!({"name": n, "min": lo, "max": hi})).collect();
+    let state = state_of(&c.face)?;
+    let handles: Vec<Value> = state.handles.iter().enumerate().map(|(i, h)| json!({"handle": i, "vertex": h.vertex, "position": o.mesh.positions.get(h.vertex as usize), "radius_mm": h.radius_mm, "offset_mm": h.offset_mm})).collect();
     Ok(json!({
-        "id": id, "markers": marks, "basis": k.face.basis.source, "basis_columns": k.face.basis.columns.len(),
+        "id": id, "markers": marks, "handles": handles, "basis": k.face.basis.source, "basis_columns": k.face.basis.columns.len(),
         "controls": controls, "poses": frg_facesolve::pose_names(), "jaw": jaw, "face": summary(&state_of(&c.face)?)
     }))
 }
@@ -468,10 +489,19 @@ pub(crate) fn expression_schema() -> Value {
 /// One undo step.
 pub(crate) fn expression(s: &mut Session, args: &Value) -> Result<Value, CommandError> {
     let id = target(s, args)?;
-    let base = character_of(s.scene.get(id).expect("checked"))?.base.clone();
-    let m = model(s, &base)?;
-    let k = kit(s, &base, &m)?;
-    let rig = k.rig.as_ref().filter(|r| r.has_expressions()).ok_or_else(|| CommandError::new("no_expressions", format!("the {base} base has no expression shapes; its jaw edits still work")))?;
+    let c = character_of(s.scene.get(id).expect("checked"))?.clone();
+    let base = c.base.clone();
+    let gnm = base == fsc_core::character::GNM;
+    let k = if gnm {
+        None
+    } else {
+        let m = model(s, &base)?;
+        let k = kit(s, &base, &m)?;
+        if k.rig.as_ref().is_none_or(|r| !r.has_expressions()) {
+            return Err(CommandError::new("no_expressions", format!("the {base} base has no expression shapes; its jaw edits still work")));
+        }
+        Some(k)
+    };
     let mut next: BTreeMap<String, f32> = BTreeMap::new();
     let keep = !args.get("reset").and_then(Value::as_bool).unwrap_or(false) && args.get("pose").is_none();
     if let Some(p) = args.get("pose").and_then(Value::as_str) {
@@ -484,7 +514,14 @@ pub(crate) fn expression(s: &mut Session, args: &Value) -> Result<Value, Command
             given.insert(c.clone(), v.as_f64().filter(|f| f.is_finite()).ok_or_else(|| bad(format!("control {c} needs a number")))?.clamp(0.0, 1.0) as f32);
         }
     }
-    rig.weights(&given).map_err(bad)?;
+    if gnm {
+        let mut all = if keep { crate::gnm_cmds::state_of(&c).expression } else { next };
+        all.extend(given);
+        return crate::gnm_cmds::set_expression(s, id, all);
+    }
+    if let Some(rig) = k.as_ref().and_then(|k| k.rig.as_ref()) {
+        rig.weights(&given).map_err(bad)?;
+    }
     change(s, id, "Expression", |f| {
         if !keep {
             f.expression = next;

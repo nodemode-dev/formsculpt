@@ -10,7 +10,7 @@ use std::sync::Arc;
 use frg_face::{EyeMotion, EyeSettings, EYE_CHANNELS};
 use frg_look::eye::{eye_texture, iris_atlas, palette, palette_image, EyeLook, IrisBands};
 use fsc_core::{Character, Material, Mesh, ObjectId, Texture};
-use glam::{Mat4, Quat, Vec3};
+use glam::{Mat4, Quat, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
@@ -26,8 +26,9 @@ const SEGMENTS: usize = 48;
 const CORNEA_RADIUS: f32 = 0.65;
 /// How far the default cornea rises beyond the eyeball, as a share of its radius.
 const APEX: f32 = 0.09;
-/// How far the gaze turns, yaw then pitch, in degrees either way.
-const GAZE_LIMITS: [f32; 2] = [45.0, 35.0];
+/// How far the gaze turns, yaw then pitch, in degrees either way: as far as the cornea stays behind lids that do not
+/// follow it (looked at on both bases; at 40 degrees of yaw it showed over the lid at the outer corner).
+const GAZE_LIMITS: [f32; 2] = [30.0, 25.0];
 const RESOLUTIONS: [u32; 3] = [512, 1024, 2048];
 const LEFT: [&str; 4] = ["l_eye", "eye.l", "eye_l", "lefteye"];
 const RIGHT: [&str; 4] = ["r_eye", "eye.r", "eye_r", "righteye"];
@@ -70,6 +71,11 @@ fn eyes_of(c: &Character) -> Option<Eyes> {
     serde_json::from_str(&c.eyes).ok()
 }
 
+/// A character's two eye objects; none without eyes.
+pub(crate) fn objects_of(c: &Character) -> Vec<ObjectId> {
+    eyes_of(c).map_or_else(Vec::new, |e| e.objects.to_vec())
+}
+
 /// The eye material a character keeps, or the default with no eyes.
 pub(crate) fn look_of(c: &Character) -> EyeLook {
     eyes_of(c).map(|e| e.look).unwrap_or_default()
@@ -79,11 +85,15 @@ fn no_eyes(id: ObjectId) -> CommandError {
     CommandError::new("no_eyes", format!("Character {id} has no eyes; add_eyes gives it a pair"))
 }
 
-/// Each eye's rest centre and radius (scene units) and how the posed head has moved it from its rest.
+/// Each eye's rest centre and radius (scene units), how the posed head has moved it from its rest, the turn that
+/// aims its line of sight through the lids' opening at gaze 0, and the share of its own size the iris and cornea
+/// take (smaller on an eyeball grown to hold a closed eye's surface).
 struct Sockets {
     centre: [Vec3; 2],
     radius: [f32; 2],
     head: [Mat4; 2],
+    aim: [Quat; 2],
+    scale: [f32; 2],
 }
 
 /// The most forward rest point within `r` of a vertical line through `at`, between `lo` and `hi` in depth.
@@ -131,9 +141,164 @@ fn seat(body: &[[f32; 3]], guess: Vec3, eye_joint: bool, radius: f32, k: f32) ->
     }
 }
 
+/// The middle of the lids' opening in front of a closed eye (MHR's lids close over a surface standing for the
+/// eyeball), on that surface, from a depth map of the rest body seen from the front in half-millimetre cells round
+/// `joint`: in each column the upper lid's margin is the steepest drop of at least a millimetre going down from the
+/// lid, and the lower lid's ridge the highest point below it; the opening is the run of such columns round the joint.
+fn opening(body: &[[f32; 3]], indices: &[u32], joint: Vec3, k: f32) -> Option<Vec3> {
+    let mm = 0.001 * k;
+    let cell = 0.5 * mm;
+    let (nx, ny) = (72usize, 48usize);
+    let lo = Vec2::new(joint.x - 18.0 * mm, joint.y - 12.0 * mm);
+    let mut depth = vec![f32::NEG_INFINITY; nx * ny];
+    for t in indices.as_chunks::<3>().0 {
+        let p = t.map(|i| Vec3::from(body[i as usize]));
+        if p.iter().any(|q| (q.x - joint.x).abs() > 20.0 * mm || (q.y - joint.y).abs() > 14.0 * mm || q.z < joint.z - 5.0 * mm) {
+            continue;
+        }
+        let (a, b, c) = (p[0].truncate(), p[1].truncate(), p[2].truncate());
+        let den = (b - a).perp_dot(c - a);
+        if den.abs() < 1e-12 {
+            continue;
+        }
+        let at = |v: Vec2| ((v - lo) / cell).floor();
+        let (min, max) = (at(a.min(b).min(c)).max(Vec2::ZERO), at(a.max(b).max(c)).min(Vec2::new(nx as f32 - 1.0, ny as f32 - 1.0)));
+        if max.x < min.x || max.y < min.y {
+            continue;
+        }
+        for j in min.y as usize..=max.y as usize {
+            for i in min.x as usize..=max.x as usize {
+                let q = lo + (Vec2::new(i as f32, j as f32) + 0.5) * cell;
+                let u = (q - a).perp_dot(c - a) / den;
+                let v = (b - a).perp_dot(q - a) / den;
+                if u < -1e-4 || v < -1e-4 || u + v > 1.0 + 1e-4 {
+                    continue;
+                }
+                let z = p[0].z + u * (p[1].z - p[0].z) + v * (p[2].z - p[0].z);
+                let d = &mut depth[j * nx + i];
+                *d = d.max(z);
+            }
+        }
+    }
+    let z = |i: usize, j: usize| depth[j * nx + i];
+    let j0 = ny / 2;
+    let mut columns: Vec<Option<(f32, f32)>> = Vec::with_capacity(nx);
+    for i in 0..nx {
+        let mut best: Option<(usize, f32)> = None;
+        for j in (j0 - 4)..(j0 + 16).min(ny - 3) {
+            let drop = z(i, j + 3) - z(i, j);
+            if drop.is_finite() && drop >= 1.0 * mm && best.is_none_or(|b| drop > b.1) {
+                best = Some((j, drop));
+            }
+        }
+        let column = best.and_then(|(up, _)| {
+            let ridge = (0..up.saturating_sub(6)).filter(|&j| z(i, j).is_finite()).max_by(|&a, &b| z(i, a).total_cmp(&z(i, b)))?;
+            Some((lo.y + (up as f32 + 0.5) * cell, lo.y + (ridge as f32 + 0.5) * cell))
+        });
+        columns.push(column);
+    }
+    let i0 = nx / 2;
+    let start = (0..=8).flat_map(|d| [i0 - d, i0 + d]).find(|&i| columns[i].is_some())?;
+    let (mut a, mut b) = (start, start);
+    while a > 0 && columns[a - 1].is_some() {
+        a -= 1;
+    }
+    while b + 1 < nx && columns[b + 1].is_some() {
+        b += 1;
+    }
+    if (b - a + 1) as f32 * 0.5 < 12.0 {
+        return None;
+    }
+    let mid: f32 = (a..=b).filter_map(|i| columns[i]).map(|(up, ridge)| 0.5 * (up + ridge)).sum::<f32>() / (b - a + 1) as f32;
+    let x = lo.x + ((a + b) as f32 * 0.5 + 0.5) * cell;
+    let (ci, cj) = (((x - lo.x) / cell) as usize, ((mid - lo.y) / cell) as usize);
+    let front = z(ci.min(nx - 1), cj.min(ny - 1));
+    front.is_finite().then_some(Vec3::new(x, mid, front))
+}
+
+/// Where MHR's one closed surface opens: across the eyes (frg-facesolve, which also seats each eyeball inside the lids
+/// at rest and closed) and between the lips (frg-mouth).
+pub struct Openings {
+    pub eyes: Option<frg_facesolve::EyeOpening>,
+    pub mouth: Option<frg_mouth::MouthOpening>,
+}
+
+/// The openings of a slider body at the shape it has now, kept by that shape; None on every other base.
+pub(crate) fn openings(s: &mut Session, id: ObjectId) -> Option<Arc<Openings>> {
+    let c = s.scene.get(id)?.character.as_deref().filter(|c| c.has_sliders())?.clone();
+    let m = crate::character_cmds::model(s, &c.base).ok()?;
+    let t = crate::character_cmds::table(s).ok()?;
+    let sh = crate::character_cmds::shaped(&m, &t, &c).ok()?;
+    let key = format!("{}|{}|{}", c.base, sh.height_m, serde_json::to_string(&sh.shape).unwrap_or_default());
+    if let Some((k, o)) = &s.bodies.openings {
+        if *k == key {
+            return Some(o.clone());
+        }
+    }
+    let opts = frg_body::Options { height_m: Some(sh.height_m), ..Default::default() };
+    let o = Arc::new(Openings { eyes: frg_facesolve::EyeOpening::find(&m, &sh.shape, &opts).ok(), mouth: frg_mouth::MouthOpening::find(&m, &sh.shape, &opts).ok() });
+    s.bodies.openings = Some((key, o.clone()));
+    Some(o)
+}
+
+/// The share of the way from the middle of the mouth to its corner that opens.
+const LIP_CORNER: f32 = 0.88;
+
+/// The triangles a character is drawn without, by the parts it has now.
+pub(crate) fn refresh_open(s: &mut Session, id: ObjectId) {
+    let Some((eyes, mouth)) = s.scene.get(id).and_then(|o| o.character.as_deref()).map(|c| (!c.eyes.is_empty(), crate::parts_cmds::parts_of(c).mouth.is_some())) else { return };
+    let mut open = Vec::new();
+    if eyes || mouth {
+        if let Some(at) = openings(s, id) {
+            open.extend(at.eyes.iter().filter(|_| eyes).flat_map(|e| e.removed.iter().copied()));
+            // The outermost of the band between the lips stays as the skin that stretches at the corners: cut out to its
+            // very end, the opening showed the triangles' own zigzag there.
+            let o = s.scene.get(id).expect("checked");
+            let across = |f: u32| -> f32 {
+                let t = o.mesh.indices.get(3 * f as usize..3 * f as usize + 3).unwrap_or(&[]);
+                t.iter().filter_map(|v| o.character.as_deref()?.body.get(*v as usize)).map(|p| p[0]).sum::<f32>() / 3.0
+            };
+            let band: Vec<u32> = at.mouth.iter().filter(|_| mouth).flat_map(|m| m.removed.iter().copied()).collect();
+            let half = band.iter().map(|f| across(*f).abs()).fold(0.0, f32::max);
+            open.extend(band.into_iter().filter(|f| across(*f).abs() <= LIP_CORNER * half));
+            open.sort_unstable();
+            open.dedup();
+        }
+    }
+    if let Some(c) = s.scene.get_mut(id).and_then(|o| o.character.as_deref_mut()) {
+        if *c.open != open {
+            c.open = Arc::new(open);
+        }
+    }
+}
+
 /// Each eye is seated in its socket (`seat`) and moves with its eye joint (MHR) or, on a skeleton without eye
-/// joints (MPFB2's), with the head joint.
+/// joints (MPFB2's), with the head joint. A base mesh and the GNM head have eyeballs of their own to sit where, and
+/// MHR's lids open round a ball frg-facesolve seats on the eye joint.
 fn sockets(s: &mut Session, id: ObjectId, radius: f32) -> Result<Sockets, CommandError> {
+    let base = s.scene.get(id).and_then(|o| o.character.as_deref()).map(|c| (c.base.clone(), c.mesh_base().is_some())).unwrap_or_default();
+    let own = if base.1 {
+        Some(crate::base_cmds::eyeballs(s, id)?)
+    } else if base.0 == fsc_core::character::GNM {
+        Some(crate::gnm_cmds::eyeballs(s, id)?)
+    } else {
+        None
+    };
+    if let Some((centre, own_radius, turn)) = own {
+        let grow = radius / (radius_default() * 0.001 * crate::character_cmds::units(s));
+        let head = s
+            .scene
+            .get(id)
+            .and_then(|o| o.rig.as_deref())
+            .and_then(|r| {
+                let j = [&LEFT, &RIGHT].map(|names| r.joints.iter().position(|j| names.contains(&j.name.to_ascii_lowercase().as_str())));
+                let (rest, posed) = (r.rest_world(), r.world(&r.pose));
+                Some([posed[j[0]?] * rest[j[0]?].inverse(), posed[j[1]?] * rest[j[1]?].inverse()])
+            })
+            .unwrap_or([Mat4::IDENTITY; 2]);
+        return Ok(Sockets { centre, radius: own_radius.map(|r| r * grow), head, aim: [turn; 2], scale: [1.0; 2] });
+    }
+    let opened = openings(s, id).and_then(|o| o.eyes.as_ref().map(|e| e.seats));
     let o = s.scene.get(id).expect("checked");
     let rig = o.rig.as_deref().ok_or_else(|| CommandError::new("no_rig", format!("Character {id} has no rig to place eyes by")))?;
     let find = |names: &[&str]| rig.joints.iter().position(|j| names.contains(&j.name.to_ascii_lowercase().as_str()));
@@ -158,8 +323,20 @@ fn sockets(s: &mut Session, id: ObjectId, radius: f32) -> Result<Sockets, Comman
         [l, r]
     };
     let k = crate::character_cmds::units(s);
+    if let Some(seats) = opened.filter(|_| eye_joints) {
+        let size = seats.map(|q| q.radius * k);
+        return Ok(Sockets { centre: guesses, radius: size, head, aim: [Quat::IDENTITY; 2], scale: size.map(|r| (radius / r).min(1.0)) });
+    }
     let seats = guesses.map(|g| seat(&body, g, eye_joints, radius, k));
-    Ok(Sockets { centre: seats.map(|x| x.0), radius: seats.map(|x| x.1), head })
+    let indices = s.scene.get(id).map(|o| o.mesh.indices.clone()).unwrap_or_default();
+    // A closed eye's eyeball is grown round the surface the lids close over, so its line of sight is aimed through
+    // the middle of the opening and its iris and cornea keep an eye's own size.
+    let aim = std::array::from_fn(|e| {
+        let (c, _) = seats[e];
+        let dir = if eye_joints { opening(&body, &indices, c, k).map(|a| (a - c).normalize_or_zero()).filter(|d| d.z > 0.8) } else { None };
+        dir.map_or(Quat::IDENTITY, |d| Quat::from_rotation_arc(Vec3::Z, d))
+    });
+    Ok(Sockets { centre: seats.map(|x| x.0), radius: seats.map(|x| x.1), head, aim, scale: seats.map(|x| (radius / x.1).min(1.0)) })
 }
 
 fn turn(gaze: [f32; 2]) -> Quat {
@@ -168,12 +345,17 @@ fn turn(gaze: [f32; 2]) -> Quat {
 
 /// The eyeball in its own frame (centre at the origin, +Z the line of sight, +X the character's left): a sphere
 /// whose front within the limbus rises onto the cornea's smaller sphere, and corner UVs on frg-look's front-hemisphere
-/// projection (texture radius 0.5 at 90 degrees off axis; the back half sits on that rim).
-pub(crate) fn eyeball(look: &EyeLook, radius: f32) -> Mesh {
+/// projection (texture radius 0.5 at 90 degrees off axis; the back half sits on that rim). `scale` is the share of
+/// an eye's own size the iris and cornea take on this eyeball (1, or less on one grown larger than an eye): the
+/// limbus spans the same width on the eyeball, and the texture is drawn on so its limbus lands there.
+pub(crate) fn eyeball(look: &EyeLook, radius: f32, scale: f32) -> Mesh {
     let e = look.clamped();
-    let limbus = e.cornea.size * PI;
+    let scale = scale.clamp(0.3, 1.0);
+    let nominal = e.cornea.size * PI;
+    let limbus = (nominal.sin() * scale).asin();
+    let stretch = nominal / limbus;
     let (s, c) = limbus.sin_cos();
-    let rc = CORNEA_RADIUS;
+    let rc = CORNEA_RADIUS * scale;
     let d = c - (rc * rc - s * s).max(0.0).sqrt();
     let lift = |theta: f32| -> f32 {
         if theta >= limbus {
@@ -187,7 +369,7 @@ pub(crate) fn eyeball(look: &EyeLook, radius: f32) -> Mesh {
     let mut put = |theta: f32, phi: f32| {
         let dir = Vec3::new(theta.sin() * phi.cos(), theta.sin() * phi.sin(), theta.cos());
         positions.push((dir * lift(theta) * radius).to_array());
-        let r = (theta / PI).min(0.5);
+        let r = (theta * stretch / PI).min(0.5);
         uv.push([0.5 + r * phi.cos(), 0.5 + r * phi.sin()]);
     };
     put(0.0, 0.0);
@@ -248,27 +430,42 @@ pub(crate) fn texture(s: &mut Session, look: &EyeLook, size: usize, mesh: &Mesh)
 }
 
 /// Eye `e` at its seat, turned by `gaze`, in scene space.
-fn place(look: &EyeLook, sk: &Sockets, e: usize, gaze: [f32; 2]) -> Vec<[f32; 3]> {
-    let m = frame(sk, e, gaze);
-    eyeball(look, sk.radius[e]).positions.iter().map(|p| m.transform_point3(Vec3::from(*p)).to_array()).collect()
+fn place(look: &EyeLook, sk: &Sockets, e: usize, gaze: [f32; 2]) -> Mesh {
+    let m = sk.head[e] * rest_frame(sk, e, gaze);
+    let mut mesh = local(look, sk, e);
+    for p in mesh.positions.iter_mut() {
+        *p = m.transform_point3(Vec3::from(*p)).to_array();
+    }
+    mesh
 }
 
-fn frame(sk: &Sockets, e: usize, gaze: [f32; 2]) -> Mat4 {
-    sk.head[e] * Mat4::from_rotation_translation(turn(gaze), sk.centre[e])
+/// Eye `e`'s eyeball in its own frame, as its socket sizes it.
+fn local(look: &EyeLook, sk: &Sockets, e: usize) -> Mesh {
+    eyeball(look, sk.radius[e], sk.scale[e])
 }
+
+/// Eye `e` turned by `gaze` from its aim, in the head's rest frame.
+fn rest_frame(sk: &Sockets, e: usize, gaze: [f32; 2]) -> Mat4 {
+    Mat4::from_rotation_translation(sk.aim[e] * turn(gaze), sk.centre[e])
+}
+
 
 fn radius_units(s: &mut Session, eyes: &Eyes) -> f32 {
     eyes.radius_mm / 1000.0 * crate::character_cmds::units(s)
 }
 
-/// Puts new positions (and with `mesh`, new geometry) on an eye object and returns the step that undoes it.
-fn move_eye(s: &mut Session, id: ObjectId, positions: Vec<[f32; 3]>) -> Option<Edit> {
+/// Puts a placed eyeball's positions (and its UVs, which follow the iris's size on it) on an eye object and returns
+/// the step that undoes it.
+fn move_eye(s: &mut Session, id: ObjectId, placed: Mesh) -> Option<Edit> {
     let o = s.scene.get_mut(id)?;
-    if o.mesh.vertex_count() != positions.len() || o.mesh.positions == positions {
+    if o.mesh.vertex_count() != placed.positions.len() || (o.mesh.positions == placed.positions && o.mesh.uvs == placed.uvs) {
         return None;
     }
     let mut mesh = o.mesh.clone();
-    mesh.positions = positions;
+    mesh.positions = placed.positions;
+    if mesh.uvs.len() == placed.uvs.len() {
+        mesh.uvs = placed.uvs;
+    }
     mesh.recompute_normals();
     let mask = o.mask.clone();
     let (old, old_mask) = o.replace_mesh(mesh, mask);
@@ -277,24 +474,23 @@ fn move_eye(s: &mut Session, id: ObjectId, positions: Vec<[f32; 3]>) -> Option<E
 
 /// The steps that place a character's eyes where its rig and gaze now put them; none without eyes, or for eye
 /// objects deleted or remeshed since.
-fn follow(s: &mut Session, id: ObjectId) -> Vec<Edit> {
+pub(crate) fn follow(s: &mut Session, id: ObjectId) -> Vec<Edit> {
     let Some(o) = s.scene.get(id) else { return Vec::new() };
     let Some(eyes) = o.character.as_deref().and_then(eyes_of) else { return Vec::new() };
     let radius = radius_units(s, &eyes);
     let Ok(sk) = sockets(s, id, radius) else { return Vec::new() };
     let mut out = Vec::new();
     for e in 0..2 {
-        let positions = place(&eyes.look, &sk, e, eyes.gaze[e]);
-        out.extend(move_eye(s, eyes.objects[e], positions));
+        let placed = place(&eyes.look, &sk, e, limit(eyes.gaze[e]));
+        out.extend(move_eye(s, eyes.objects[e], placed));
     }
     out
 }
 
-/// A step on a character with the steps that move its eyes and parts after it, as one undo step; `reshaped` when
-/// the body itself changed, so the parts grown on it grow again.
-pub(crate) fn with_eyes(s: &mut Session, id: ObjectId, step: Edit, reshaped: bool) -> Edit {
+/// A step on a character with the steps that move its eyes and parts after it, as one undo step.
+pub(crate) fn with_eyes(s: &mut Session, id: ObjectId, step: Edit, by: crate::parts_cmds::Moved) -> Edit {
     let mut moved = follow(s, id);
-    moved.extend(crate::parts_cmds::follow(s, id, reshaped));
+    moved.extend(crate::parts_cmds::follow(s, id, by));
     if moved.is_empty() {
         return step;
     }
@@ -319,7 +515,25 @@ fn keep(s: &mut Session, id: ObjectId, label: &str, next: &Eyes) -> Edit {
         c.eyes = serde_json::to_string(next).unwrap_or_default();
     }
     o.revision += 1;
-    Edit::Character { label: label.to_string(), object: id, character: old, rig: o.rig.clone(), positions: Vec::new() }
+    let rig = o.rig.clone();
+    refresh_open(s, id);
+    Edit::Character { label: label.to_string(), object: id, character: old, rig, positions: Vec::new() }
+}
+
+/// The gaze a Character's eyes keep, turned (or, with none given, straight ahead) as a step beside a pose's own;
+/// None without eyes.
+pub(crate) fn look_to(s: &mut Session, id: ObjectId, gaze: [[f32; 2]; 2]) -> Option<Vec<Edit>> {
+    let mut eyes = s.scene.get(id).and_then(|o| o.character.as_deref()).and_then(eyes_of)?;
+    eyes.gaze = [limit(gaze[0]), limit(gaze[1])];
+    let kept = keep(s, id, "", &eyes);
+    let mut edits = follow(s, id);
+    edits.push(kept);
+    Some(edits)
+}
+
+/// The gaze a Character's eyes keep; None without eyes.
+pub(crate) fn gaze_of(c: &Character) -> Option<[[f32; 2]; 2]> {
+    eyes_of(c).map(|e| e.gaze)
 }
 
 fn merged(look: &EyeLook, v: &Value) -> Result<EyeLook, CommandError> {
@@ -416,12 +630,10 @@ pub(crate) fn add(s: &mut Session, args: &Value) -> Result<Value, CommandError> 
     let mut eyes = Eyes { look, radius_mm, resolution, ..Default::default() };
     let k = crate::character_cmds::units(s);
     let sk = sockets(s, id, radius_mm / 1000.0 * k)?;
-    let local = eyeball(&eyes.look, radius_mm / 1000.0 * k);
-    let tex = texture(s, &eyes.look, resolution as usize, &local);
+    let tex = texture(s, &eyes.look, resolution as usize, &local(&eyes.look, &sk, 0));
     let mut edits = Vec::new();
     for (e, base) in ["Left Eye", "Right Eye"].into_iter().enumerate() {
-        let mut mesh = local.clone();
-        mesh.positions = place(&eyes.look, &sk, e, [0.0; 2]);
+        let mut mesh = place(&eyes.look, &sk, e, [0.0; 2]);
         mesh.recompute_normals();
         let name = s.scene.unique_name(base);
         let eid = s.scene.add(name, mesh);
@@ -429,7 +641,7 @@ pub(crate) fn add(s: &mut Session, args: &Value) -> Result<Value, CommandError> 
         let _ = s.scene.set_parent(eid, Some(id));
         let eo = s.scene.get_mut(eid).expect("just added");
         eo.texture = Some(Texture { revision: eo.revision + 1, ..tex.clone() });
-        eo.material = Material { subsurface: 0.2, subsurface_color: [0.9, 0.45, 0.4], subsurface_radius: 0.004 * k, smooth: Some(true), ..Material::default() };
+        eo.material = Material { subsurface: 0.2, subsurface_color: [0.9, 0.45, 0.4], subsurface_radius: 0.004 * k, smooth: Some(true), linear: true, ..Material::default() };
         eo.revision += 1;
         eyes.objects[e] = eid;
         edits.push(Edit::Add { id: eid, index, parked: None });
@@ -481,20 +693,23 @@ pub(crate) fn material(s: &mut Session, args: &Value) -> Result<Value, CommandEr
     eyes.resolution = resolution_arg(args.get("resolution"), eyes.resolution)?;
     let radius = radius_units(s, &eyes);
     let sk = sockets(s, id, radius)?;
-    let local = eyeball(&eyes.look, radius);
-    let tex = texture(s, &eyes.look, eyes.resolution as usize, &local);
+    let tex = texture(s, &eyes.look, eyes.resolution as usize, &local(&eyes.look, &sk, 0));
     let mut edits = Vec::new();
     for e in 0..2 {
         let eid = eyes.objects[e];
-        let positions = place(&eyes.look, &sk, e, eyes.gaze[e]);
+        let placed = place(&eyes.look, &sk, e, limit(eyes.gaze[e]));
         let Some(eo) = s.scene.get_mut(eid) else { continue };
-        if eo.mesh.vertex_count() != positions.len() {
+        if eo.mesh.vertex_count() != placed.positions.len() {
             continue;
         }
         let old = eo.texture.replace(Texture { revision: eo.revision + 1, ..tex.clone() });
         eo.revision += 1;
+        if !eo.material.linear {
+            edits.push(Edit::Material { object: eid, material: eo.material });
+            eo.material.linear = true;
+        }
         edits.push(Edit::TextureState { label: String::new(), object: eid, texture: old });
-        edits.extend(move_eye(s, eid, positions));
+        edits.extend(move_eye(s, eid, placed));
     }
     edits.push(keep(s, id, "Eye Material", &eyes));
     s.history.push(Edit::Many { label: "Eye Material".into(), edits });
@@ -543,8 +758,8 @@ pub(crate) fn gaze_schema() -> Value {
         "type": "object",
         "properties": {
             "id": {"type": "integer", "minimum": 1, "description": "Character object id (or one of its eyes); the active object when omitted."},
-            "yaw": {"type": "number", "minimum": -45, "maximum": 45, "description": "Degrees toward the character's left, both eyes."},
-            "pitch": {"type": "number", "minimum": -35, "maximum": 35, "description": "Degrees up, both eyes."},
+            "yaw": {"type": "number", "minimum": -30, "maximum": 30, "description": "Degrees toward the character's left, both eyes; the cornea stays behind the lids within 30."},
+            "pitch": {"type": "number", "minimum": -25, "maximum": 25, "description": "Degrees up, both eyes; within 25."},
             "left": pair.clone(),
             "right": pair,
             "target": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3, "description": "A scene point both eyes turn to (each eye on its own line, so near points converge)."},
@@ -569,10 +784,10 @@ fn limit(g: [f32; 2]) -> [f32; 2] {
     [g[0].clamp(-GAZE_LIMITS[0], GAZE_LIMITS[0]), g[1].clamp(-GAZE_LIMITS[1], GAZE_LIMITS[1])]
 }
 
-/// Each eye's [yaw, pitch] toward a scene point, in its head's rest frame.
+/// Each eye's [yaw, pitch] toward a scene point, from its aim in its head's rest frame.
 fn toward(sk: &Sockets, point: Vec3) -> [[f32; 2]; 2] {
     std::array::from_fn(|e| {
-        let d = sk.head[e].inverse().transform_point3(point) - sk.centre[e];
+        let d = sk.aim[e].inverse() * (sk.head[e].inverse().transform_point3(point) - sk.centre[e]);
         limit([d.x.atan2(d.z).to_degrees(), d.y.atan2(d.x.hypot(d.z)).to_degrees()])
     })
 }
@@ -606,8 +821,8 @@ pub(crate) fn gaze(s: &mut Session, args: &Value) -> Result<Value, CommandError>
     let preview = args.get("preview").and_then(Value::as_bool).unwrap_or(false);
     let mut edits = Vec::new();
     for (e, turn_to) in g.iter().enumerate() {
-        let positions = place(&eyes.look, &sk, e, *turn_to);
-        edits.extend(move_eye(s, eyes.objects[e], positions));
+        let placed = place(&eyes.look, &sk, e, *turn_to);
+        edits.extend(move_eye(s, eyes.objects[e], placed));
     }
     if !preview {
         eyes.gaze = g;

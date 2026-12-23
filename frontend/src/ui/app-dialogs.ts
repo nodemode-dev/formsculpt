@@ -167,9 +167,20 @@ export class ShortcutsDialog extends Dialog {
   }
 }
 
+const CC_BY = 'https://creativecommons.org/licenses/by/4.0/';
+
+/** Who made the characters, meshes and poses the data packs hold, shown word for word in every language. */
+const CREDITS: { before: string; link?: string; after?: string }[] = [
+  { before: 'Human Base Meshes by Blender Studio, CC0 1.0' },
+  { before: 'Poses: Ellie Pose Library v2.0.0 by Blender Studio, © Blender Foundation, ', link: CC_BY, after: '; retargeted onto our bodies by NodeAgentc, Inc.' },
+  { before: 'Ellie from Sprite Fright, © Blender Foundation / Blender Studio, ', link: CC_BY, after: '; converted to glTF and given a bodysuit by NodeAgentc, Inc.' },
+  { before: 'GNM Head, © 2026 Google LLC, Apache-2.0; its tongue adapted from meshes © 2022 Salvador Medina, MIT' },
+];
+
 export class AboutDialog extends Dialog {
   constructor() {
-    super('About formsculpt', 420);
+    super('About formsculpt', 480);
+    this.fillCredits();
     this.body.appendChild(fromHtml(`<div class="fs-about-title"><img src="/formsculpt-logo.png" width="28" height="28" alt="" draggable="false"><span>formsculpt ${VERSION}</span></div>`));
     this.body.appendChild(fromHtml('<p class="fs-note" translate="no">by nodemode.ai</p>'));
     this.body.appendChild(fromHtml(`<p class="fs-note">${t('3D sculpting and modeling in the NodeMode design system.')}</p>`));
@@ -179,7 +190,23 @@ export class AboutDialog extends Dialog {
     this.button('Close', 'primary', () => this.close());
   }
 
-  private readonly credits = fromHtml<HTMLParagraphElement>('<p class="fs-note" translate="no" hidden></p>');
+  private readonly credits = fromHtml('<div class="fs-credits" translate="no" data-no-i18n></div>');
+  private readonly anatomy = fromHtml<HTMLParagraphElement>('<p class="fs-note" hidden></p>');
+
+  private fillCredits(): void {
+    for (const c of CREDITS) {
+      const p = fromHtml<HTMLParagraphElement>('<p class="fs-note"></p>');
+      p.append(c.before);
+      if (c.link) {
+        const a = document.createElement('a');
+        Object.assign(a, { href: c.link, target: '_blank', rel: 'noopener', textContent: 'CC-BY' });
+        p.append(a, c.after ?? '');
+      }
+      this.credits.append(p);
+    }
+    setText(this.anatomy, 'Facial tissue: BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International');
+    this.credits.append(this.anatomy);
+  }
 
   /** Opens once the data packs on this computer are known, so a pack's credit line (BodyParts3D's, which its
    * licence asks for wherever the skull is used) is in place before the dialog shows. */
@@ -187,8 +214,7 @@ export class AboutDialog extends Dialog {
     void dispatch<{ installed: boolean }>('character_pack', { library: 'anatomy', action: 'status' })
       .then((r) => {
         const on = r.ok && r.result.installed;
-        setText(this.credits, on ? 'Facial tissue: BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International' : '');
-        this.credits.hidden = !on;
+        this.anatomy.hidden = !on;
       })
       .catch(() => undefined)
       .finally(() => this.open());

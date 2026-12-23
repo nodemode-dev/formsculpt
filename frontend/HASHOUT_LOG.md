@@ -1949,3 +1949,81 @@ Hair stiffness, Hair damping and Wind only set what Settle Hair and Shake Test s
 2. Import brings in the mesh named by the DNA mesh number (0 by default) as an ordinary object. Export writes the active object into the template the person picks, at that mesh number, and saves the new .dna through the same save path as the other exports; it is off for a Character, whose topology is the form3d body's and cannot match a template.
 3. The rows are fixed nodes at the foot of the Character section and only their disabled state changes, so nothing moves; the pop-out is a Dialog in the overlay root.
 
+## formsculpt 1.56.0 · the round 4 fixes in the window
+
+### app.ts apply, skinOf, syncChecker · every textured object drawn with its texture
+- refers-to: frontend/src/app.ts :: apply, showSkin, fetchSkin, syncChecker, restoreImages, forgetScene; frontend/src/viewport/gl-renderer.ts :: upload, hasPaintTexture; frontend/src/engine/service.ts :: ObjectSummary.texture_revision
+- kind: fix
+- logged: v1.56.0 · 2026-12-21
+1. S-formsculpt-010 and 017 in the viewport: a painted texture was drawn only on the active object (the UV copy and the picture followed the checker), so the eyes, always beside the active Character, showed a plain ball, and the lash cards showed solid black wedges where their coverage map should cut them into lashes (the "black slabs" of shot 32 were the lash cards; the brows' ribbons draw as hairs). Every visible object with UVs and a texture now gets its UV copy and picture in the same frame as its mesh; the checker leaving an object no longer drops a texture of its own.
+2. The renderer keeps an object's painted texture when its mesh is replaced, and `fetchSkin` fetches only the UVs while the renderer holds the texture revision the summary names. Fetching and sending both eyes' 1024 px pictures with every moved mesh blocked the page: a CPU profile of the gaze preview spent 22 of 25 s in `texImage2D`. An object that loses its texture has it taken off, a replaced scene forgets what was shown (ids are used again), and a restored WebGL context gives every textured object its texture back, not only the active one.
+
+### app.ts preview; ui/character-eyes.ts play · eye motion without the full refresh
+- refers-to: frontend/src/app.ts :: preview; frontend/src/ui/character-eyes.ts :: play; frontend/src/ui/character-panel.ts :: CharacterHost.preview
+- kind: fix
+- logged: v1.56.0 · 2026-12-21
+1. S-formsculpt-013: each of the 72 preview frames went through `run`, a full refresh (scene, history, selection sets, rig, the whole Character section with get_character), and frames the engine could not reach in time queued behind one another. A preview frame is now dispatched and followed only by get_scene and the meshes that changed, in the refresh queue, and a late frame is skipped for the one due now. 
+2. That alone still froze the page (3 poses in 22 s with tasks of 10 s, and with a hairstyle the preview did not end within minutes): the repeated texture uploads (above), then vertex uploads waiting on frames the GPU had not drawn (`bufferData`, 35 of 40 s in the profile with hair). The next pose is now sent only when the last is drawn: `viewport.drawn` waits for the frame and then for a GPU fence, polled so the page stays free, at most 10 s and not at all in a hidden window. Measured on SwiftShader on a loaded two-core machine: no long task without hair (3 poses drawn, the software GPU taking seconds a frame while other builds ran); with shoulder-length waves on a quieter machine, 33 poses in 6.6 s, longest task 63 ms, longest gap between frames 160 ms. Not measured on a real GPU.
+
+### styles/shell.css .field, .add-grid .btn, .char rows, .panel-note.char-hint, .panel-note.char-status · labels and buttons that fit
+- refers-to: frontend/src/styles/shell.css :: .field, .field > span:first-child, .field input[type="range"], .add-grid .btn, .char-group, .char.field, .field.char-slider, .field.char-tape, .panel-note.char-hint, .panel-note.char-status, .btn[aria-busy="true"]; frontend/src/ui/character-panel.ts :: constructor (the char class)
+- kind: fix
+- logged: v1.56.0 · 2026-12-21
+1. S-formsculpt-001 and 002, 003: the Character rows had fixed heights (24 and 26 px) and the button grid's buttons a fixed 30 px, so a label or button text that wrapped was drawn over the row below; the DNA buttons wrap to three lines in English. Rows now have a minimum height and grow, and every `.add-grid` button grows with its text (the rule the Add shapes had), so a row of buttons takes the tallest one's height.
+2. S-formsculpt-025: the German panel scrolled sideways because of other sections: a `.field` label column was `1fr` (its minimum the longest word, "Wiederholungsergebnis"), range inputs kept Chrome's 2 px side margin past their column, and tool and three-column button labels ("Alle zusammenfuehren", "Transformieren") ran out of their buttons. The label column is `minmax(0, 1fr)` with labels breaking anywhere, the range margin is zero and buttons wrap; measured afterwards, scrollWidth equals clientWidth in German and Japanese.
+3. S-formsculpt-007: static hints (the face hint, the iris palette hint) take their own height (`char-hint`) instead of the two-line scroll box the live notes use. S-formsculpt-016: live notes under the eyes, mouth to lashes, tissue and DNA rows hide while empty (`char-status`) and grow with their text; they change only on a discrete event (a pack arriving, a result), so nothing moves while working.
+
+### ui/character-panel.ts add, syncMeasures, syncMarkers, drawMarkers · framing, tapes and handles
+- refers-to: frontend/src/ui/character-panel.ts :: add, syncMeasures, syncMarkers, handles, drawMarkers, CharacterHost.frame, CharacterHost.refresh
+- kind: fix
+- logged: v1.56.0 · 2026-12-21
+1. S-formsculpt-004: Add Character frames the new Character, as the other Add buttons do (only when the active object changed to a Character). S-formsculpt-005: the tapes are drawn as soon as they arrive; before, only the view's next move drew them. S-formsculpt-009: the precision handles come with the markers and are drawn as small squares beside the round markers.
+
+### ui/character-hair.ts send, pump · grooming steps queue
+- refers-to: frontend/src/ui/character-hair.ts :: queue, send, pump, tool, runKey
+- kind: fix
+- logged: v1.56.0 · 2026-12-21
+1. S-formsculpt-019: a step pressed while another ran was dropped by the busy flag. Steps now queue in order and each pressed button shows busy (`aria-busy`, accent border) until its step is done; the exports still wait for the queue to be empty.
+
+### ui/character-tissue.ts fitPhoto, muscleName, press · photo result, muscle names, the stylised head
+- refers-to: frontend/src/ui/character-tissue.ts :: MUSCLES, SIDES, muscleName, fitPhoto, press, constructor (onLanguage)
+- kind: fix
+- logged: v1.56.0 · 2026-12-21
+1. S-formsculpt-022: Fit Photo is dispatched by the section and its result is told under the buttons: the markers fitted and the error before and after, no face found, or the engine's reason after a translated lead.
+2. S-formsculpt-021: the muscle list shows anatomical names with the side (the table's Left and Right) instead of the anatomy pack's ids; the names are the Latin terms anatomy uses everywhere, in every table under the same key so a translator can change them, and an id the table does not know is shown as it is. The names are composed in the window's language, so the list is made again when the language changes.
+3. S-formsculpt-023: Add Stylised Head frames the new head (the engine now places it beside the scene).
+
+### ui/character-dna.ts picked · DNA refusals next to the rows
+- refers-to: frontend/src/ui/character-dna.ts :: status, picked, DnaHost.refresh
+- kind: fix
+- logged: v1.56.0 · 2026-12-21
+1. S-formsculpt-024: an import or export the engine refuses is told under the DNA rows, a translated lead with the engine's own reason after it, instead of in the panel's top note.
+
+### app.ts render action; engine/service.ts localFile · Path render from the window's camera
+- refers-to: frontend/src/app.ts :: objectAction (render); frontend/src/engine/service.ts :: localFile
+- kind: fix
+- logged: v1.56.0 · 2026-12-21
+1. S-formsculpt-012: Path render sends the window's camera (yaw and pitch from the eye's direction, the target, the distance and the vertical field of view) with the render, through the service's view route or the browser engine's own get_view.
+
+### ui/character-bases.ts, character-pose.ts, character-head.ts, character-panel.ts paintNeeds · nine bases in one section
+- refers-to: frontend/src/ui/character-bases.ts; frontend/src/ui/character-pose.ts; frontend/src/ui/character-head.ts; frontend/src/ui/character-panel.ts :: only, paintNeeds, fetchPacks, openMeshes
+- kind: rationale
+- logged: v1.57.0 · 2026-12-22
+1. The section kept every row for every base, disabled. With nine bases most of them would never apply, so a row now shows only when the active character's base has it; the set changes only when another character is picked, never while one is edited.
+2. Adding a character downloads what its base needs, after the line under the buttons has named each pack with its size. The other packs are in Character Packs, where they can be removed too.
+3. The correctives box stays off until the warning is answered: it shows the engine's own text, untranslated, since the exact wording is what the person agrees to.
+
+### viewport/gl-renderer.ts strands, uLinear · strands and linear paint
+- refers-to: frontend/src/viewport/gl-renderer.ts :: strands, strandLight, encoded, decoded, setMaterial
+- kind: rationale
+- logged: v1.57.0 · 2026-12-22
+1. The strand buffers are made from the mesh the window already holds, so the payload stays as it was. The vertex shader widens each strand to at least a pixel, or thin hair would break into dots.
+2. Textures arrive display-encoded for every object, so a linear object's texture is decoded for lit shading and shown as it is in clay; its vertex paint is the other way round.
+3. Seen close, a head of hair is dozens of strands deep, and each one ran the whole lighting shader. Strands now draw their depth alone first and are shaded where that depth is met. The shaded pass is the same shader built without `discard`, which lets every driver test depth before it shades. A strand thinner than a pixel is drawn on its share of the pixels, each strand on its own ones. Coverage through multisampled alpha was tried and gives every strand of one width the same samples, so hair many strands deep still showed the head through it.
+
+### app.ts apply, style · a character appears whole
+- refers-to: frontend/src/app.ts :: apply, style, frameActive; frontend/src/ui/character-panel.ts :: addAndFrame
+- kind: fix
+- logged: v1.57.0 · 2026-12-22
+1. Materials came after the meshes, so a new character drew for a moment in the wrong colours, and then its eyes and hair arrived one by one. The material is now set with the mesh, and a character and its parts are shown together once all are here. A new character is framed on the face.
+

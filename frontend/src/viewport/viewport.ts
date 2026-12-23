@@ -138,6 +138,16 @@ export class Viewport {
     this.onFrame?.({ renderer: this.renderer.kind, frameMs: this.lastFrameMs });
   }
 
+  /** Resolves once the frame asked for is drawn and the GPU has finished it (or after `limit` ms, as in a hidden
+   * window), so a run of frames never queues faster than it draws. */
+  async drawn(limit = 10000): Promise<void> {
+    const until = performance.now() + limit;
+    const pause = (): Promise<void> => new Promise((r) => setTimeout(r, 8));
+    while (this.frame && !document.hidden && performance.now() < until) await pause();
+    const done = this.renderer.fence();
+    while (!done() && !document.hidden && performance.now() < until) await pause();
+  }
+
   setMesh(mesh: MeshBuffers): void {
     this.renderer.upload(mesh);
     this.invalidate();

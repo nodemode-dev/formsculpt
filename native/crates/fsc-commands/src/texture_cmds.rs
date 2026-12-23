@@ -19,7 +19,7 @@ pub(crate) fn texture_create_schema() -> Value {
         "properties": {
             "id": {"type": "integer", "minimum": 1, "description": "Object id; the active object when omitted."},
             "size": {"type": "integer", "minimum": TEXTURE_MIN, "maximum": TEXTURE_MAX, "default": 1024, "description": "Texels per side (square)."},
-            "from": {"type": "string", "enum": ["vertex", "blank"], "default": "vertex", "description": "vertex bakes the current vertex paint into the texels (each UV triangle rasterised with its corner paint interpolated, with a few texels of padding past the seams); blank starts from the default grey."}
+            "from": {"type": "string", "enum": ["vertex", "blank"], "default": "vertex", "description": "vertex bakes the current vertex paint into the texels (each UV triangle rasterised with its corner paint interpolated, with a few texels of padding past the seams); blank starts from the default grey. The UVs must lie in the unit square: uv_pack first when they are in several tiles, as Blender Studio's bodies have them."}
         },
         "required": [],
         "additionalProperties": false
@@ -37,12 +37,18 @@ pub(crate) fn texture_create(s: &mut Session, args: &Value) -> Result<Value, Com
     if !["vertex", "blank"].contains(&from) {
         return Err(bad("from is vertex or blank"));
     }
+    let coat = if from == "blank" { crate::base_cmds::undercoat(s, id, false)?.map(|c| c.0) } else { None };
     let object = s.scene.get_mut(id).expect("checked");
     if !object.has_uvs() {
         return Err(CommandError::new("no_uvs", "the object has no UVs; run uv_unwrap first (UVs are cleared by topology changes)"));
     }
+    if object.mesh.uvs.iter().any(|uv| uv.iter().any(|x| !(-1e-3..=1.001).contains(x))) {
+        return Err(CommandError::new("uvs_in_tiles", "the object's UVs lie in several tiles and a painted texture covers one; run uv_pack (Pack UVs) first"));
+    }
     let mut tex = if from == "vertex" {
         Texture::from_vertex(&object.mesh, size)
+    } else if let Some(paint) = coat {
+        Texture::from_vertex(&fsc_core::Mesh { paint, ..object.mesh.clone() }, size)
     } else {
         let mut t = Texture::blank(size);
         t.mark_interior(&object.mesh);
@@ -99,6 +105,7 @@ pub(crate) fn get_texture(s: &mut Session, args: &Value) -> Result<Value, Comman
         Some(v) => v.as_u64().filter(|n| (1..=TEXTURE_MAX as u64).contains(n)).ok_or_else(|| bad(format!("size must be an integer from 1 to {TEXTURE_MAX}")))?.min(tex.size as u64) as usize,
     };
     let texels = tex.downsampled(size);
+    let texels = object.material.display_paint(&texels);
     let (pixels, glows) = match channel {
         "color" => (color_pixels(&texels), false),
         "roughness_metal" => (mr_pixels(&texels), false),
@@ -166,6 +173,7 @@ pub(crate) fn pick_paint(s: &mut Session, args: &Value) -> Result<Value, Command
         None if m.has_paint() => (std::array::from_fn(|c| (0..3).map(|k| m.paint[ids[k] as usize][c] * bary[k]).sum()), "vertex", None),
         None => (DEFAULT_PAINT, "vertex", None),
     };
+    let paint: Paint = object.material.display_paint(&[paint])[0];
     Ok(json!({
         "id": id, "hit": true, "source": source, "color": hex(&paint), "rgb": [paint[0], paint[1], paint[2]],
         "roughness": paint[3], "metalness": paint[4], "opacity": paint[5], "emissive": paint[6],
@@ -244,11 +252,12 @@ pub(crate) fn fill_texture(s: &mut Session, id: ObjectId, fill: Paint, channels:
 pub(crate) fn export_maps(o: &Object) -> Option<Maps> {
     let t = o.live_texture()?;
     let png = |px: &[[u8; 4]]| fsc_paint::png_rgba(t.size, px).ok();
-    let (glow, glows) = emissive_pixels(&t.texels);
+    let shown = o.material.display_paint(&t.texels);
+    let (glow, glows) = emissive_pixels(&shown);
     let baked = o.maps.as_ref();
     Some(Maps {
         size: t.size,
-        color_png: png(&color_pixels(&t.texels))?,
+        color_png: png(&color_pixels(&shown))?,
         mr_png: png(&mr_pixels(&t.texels))?,
         normal_png: baked.map(|b| b.normal_png.clone()).unwrap_or_default(),
         displacement_exr: baked.map(|b| b.displacement_exr.clone()).unwrap_or_default(),

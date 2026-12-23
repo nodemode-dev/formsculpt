@@ -40,6 +40,33 @@ def installed(record: dict, into: Path | None = None) -> bool:
     return stamp.is_file() and stamp.read_text(encoding="utf-8").strip() == record["sha256"]
 
 
+def remove(record: dict, into: Path | None = None) -> int:
+    """Deletes the pack the record names, and any older version of it, from the packs folder. Returns the bytes freed."""
+    root = into or folder()
+    freed = 0
+    for target in root.glob(f"{record['library']}-*"):
+        if target.is_dir() and not target.is_symlink() and (target / ".pack-sha256").is_file():
+            freed += sum(f.stat().st_size for f in target.rglob("*") if f.is_file())
+            shutil.rmtree(target)
+    return freed
+
+
+# Versions that must not stay on a computer: form3d-basemeshes 0.1.0 has the stylized female without her base layer.
+WITHDRAWN = ("form3d-basemeshes-0.1.0",)
+
+
+def drop_withdrawn(into: Path | None = None) -> list[str]:
+    """Deletes installed packs that were withdrawn. Returns their names."""
+    root = into or folder()
+    gone = []
+    for name in WITHDRAWN:
+        target = root / name
+        if target.is_dir() and not target.is_symlink() and (target / ".pack-sha256").is_file():
+            shutil.rmtree(target)
+            gone.append(name)
+    return gone
+
+
 def _unpack(archive: Path, top: str, root: Path) -> None:
     staging = Path(tempfile.mkdtemp(prefix=".pack-", dir=root))
     try:

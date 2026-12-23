@@ -68,7 +68,12 @@ pub(crate) fn skinned(rig: &Rig, indices: &[u32]) -> Vec<[f32; 3]> {
     if !rig.weighted() {
         return rig.rest.as_ref().clone();
     }
-    let doc = document(rig, indices);
+    let mut doc = document(rig, indices);
+    if rig.corrective.len() == rig.rest.len() {
+        for (p, c) in doc.meshes[0].positions.iter_mut().zip(rig.corrective.iter()) {
+            *p = (Vec3::from(*p) + Vec3::from(*c)).to_array();
+        }
+    }
     let locals: Vec<Mat4> = rig.pose.iter().map(|x| x.matrix()).collect();
     let out = match rig.skinning {
         Skinning::Linear => frg_drive::lbs(&doc, &locals),
@@ -85,7 +90,7 @@ pub(crate) fn linear_parts(rig: &Rig, vertices: &[u32], h: f32) -> Vec<Mat3> {
     let skin = Arc::new(Skin::from_lists(&lists));
     let base: Vec<Vec3> = vertices.iter().map(|&v| Vec3::from(rig.rest[v as usize])).collect();
     let run = |step: Vec3| -> Vec<Vec3> {
-        let probe = Rig { rest: Arc::new(base.iter().map(|p| (*p + step).to_array()).collect()), skin: skin.clone(), ..rig.clone() };
+        let probe = Rig { rest: Arc::new(base.iter().map(|p| (*p + step).to_array()).collect()), skin: skin.clone(), corrective: Arc::default(), ..rig.clone() };
         skinned(&probe, &[]).into_iter().map(Vec3::from).collect()
     };
     let at = run(Vec3::ZERO);

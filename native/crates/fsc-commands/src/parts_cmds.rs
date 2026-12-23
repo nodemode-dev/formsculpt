@@ -10,7 +10,7 @@ use std::sync::Arc;
 use frg_body::Options;
 use frg_groom::{GroomFile, Head};
 use frg_mouth::{lip_maps, shadow, tints, tongue_tint, Dentition, GumLook, Jaw, LipParams, Placement, PlacementParams, ShadowParams, Strip, TeethLook, TeethParams, Tongue, TongueLook, TongueParams};
-use fsc_core::{Character, Material, Mesh, ObjectId, Paint, Rig, Skin, Texture};
+use fsc_core::{Character, Material, Mesh, ObjectId, Paint, Rig, Skin};
 use glam::{Mat4, Vec3};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -43,11 +43,13 @@ pub(crate) struct Mouth {
     pub tongue: TongueLook,
     /// Upper teeth, lower teeth, tongue.
     pub objects: [ObjectId; 3],
+    /// The lining behind the lips where they open (MHR); 0 with none.
+    pub lining: ObjectId,
 }
 
 impl Default for Mouth {
     fn default() -> Self {
-        Mouth { size: 1.0, teeth: TeethLook::default(), gums: GumLook::default(), tongue: TongueLook::default(), objects: [0; 3] }
+        Mouth { size: 1.0, teeth: TeethLook::default(), gums: GumLook::default(), tongue: TongueLook::default(), objects: [0; 3], lining: 0 }
     }
 }
 
@@ -172,34 +174,290 @@ pub(crate) fn groom_of(hair: &Hair, head: &Head) -> Result<frg_groom::Groom, Com
     Ok(groom)
 }
 
-/// The head a character's hair grows on, and the head joint's rest world position (scene units) it is placed by.
-fn hair_head(s: &mut Session, id: ObjectId) -> Result<(Head, f32), CommandError> {
-    let c = character_of(s.scene.get(id).expect("checked"))?.clone();
-    let m = model(s, &c.base)?;
-    let t = table(s)?;
-    let k = units(s);
-    let sh = shaped(&m, &t, &c)?;
-    let kit = if c.face.is_empty() { None } else { Some(crate::face_cmds::kit(s, &c.base, &m)?) };
-    let made = make(&m, &sh, k, kit.as_deref())?;
-    Ok((Head::from_body(&m, &made.evaluated).map_err(failed)?, k))
+/// The head a character's hair, brows and lashes grow on, where its frame stands in the scene's rest, the joint they
+/// ride and, on a slider body, how the sculpt moved its skin (the head there is the body's own).
+#[derive(Clone)]
+pub(crate) struct Groomed {
+    pub head: Arc<Head>,
+    pub to_scene: Mat4,
+    pub joint: usize,
+    /// The eyeballs' radius, in metres on `head`.
+    eye: f32,
+    /// What names the head: two grooms with one key grow the same hair.
+    key: String,
+    /// The bare, neutral skin and the skin as it is (scene units): strands move from the one to the other.
+    sculpt: Option<Arc<crate::base_cmds::BeforeAfter>>,
 }
 
-/// The groom's fibres as thin ribbons facing out from the head, in scene units on the rest body.
-fn hair_mesh(groom: &frg_groom::Groom, head: &Head, density: f32, k: f32) -> Mesh {
-    let f = frg_groom::fibres(groom, Some(&head.scalp), &frg_groom::FibreOptions { samples: 12, lod: density.clamp(0.05, 1.0), guides: false });
-    let mut r = frg_groom::Ribbons::default();
-    let n = f.samples.max(2);
-    for (i, spine) in f.points.chunks(n).enumerate() {
-        if spine.len() < 2 {
-            continue;
-        }
-        let pts: Vec<Vec3> = spine.iter().map(|p| Vec3::from(*p)).collect();
-        let facing: Vec<Vec3> = pts.iter().map(|p| p.normalize_or_zero()).collect();
-        let width: Vec<f32> = (0..pts.len()).map(|j| (2.0 * f.radius.get(i * n + j).copied().unwrap_or(0.00004)).max(0.0009) * (1.0 - 0.6 * j as f32 / (pts.len() - 1) as f32)).collect();
-        let colour = f.colour.get(i * n + n / 2).copied().unwrap_or([0.1; 3]);
-        r.strip(&pts, &facing, &width, colour, &vec![1.0; pts.len()]);
+impl std::fmt::Debug for Groomed {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Groomed").field("key", &self.key).finish()
     }
-    ribbon_mesh(&r, head.origin, k, 0.4, false)
+}
+
+/// The head without its sculpt or expression, which takes seconds to read (its distance fields) and is kept for the
+/// next part grown on it; strands then follow the skin to where it is.
+pub(crate) fn groomed_head(s: &mut Session, id: ObjectId) -> Result<Groomed, CommandError> {
+    let k = units(s);
+    let c = character_of(s.scene.get(id).expect("checked"))?.clone();
+    let mut sculpt = if c.base == fsc_core::character::GNM { Some(crate::gnm_cmds::neutral(s, id)?) } else { crate::base_cmds::plain(s, id) };
+    let place = if c.has_sliders() { Mat4::IDENTITY } else { crate::base_cmds::stands(s, id)? };
+    let shape = if c.base == fsc_core::character::GNM { format!("{:?}", crate::gnm_cmds::state_of(&c).identity) } else { format!("{:?}", (&c.sliders, &c.pins, c.fat, &c.layers, &c.blend, c.blend_self)) };
+    let key = format!("{}|{k}|{shape}", c.base);
+    if c.has_sliders() {
+        // The body a character keeps has its face in it: the neutral one comes from its state.
+        let m = model(s, &c.base)?;
+        let t = table(s)?;
+        let sh = shaped(&m, &t, &c)?;
+        let made = make(&m, &sh, k, None)?;
+        let rest = crate::base_cmds::rest_of(s.scene.get(id).expect("checked"));
+        sculpt = (rest.len() == made.positions.len()).then_some((made.positions, rest));
+        if !s.bodies.heads.contains_key(&key) {
+            let mut head = Head::from_body(&m, &made.evaluated).map_err(failed)?;
+            if let Some(gone) = crate::eye_cmds::openings(s, id).and_then(|o| o.eyes.as_ref().map(|e| e.removed.clone())) {
+                // The lashes read the lid margins off the skin, so they need the eyes open as they are drawn.
+                let at: std::collections::HashMap<u32, u32> = head.vertices.iter().enumerate().map(|(i, v)| (*v, i as u32)).collect();
+                let band: std::collections::HashSet<[u32; 3]> = gone.iter().filter_map(|f| m.triangles().get(*f as usize)).map(|t| t.map(|v| at.get(&v).copied().unwrap_or(u32::MAX))).collect();
+                head.skin_triangles.retain(|t| !band.contains(t));
+            }
+            let joint = m.role("head").and_then(|r| r.first().copied()).ok_or_else(|| failed("the body has no head joint"))?;
+            let to = Mat4::from_translation(head.origin);
+            keep_head(s, &key, Groomed { head: Arc::new(head), to_scene: to, joint, eye: 0.012, key: key.clone(), sculpt: None });
+        }
+    } else if !s.bodies.heads.contains_key(&key) {
+        let f = crate::base_cmds::surface(s, id, true)?.ok_or_else(|| failed("this base has no head to grow hair on"))?;
+        let head = crate::base_cmds::groom_head(&f)?;
+        let joint = s.scene.get(id).and_then(|o| o.rig.as_deref()).and_then(|r| r.find("head")).unwrap_or(0);
+        let to = Mat4::from_translation(f.origin) * Mat4::from_scale(Vec3::splat(1.0 / f.size));
+        keep_head(s, &key, Groomed { head: Arc::new(head), to_scene: to, joint, eye: f.eye * f.size, key: key.clone(), sculpt: None });
+    }
+    let mut g = s.bodies.heads.get(&key).expect("kept").clone();
+    g.to_scene = Mat4::from_scale(Vec3::splat(k)) * place * g.to_scene;
+    g.sculpt = sculpt.map(Arc::new);
+    Ok(g)
+}
+
+/// Heads kept at once: a scene's few characters, without holding every shape a slider passed through.
+const HEADS: usize = 4;
+
+fn keep_head(s: &mut Session, key: &str, g: Groomed) {
+    if s.bodies.heads.len() >= HEADS {
+        s.bodies.heads.clear();
+    }
+    s.bodies.heads.insert(key.to_string(), g);
+}
+
+/// `groom_of` on a groomed head, the last one kept: the hair, its shade on the skin and an export share it.
+pub(crate) fn groom_on(s: &mut Session, hair: &Hair, g: &Groomed) -> Result<Arc<frg_groom::Groom>, CommandError> {
+    let key = format!("{}|{}|{:?}|{}|{}", g.key, hair.style, hair.melanin, serde_json::to_string(&hair.edits).unwrap_or_default(), serde_json::to_string(&hair.dynamics).unwrap_or_default());
+    if let Some((k, groom)) = &s.bodies.groom {
+        if *k == key {
+            return Ok(groom.clone());
+        }
+    }
+    let groom = Arc::new(groom_of(hair, &g.head)?);
+    s.bodies.groom = Some((key, groom.clone()));
+    Ok(groom)
+}
+
+fn scatter(i: usize) -> f32 {
+    (i as f32 * 0.754_877_7).fract()
+}
+
+/// Brows and lashes in the colour hair of this pigment reads as, `shade` of its light, each strand a little off the
+/// others. frg-groom's own colour for them stands for a thick single hair and came out black under every hair but white.
+fn colour_strands(f: &mut frg_groom::Fibres, pigment: frg_groom::Pigment, shade: f32) {
+    let c = pigment.colour();
+    for (i, strand) in f.colour.chunks_mut(f.samples).enumerate() {
+        let k = shade * (0.82 + 0.36 * scatter(i));
+        strand.fill(c.map(|x| (x * k).clamp(0.0, 1.0)));
+    }
+}
+
+/// Thins the brows toward their outer end, where every hair lies along the last and they closed into one drawn line:
+/// finer hairs, fewer of them, each fading over its outer half.
+fn thin_tails(f: &mut frg_groom::Fibres, eyes: [[f32; 3]; 2]) {
+    let n = f.samples;
+    let count = f.points.len() / n;
+    let mut keep = vec![true; count];
+    for eye in eyes {
+        let mine: Vec<usize> = (0..count).filter(|i| (f.points[i * n][0] > 0.0) == (eye[0] > 0.0)).collect();
+        let (lo, hi) = mine.iter().fold((f32::INFINITY, 0.0f32), |(a, b), i| (a.min(f.points[i * n][0].abs()), b.max(f.points[i * n][0].abs())));
+        for i in mine {
+            let along = (f.points[i * n][0].abs() - lo) / (hi - lo).max(1e-6);
+            let t = ((along - 0.6) / 0.4).clamp(0.0, 1.0);
+            keep[i] = scatter(i) >= 0.45 * t * t;
+            for j in 0..n {
+                let tip = ((j as f32 / (n - 1) as f32 - 0.45) / 0.55).clamp(0.0, 1.0);
+                f.radius[i * n + j] *= (1.0 - 0.55 * t) * (1.0 - 0.7 * tip);
+            }
+        }
+    }
+    let all: Vec<bool> = keep.iter().flat_map(|k| std::iter::repeat_n(*k, n)).collect();
+    let mut k = all.iter();
+    f.points.retain(|_| *k.next().unwrap_or(&true));
+    let mut k = all.iter();
+    f.radius.retain(|_| *k.next().unwrap_or(&true));
+    let mut k = all.iter();
+    f.colour.retain(|_| *k.next().unwrap_or(&true));
+}
+
+/// How far the face curves back round one eye: a second-degree fit of the skin's depth over the window the lids are
+/// read in, about the eye.
+struct Bow {
+    eye: Vec3,
+    fit: [f32; 5],
+}
+
+impl Bow {
+    const REACH: f32 = 0.026;
+
+    fn of(skin: &[Vec3], eye: Vec3) -> Bow {
+        let mut m = [[0.0f64; 6]; 5];
+        for p in skin.iter().map(|p| *p - eye).filter(|p| p.x.abs() < Self::REACH && p.y.abs() < Self::REACH && p.z > -0.02) {
+            let row = [1.0, p.x, p.y, p.x * p.x, p.y * p.y].map(f64::from);
+            for i in 0..5 {
+                for j in 0..5 {
+                    m[i][j] += row[i] * row[j];
+                }
+                m[i][5] += row[i] * f64::from(p.z);
+            }
+        }
+        for i in 0..5 {
+            let pivot = (i..5).max_by(|a, b| m[*a][i].abs().total_cmp(&m[*b][i].abs())).unwrap_or(i);
+            m.swap(i, pivot);
+            if m[i][i].abs() < 1e-18 {
+                return Bow { eye, fit: [0.0; 5] };
+            }
+            let by = m[i];
+            for (_, row) in m.iter_mut().enumerate().filter(|(r, _)| *r != i) {
+                let f = row[i] / by[i];
+                row.iter_mut().zip(by).skip(i).for_each(|(x, y)| *x -= f * y);
+            }
+        }
+        Bow { eye, fit: std::array::from_fn(|i| if i == 0 { 0.0 } else { (m[i][5] / m[i][i]) as f32 }) }
+    }
+
+    fn at(&self, p: Vec3) -> f32 {
+        let (x, y) = ((p.x - self.eye.x).clamp(-Self::REACH, Self::REACH), (p.y - self.eye.y).clamp(-Self::REACH, Self::REACH));
+        self.fit[1] * x + self.fit[2] * y + self.fit[3] * x * x + self.fit[4] * y * y
+    }
+}
+
+/// How far toward the nose from the middle of an eye of a person's size lashes grow, in metres.
+const INNER_LASH: f32 = 0.0118;
+
+/// The lashes of a style on a head, which frg-groom reads the lid margins off: where the skin in front falls away behind
+/// the rest. So the head it gets has its eyes at a person's size, something to see through the opening (an open lid over
+/// nothing reads as no skin) and the face's curve round each eye taken out (the outer corner of a rounder face falls away
+/// too); the lashes get the curve back.
+fn grow_lashes(style: &frg_groom::LashStyle, g: &Groomed) -> Result<(frg_groom::Fibres, Groomed), CommandError> {
+    let mut lids = lash_head(g);
+    let mut head = lids.head.as_ref().clone();
+    let bows = head.anchors.eye.map(|e| Bow::of(&head.skin, Vec3::from(e)));
+    let side = |x: f32| if (x > 0.0) == (bows[0].eye.x > 0.0) { &bows[0] } else { &bows[1] };
+    head.skin.iter_mut().for_each(|p| p.z -= side(p.x).at(*p));
+    lids.head = Arc::new(head);
+    let mut out = style.grow(&lids.head).map_err(failed)?.fibres();
+    // The lids open a little past the lashes at the inner corner, where a lid has none.
+    let n = out.samples;
+    let grows: Vec<bool> = out
+        .points
+        .chunks(n)
+        .flat_map(|f| {
+            let eye = side(f[0][0]).eye;
+            std::iter::repeat_n((eye.x - f[0][0]) * eye.x.signum() < INNER_LASH, f.len())
+        })
+        .collect();
+    let only = |k: usize| grows.get(k).copied().unwrap_or(true);
+    let (points, radius, colour) = (std::mem::take(&mut out.points), std::mem::take(&mut out.radius), std::mem::take(&mut out.colour));
+    out.points = points.into_iter().enumerate().filter(|(k, _)| only(*k)).map(|x| x.1).collect();
+    out.radius = radius.into_iter().enumerate().filter(|(k, _)| only(*k)).map(|x| x.1).collect();
+    out.colour = colour.into_iter().enumerate().filter(|(k, _)| only(*k)).map(|x| x.1).collect();
+    out.points.iter_mut().for_each(|p| p[2] += side(p[0]).at(Vec3::from(*p)));
+    Ok((out, lids))
+}
+
+fn lash_head(g: &Groomed) -> Groomed {
+    let f = (0.0125 / g.eye.max(1e-4)).min(1.0);
+    let mut head = g.head.as_ref().clone();
+    let small = |p: [f32; 3]| (Vec3::from(p) * f).to_array();
+    let a = &mut head.anchors;
+    for p in [&mut a.top, &mut a.forehead, &mut a.bridge, &mut a.nose_base, &mut a.mouth, &mut a.chin].into_iter().chain(a.eye.iter_mut()).chain(a.brow.iter_mut()).chain(a.ear.iter_mut()).chain(a.jaw.iter_mut()) {
+        *p = small(*p);
+    }
+    head.skin.iter_mut().for_each(|p| *p *= f);
+    head.scalp.centre *= f;
+    // The inside of the lids and the socket's lining face away from the front and lie close behind the opening.
+    let (skin, eyes) = (&head.skin, head.anchors.eye.map(Vec3::from));
+    head.skin_triangles.retain(|t| {
+        let [a, b, c] = t.map(|v| skin[v as usize]);
+        (b - a).cross(c - a).normalize_or_zero().z > 0.05 || eyes.iter().all(|e| e.distance(a) > 0.026)
+    });
+    for eye in head.anchors.eye {
+        let at = head.skin.len() as u32;
+        let c = Vec3::from(eye) - Vec3::Z * 0.02;
+        head.skin.extend([[-1.0, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]].map(|[x, y]: [f32; 2]| c + Vec3::new(x, y, 0.0) * 0.03));
+        head.skin_triangles.extend([[at, at + 1, at + 2], [at, at + 2, at + 3]]);
+    }
+    Groomed { head: Arc::new(head), to_scene: g.to_scene * Mat4::from_scale(Vec3::splat(1.0 / f)), ..g.clone() }
+}
+
+/// The most points hair keeps, so a long style at full density still moves and saves as fast as the body does. Fewer
+/// strands come out wider, as frg-groom's level of detail makes them, so the hair covers the scalp all the same.
+const HAIR_POINTS: usize = 300_000;
+
+/// A hairstyle's strands on a head at a density, within the point budget.
+fn hair_fibres(groom: &frg_groom::Groom, head: &Head, density: f32) -> frg_groom::Fibres {
+    let at = |lod: f32| frg_groom::fibres_on(groom, head, &frg_groom::FibreOptions { samples: 14, lod, guides: false });
+    let thin = at(0.02);
+    let full = (thin.points.len() as f32 / 0.02).max(1.0);
+    at(density.clamp(0.05, 1.0).min(HAIR_POINTS as f32 / full).clamp(0.02, 1.0))
+}
+
+/// Fibres as strands: flat ribbons facing out from the head, two vertices a point, with their own colour (linear).
+/// The renderers draw them as thin lines toward the viewer (Material::strands).
+fn strand_mesh(f: &frg_groom::Fibres, g: &Groomed, rough: f32) -> (Mesh, u16) {
+    let n = f.samples.max(2);
+    let grow = g.to_scene.transform_vector3(Vec3::X).length();
+    let count = f.points.len() / n;
+    let mut positions = Vec::with_capacity(count * n * 2);
+    let mut paint = Vec::with_capacity(count * n * 2);
+    let mut indices = Vec::with_capacity(count * (n - 1) * 6);
+    for i in 0..count {
+        let pts: Vec<Vec3> = f.points[i * n..(i + 1) * n].iter().map(|p| Vec3::from(*p)).collect();
+        let base = positions.len() as u32;
+        for (j, p) in pts.iter().enumerate() {
+            let t = (pts[(j + 1).min(n - 1)] - pts[j.saturating_sub(1)]).normalize_or(Vec3::Y);
+            let out = (*p - g.head.scalp.centre).normalize_or(Vec3::Z);
+            let side = g.to_scene.transform_vector3(t.cross(out)).normalize_or(Vec3::X);
+            let half = f.radius.get(i * n + j).copied().unwrap_or(0.00004).max(0.00001) * grow;
+            let at = g.to_scene.transform_point3(*p);
+            let c = f.colour.get(i * n + j).copied().unwrap_or([0.1; 3]);
+            for e in [-1.0f32, 1.0] {
+                positions.push((at + side * (half * e)).to_array());
+                paint.push([c[0].clamp(0.0, 1.0), c[1].clamp(0.0, 1.0), c[2].clamp(0.0, 1.0), rough, 0.0, 1.0, 0.0]);
+            }
+            if j + 1 < n {
+                let a = base + 2 * j as u32;
+                indices.extend([a, a + 1, a + 3, a, a + 3, a + 2]);
+            }
+        }
+    }
+    if let Some((then, now)) = g.sculpt.as_deref() {
+        if let Some(moved) = crate::base_cmds::Moves::new(then, now, 0.02 * grow).and_then(|m| crate::base_cmds::ride(&positions, n, &m)) {
+            positions = moved;
+        }
+    }
+    let mut mesh = Mesh::new(positions, indices);
+    mesh.paint = paint;
+    (mesh, n as u16)
+}
+
+/// The strand objects a character has now: its brows, lashes and hair.
+pub(crate) fn strand_objects(c: &Character) -> Vec<ObjectId> {
+    let p = parts_of(c);
+    (3..6).map(|slot| object_of(&p, slot)).filter(|i| *i > 0).collect()
 }
 
 pub(crate) fn parts_of(c: &Character) -> Parts {
@@ -216,6 +474,7 @@ type Piece = (Vec<[f32; 3]>, Vec<u32>, Vec<Paint>);
 pub struct MouthParts {
     pieces: [Piece; 3],
     reach: f32,
+    dentition: Dentition,
 }
 
 fn linear(c: u8) -> f32 {
@@ -263,128 +522,145 @@ fn mouth_parts(s: &mut Session, m: &Mouth) -> Result<Arc<MouthParts>, CommandErr
         append(piece, gum, colours, 0.42);
     }
     append(&mut pieces[2], &tongue.mesh, &tongue_tint(&tongue, &m.tongue), 0.5);
-    let built = Arc::new(MouthParts { pieces, reach: d.labial_reach() });
+    let built = Arc::new(MouthParts { pieces, reach: d.labial_reach(), dentition: d });
     s.bodies.mouths.insert(key, built.clone());
     Ok(built)
 }
 
-/// One part grown on the rest body: its mesh in scene units at rest (with paint, and UVs for a texture), the joint
-/// it rides and, for the lashes, its texture.
+/// One part grown on the rest body: its mesh in scene units at rest with its (linear) paint, the joint it rides and,
+/// for brows, lashes and hair, its points a strand.
 struct Grown {
     slot: usize,
-    name: &'static str,
     mesh: Mesh,
     joint: usize,
-    texture: Option<Texture>,
+    strands: u16,
 }
 
-const NAMES: [&str; 6] = ["Upper Teeth", "Lower Teeth", "Tongue", "Brows", "Lashes", "Hair"];
+const NAMES: [&str; 7] = ["Upper Teeth", "Lower Teeth", "Tongue", "Brows", "Lashes", "Hair", "Mouth Lining"];
+/// The slot of the lining behind MHR's open lips.
+const CAVITY: usize = 6;
+
+/// Styles the library no longer has, which older projects may hold, and the ones nearest them.
+const RENAMED: [(&str, &str); 7] = [("top_knot", "bun_high"),("shoulder_waves", "lob_wavy"), ("bob_a_line", "bob_blunt"), ("shag", "long_layers"), ("curly_top_fade", "undercut"), ("braid_single", "ponytail_low"), ("braids_two", "ponytail_low")];
 
 fn style_file(kind: &str, style: &str) -> Result<GroomFile, CommandError> {
     if style.is_empty() || !style.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_') {
         return Err(bad("a style is an id from list_groom_styles"));
     }
+    let style = RENAMED.iter().find(|(old, _)| kind == "hair" && *old == style).map_or(style, |(_, new)| new);
     let bytes = read_groom(&format!("{kind}/{style}.fgroom")).map_err(|e| if e.code == "io_failed" { bad(format!("there is no {kind} style {style}; list_groom_styles names them")) } else { e })?;
     GroomFile::from_bytes(&bytes).map_err(failed)
 }
 
-fn ribbon_mesh(r: &frg_groom::Ribbons, origin: Vec3, k: f32, rough: f32, uvs: bool) -> Mesh {
-    let positions: Vec<[f32; 3]> = r.positions.iter().map(|p| ((Vec3::from(*p) + origin) * k).to_array()).collect();
-    let mut mesh = Mesh::new(positions, r.indices.clone());
-    mesh.paint = (0..r.positions.len()).map(|v| {
-        let c = r.colour.get(v).copied().unwrap_or([0.1; 3]);
-        [c[0], c[1], c[2], rough, 0.0, r.alpha.get(v).copied().unwrap_or(1.0).clamp(0.0, 1.0), 0.0]
-    }).collect();
-    if uvs {
-        mesh.uvs = r.indices.iter().map(|&i| r.uvs.get(i as usize).copied().unwrap_or([0.0; 2])).collect();
-    }
-    mesh.recompute_normals();
-    mesh
-}
-
-/// The lashes' coverage map (RGBA8, colour and coverage) as a square texture the cards' UVs read.
-fn lash_texture(l: &frg_groom::Lashes, mesh: &Mesh) -> Texture {
-    let size = 512usize;
-    let (w, h) = (l.map[0].max(1) as usize, l.map[1].max(1) as usize);
-    let mut t = Texture::blank(size);
-    for j in 0..size {
-        for i in 0..size {
-            let (x, y) = ((i * w / size).min(w - 1), (j * h / size).min(h - 1));
-            let p = &l.coverage[(y * w + x) * 4..(y * w + x) * 4 + 4];
-            t.texels[j * size + i] = [linear(p[0]), linear(p[1]), linear(p[2]), 0.55, 0.0, p[3] as f32 / 255.0, 0.0];
-        }
-    }
-    t.mark_interior(mesh);
-    t
-}
-
-/// Grows the parts in `slots` (0 to 2 the mouth, 3 the brows, 4 the lashes) on the character's body as its state
-/// makes it now.
+/// Grows the parts in `slots` (0 to 2 the mouth, 3 the brows, 4 the lashes, 5 the hair, 6 the mouth's lining) on the
+/// character's body as its state makes it now.
 fn grow(s: &mut Session, id: ObjectId, parts: &Parts, slots: &[usize]) -> Result<Vec<Grown>, CommandError> {
-    let c = character_of(s.scene.get(id).expect("checked"))?.clone();
-    let m = model(s, &c.base)?;
-    let t = table(s)?;
-    let k = units(s);
-    let sh = shaped(&m, &t, &c)?;
-    let opts = Options { height_m: Some(sh.height_m), ..Default::default() };
     let mut out = Vec::new();
-    if let Some(mouth) = parts.mouth.as_ref().filter(|_| slots.iter().any(|x| *x < 3)) {
-        let built = mouth_parts(s, mouth)?;
-        let place = Placement::fit(&m, &sh.shape, &opts, &PlacementParams { labial_reach: built.reach, ..Default::default() }).map_err(failed)?;
-        let mut jaw = Jaw::default();
-        if !c.face.is_empty() {
-            let kit = crate::face_cmds::kit(s, &c.base, &m)?;
-            let input = crate::face_cmds::face_input(&c.face)?;
-            if let Some(rig) = kit.rig.as_ref().filter(|_| !input.expression.is_empty() || !input.jaw.is_zero()) {
-                let motion = rig.jaw_motion(&m, &sh.shape, &input, None).map_err(failed)?;
-                let map = place.rest_map(&m, &sh.shape, &opts).map_err(failed)?;
-                jaw = place.jaw_from(&map, &motion);
+    if let Some(mouth) = parts.mouth.clone().filter(|_| slots.iter().any(|x| *x < 3 || *x == CAVITY)) {
+        let k = units(s);
+        let mut grown = grow_mouth(s, id, &mouth)?;
+        let front = grown.iter().filter(|g| g.slot < 2).flat_map(|g| g.mesh.positions.iter().map(|p| p[2])).fold(f32::NEG_INFINITY, f32::max);
+        for g in grown.iter_mut().filter(|g| g.slot < 3) {
+            // Less light reaches the back of a mouth, which no renderer here works out for a part this small.
+            for (p, paint) in g.mesh.positions.iter().zip(g.mesh.paint.iter_mut()) {
+                let t = (((front - p[2]) / k - 0.006) / 0.028).clamp(0.0, 1.0);
+                let shade = 1.0 - 0.8 * t * t * (3.0 - 2.0 * t);
+                (0..3).for_each(|i| paint[i] *= shade);
             }
         }
-        let scale = Mat4::from_scale(Vec3::splat(k));
-        let frames = [scale * place.mouth, scale * place.mouth * place.jaw_motion(&jaw), scale * place.mouth * place.jaw_motion(&jaw)];
-        let joints = [place.head, place.jaw.unwrap_or(place.head), place.jaw.unwrap_or(place.head)];
-        for slot in 0..3 {
-            if !slots.contains(&slot) {
-                continue;
-            }
-            let (p, i, colours) = &built.pieces[slot];
-            let mut mesh = Mesh::new(p.iter().map(|q| frames[slot].transform_point3(Vec3::from(*q)).to_array()).collect(), i.clone());
-            mesh.paint = colours.clone();
-            mesh.recompute_normals();
-            out.push(Grown { slot, name: NAMES[slot], mesh, joint: joints[slot], texture: None });
-        }
+        out.extend(grown.into_iter().filter(|g| slots.contains(&g.slot)));
     }
     let brows = parts.brows.as_ref().filter(|_| slots.contains(&3));
     let lashes = parts.lashes.as_ref().filter(|_| slots.contains(&4));
     let hair = parts.hair.as_ref().filter(|_| slots.contains(&5));
     if brows.is_some() || lashes.is_some() || hair.is_some() {
-        let kit = if c.face.is_empty() { None } else { Some(crate::face_cmds::kit(s, &c.base, &m)?) };
-        let made = make(&m, &sh, k, kit.as_deref())?;
-        let head = Head::from_body(&m, &made.evaluated).map_err(failed)?;
-        let joint = m.role("head").and_then(|r| r.first().copied()).ok_or_else(|| failed("the body has no head joint"))?;
+        let g = groomed_head(s, id)?;
+        let mut put = |slot: usize, g: &Groomed, f: &frg_groom::Fibres, rough: f32| {
+            let (mesh, strands) = strand_mesh(f, g, rough);
+            out.push(Grown { slot, mesh, joint: g.joint, strands });
+        };
+        // Brows and lashes with no colour of their own take the hair's.
+        let hairs = match parts.hair.as_ref().filter(|_| brows.is_some_and(|b| b.melanin.is_none()) || lashes.is_some_and(|l| l.melanin.is_none())) {
+            Some(h) => Some(groom_on(s, h, &g)?.pigment),
+            None => None,
+        };
+        let pigment = |own: frg_groom::Pigment, melanin: Option<f32>| match melanin {
+            Some(m) => frg_groom::Pigment { melanin: m.clamp(0.0, 1.0), ..own },
+            None => hairs.unwrap_or(own),
+        };
         if let Some(b) = brows {
-            let mut style = style_file("brows", &b.style)?.brow.ok_or_else(|| failed(format!("{} is not a brow style", b.style)))?;
-            if let Some(mel) = b.melanin {
-                style.pigment.melanin = mel.clamp(0.0, 1.0);
-            }
-            let grown = style.grow(&head).map_err(failed)?;
-            out.push(Grown { slot: 3, name: NAMES[3], mesh: ribbon_mesh(&grown.ribbons, head.origin, k, 0.6, false), joint, texture: None });
+            let style = style_file("brows", &b.style)?.brow.ok_or_else(|| failed(format!("{} is not a brow style", b.style)))?;
+            let mut f = style.grow(&g.head).map_err(failed)?.fibres();
+            colour_strands(&mut f, pigment(style.pigment, b.melanin), 0.62);
+            thin_tails(&mut f, g.head.anchors.eye);
+            put(3, &g, &f, 0.6);
         }
         if let Some(l) = lashes {
-            let mut style = style_file("lashes", &l.style)?.lash.ok_or_else(|| failed(format!("{} is not a lash style", l.style)))?;
-            if let Some(mel) = l.melanin {
-                style.pigment.melanin = mel.clamp(0.0, 1.0);
-            }
-            let grown = style.grow(&head).map_err(failed)?;
-            let mesh = ribbon_mesh(&grown.cards, head.origin, k, 0.55, true);
-            let texture = lash_texture(&grown, &mesh);
-            out.push(Grown { slot: 4, name: NAMES[4], mesh, joint, texture: Some(texture) });
+            let style = style_file("lashes", &l.style)?.lash.ok_or_else(|| failed(format!("{} is not a lash style", l.style)))?;
+            let (mut f, lids) = grow_lashes(&style, &g)?;
+            colour_strands(&mut f, pigment(style.pigment, l.melanin), 0.3);
+            put(4, &lids, &f, 0.55);
         }
         if let Some(h) = hair {
-            let groom = groom_of(h, &head)?;
-            out.push(Grown { slot: 5, name: NAMES[5], mesh: hair_mesh(&groom, &head, h.density, k), joint, texture: None });
+            let groom = groom_on(s, h, &g)?;
+            put(5, &g, &hair_fibres(&groom, &g.head, h.density), 0.4);
         }
+    }
+    Ok(out)
+}
+
+/// The teeth, gums and tongue: GNM's own on a GNM head, or frg-mouth's placed in a slider body's head, set back until
+/// no crown or cuff shows through the skin at rest or in the face it has now, with the lining MHR's lips open onto.
+fn grow_mouth(s: &mut Session, id: ObjectId, mouth: &Mouth) -> Result<Vec<Grown>, CommandError> {
+    let c = character_of(s.scene.get(id).expect("checked"))?.clone();
+    let mut out = Vec::new();
+    if c.base == fsc_core::character::GNM {
+        for (slot, (mut mesh, colours)) in crate::gnm_cmds::mouth(s, id, mouth)?.into_iter().enumerate() {
+            mesh.paint = colours.into_iter().map(|q| paint(q, if slot < 2 { 0.3 } else { 0.5 })).collect();
+            out.push(Grown { slot, mesh, joint: 0, strands: 0 });
+        }
+        return Ok(out);
+    }
+    if !c.has_sliders() {
+        return Err(CommandError::new("no_mouth", format!("the {} base has no mouth to put teeth in", c.base)));
+    }
+    let m = model(s, &c.base)?;
+    let t = table(s)?;
+    let k = units(s);
+    let sh = shaped(&m, &t, &c)?;
+    let opts = Options { height_m: Some(sh.height_m), ..Default::default() };
+    let built = mouth_parts(s, mouth)?;
+    let mut place = Placement::fit(&m, &sh.shape, &opts, &PlacementParams { labial_reach: built.reach, ..Default::default() }).map_err(failed)?;
+    let mut jaw = Jaw::default();
+    let kit = crate::face_cmds::kit(s, &c.base, &m)?;
+    if !c.face.is_empty() {
+        let input = crate::face_cmds::face_input(&c.face)?;
+        if let Some(rig) = kit.rig.as_ref().filter(|_| !input.expression.is_empty() || !input.jaw.is_zero()) {
+            let motion = rig.jaw_motion(&m, &sh.shape, &input, None).map_err(failed)?;
+            let map = place.rest_map(&m, &sh.shape, &opts).map_err(failed)?;
+            jaw = place.jaw_from(&map, &motion);
+        }
+    }
+    let now = make(&m, &sh, k, (!c.face.is_empty()).then(|| kit.as_ref()))?.evaluated;
+    let rest = make(&m, &sh, k, None)?.evaluated;
+    let opening = crate::eye_cmds::openings(s, id);
+    let lips = opening.as_ref().and_then(|o| o.mouth.as_ref());
+    place.seat_inside(&[(&rest, Jaw::default()), (&now, jaw)], lips.map_or(&[][..], |l| l.removed.as_slice()), &built.dentition);
+    let scale = Mat4::from_scale(Vec3::splat(k));
+    let frames = [scale * place.mouth, scale * place.mouth * place.jaw_motion(&jaw), scale * place.mouth * place.jaw_motion(&jaw)];
+    let joints = [place.head, place.jaw.unwrap_or(place.head), place.jaw.unwrap_or(place.head)];
+    for slot in 0..3 {
+        let (p, i, colours) = &built.pieces[slot];
+        let mut mesh = Mesh::new(p.iter().map(|q| frames[slot].transform_point3(Vec3::from(*q)).to_array()).collect(), i.clone());
+        mesh.paint = colours.clone();
+        out.push(Grown { slot, mesh, joint: joints[slot], strands: 0 });
+    }
+    if let Some(l) = lips {
+        let (_, bag) = l.open_render(&now, &m.render_mesh(&now));
+        // A millimetre back from the lips' edge, so it never shows through their skin.
+        let mut mesh = Mesh::new(bag.positions.iter().map(|p| [p[0] * k, p[1] * k, (p[2] - 0.001) * k]).collect(), bag.indices.clone());
+        mesh.paint = vec![[0.09, 0.018, 0.016, 0.55, 0.0, 1.0, 0.0]; mesh.vertex_count()];
+        out.push(Grown { slot: CAVITY, mesh, joint: place.head, strands: 0 });
     }
     Ok(out)
 }
@@ -394,7 +670,8 @@ fn object_of(parts: &Parts, slot: usize) -> ObjectId {
         0..=2 => parts.mouth.as_ref().map_or(0, |m| m.objects[slot]),
         3 => parts.brows.as_ref().map_or(0, |b| b.object),
         4 => parts.lashes.as_ref().map_or(0, |l| l.object),
-        _ => parts.hair.as_ref().map_or(0, |h| h.object),
+        5 => parts.hair.as_ref().map_or(0, |h| h.object),
+        _ => parts.mouth.as_ref().map_or(0, |m| m.lining),
     }
 }
 
@@ -415,9 +692,14 @@ fn set_object(parts: &mut Parts, slot: usize, id: ObjectId) {
                 l.object = id;
             }
         }
-        _ => {
+        5 => {
             if let Some(h) = parts.hair.as_mut() {
                 h.object = id;
+            }
+        }
+        _ => {
+            if let Some(m) = parts.mouth.as_mut() {
+                m.lining = id;
             }
         }
     }
@@ -435,39 +717,39 @@ fn part_rig(of: &Rig, rest: Vec<[f32; 3]>, joint: usize) -> Rig {
 
 /// Puts grown parts on their objects (making any that are missing, under the character), each as steps on `edits`.
 fn install(s: &mut Session, id: ObjectId, grown: Vec<Grown>, parts: &mut Parts, edits: &mut Vec<Edit>) -> Result<(), CommandError> {
-    let of = s.scene.get(id).and_then(|o| o.rig.as_deref().cloned()).ok_or_else(|| CommandError::new("no_rig", format!("Character {id} has no rig for its parts to ride")))?;
+    // A GNM head has no rig: its parts stand where they grew.
+    let of = s.scene.get(id).and_then(|o| o.rig.as_deref().cloned());
     for g in grown {
-        let rig = part_rig(&of, g.mesh.positions.clone(), g.joint);
+        let rig = of.as_ref().map(|of| part_rig(of, g.mesh.positions.clone(), g.joint));
         let mut mesh = g.mesh;
-        if rig.posed() {
-            mesh.positions = crate::form3d::skinned(&rig, &mesh.indices);
+        if let Some(rig) = rig.as_ref().filter(|r| r.posed()) {
+            mesh.positions = crate::form3d::skinned(rig, &mesh.indices);
             mesh.recompute_normals();
         }
+        let rig = rig.map(Box::new);
         let pid = object_of(parts, g.slot);
         if s.scene.get(pid).is_some() {
             let o = s.scene.get_mut(pid).expect("checked");
-            let old_rig = o.rig.replace(Box::new(rig));
-            let mask = vec![0.0; mesh.vertex_count()];
-            let (old_mesh, old_mask) = o.replace_mesh(mesh, mask);
-            edits.push(Edit::Rig { label: String::new(), object: pid, rig: old_rig, positions: Vec::new() });
-            edits.push(Edit::Topology { label: String::new(), object: pid, mesh: old_mesh, mask: old_mask });
-            if let Some(t) = g.texture {
-                let o = s.scene.get_mut(pid).expect("checked");
-                let old = o.texture.replace(Texture { revision: o.revision + 1, ..t });
-                edits.push(Edit::TextureState { label: String::new(), object: pid, texture: old });
+            // A part from before 1.57.0 becomes what it is now: linear colours, and strands in place of cards.
+            let material = Material { linear: true, strands: g.strands, ..o.material };
+            if material != o.material {
+                edits.push(Edit::Material { object: pid, material: o.material });
+                o.material = material;
             }
+            let old_rig = std::mem::replace(&mut o.rig, rig);
+            let mask = vec![0.0; mesh.vertex_count()];
+            let (old_mesh, old_mask, texture) = crate::history::replace_mesh(o, mesh, mask);
+            edits.push(Edit::Rig { label: String::new(), object: pid, rig: old_rig, positions: Vec::new() });
+            edits.push(Edit::Topology { label: String::new(), object: pid, mesh: old_mesh, mask: old_mask }.with_texture(pid, texture));
             continue;
         }
-        let name = s.scene.unique_name(g.name);
+        let name = s.scene.unique_name(NAMES[g.slot]);
         let pid = s.scene.add(name, mesh);
         let index = s.scene.index_of(pid).expect("just added");
         let _ = s.scene.set_parent(pid, Some(id));
         let o = s.scene.get_mut(pid).expect("just added");
-        o.rig = Some(Box::new(rig));
-        o.material = Material { smooth: Some(true), subsurface: if g.slot < 3 { 0.3 } else { 0.0 }, ..Material::default() };
-        if let Some(t) = g.texture {
-            o.texture = Some(Texture { revision: o.revision + 1, ..t });
-        }
+        o.rig = rig;
+        o.material = Material { smooth: Some(true), subsurface: if g.slot < 3 { 0.3 } else { 0.0 }, linear: true, strands: g.strands, ..Material::default() };
         o.revision += 1;
         set_object(parts, g.slot, pid);
         edits.push(Edit::Add { id: pid, index, parked: None });
@@ -482,18 +764,32 @@ pub(crate) fn keep(s: &mut Session, id: ObjectId, label: &str, parts: &Parts) ->
         c.parts = if *parts == Parts::default() { String::new() } else { serde_json::to_string(parts).unwrap_or_default() };
     }
     o.revision += 1;
-    Edit::Character { label: label.to_string(), object: id, character: old, rig: o.rig.clone(), positions: Vec::new() }
+    let rig = o.rig.clone();
+    crate::eye_cmds::refresh_open(s, id);
+    Edit::Character { label: label.to_string(), object: id, character: old, rig, positions: Vec::new() }
+}
+
+/// What a step moved on a character: its rig's pose, its face alone (the hair on its scalp stays), or its whole body.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Moved {
+    Pose,
+    Face,
+    Body,
 }
 
 /// The steps that carry a character's parts along: grown again on a re-shaped body, or posed with its rig.
-pub(crate) fn follow(s: &mut Session, id: ObjectId, reshaped: bool) -> Vec<Edit> {
-    let Some(mut parts) = s.scene.get(id).and_then(|o| o.character.as_deref()).map(parts_of) else { return Vec::new() };
-    let slots: Vec<usize> = (0..6).filter(|k| s.scene.get(object_of(&parts, *k)).is_some()).collect();
+pub(crate) fn follow(s: &mut Session, id: ObjectId, moved: Moved) -> Vec<Edit> {
+    let Some(c) = s.scene.get(id).and_then(|o| o.character.as_deref()) else { return Vec::new() };
+    if c.base == fsc_core::character::ELLIE {
+        return crate::ellie_cmds::follow(s, id);
+    }
+    let mut parts = parts_of(c);
+    let slots: Vec<usize> = (0..NAMES.len()).filter(|k| s.scene.get(object_of(&parts, *k)).is_some() && !(moved == Moved::Face && *k == 5)).collect();
     if slots.is_empty() {
         return Vec::new();
     }
     let mut edits = Vec::new();
-    if reshaped {
+    if moved != Moved::Pose {
         if let Ok(grown) = grow(s, id, &parts, &slots) {
             let _ = install(s, id, grown, &mut parts, &mut edits);
         }
@@ -504,7 +800,8 @@ pub(crate) fn follow(s: &mut Session, id: ObjectId, reshaped: bool) -> Vec<Edit>
         let pid = object_of(&parts, k);
         let o = s.scene.get_mut(pid).expect("listed");
         let Some(old) = o.rig.as_deref().filter(|r| r.joints.len() == of.joints.len() && r.rest.len() == o.mesh.vertex_count()).cloned() else { continue };
-        let rig = Rig { pose: of.pose.clone(), ..old };
+        // A sculpt may have moved the character's joints since the part grew.
+        let rig = Rig { joints: of.joints.clone(), pose: of.pose.clone(), ..old };
         let shown = if rig.posed() { crate::form3d::skinned(&rig, &o.mesh.indices) } else { rig.rest.as_ref().clone() };
         let old_rig = o.rig.replace(Box::new(rig));
         let positions = std::mem::replace(&mut o.mesh.positions, shown);
@@ -533,7 +830,7 @@ pub(crate) fn hairstyle_schema() -> Value {
     id_schema(json!({
         "style": {"type": "string", "description": "A hairstyle id from list_groom_styles (kind hair); a new style starts without the old one's grooming edits."},
         "melanin": {"type": ["number", "null"], "minimum": 0, "maximum": 1, "description": "Hair colour from fair (0) to black (1); null keeps the style's own."},
-        "density": {"type": "number", "minimum": 0.05, "maximum": 1, "description": "How many of the style's followers are drawn, 1 all of them."},
+        "density": {"type": "number", "minimum": 0.05, "maximum": 1, "description": "How many of the style's followers are drawn, 1 all of them, up to 300,000 points of hair."},
         "remove": {"type": "boolean", "default": false}
     }))
 }
@@ -553,6 +850,9 @@ pub(crate) fn set_hairstyle(s: &mut Session, args: &Value) -> Result<Value, Comm
         }
         parts.hair = None;
         edits.push(keep(s, id, "Hairstyle", &parts));
+        if parts.look.is_some() {
+            edits.extend(crate::look_cmds::repaint(s, id)?.1);
+        }
         s.history.push(Edit::Many { label: "Hairstyle".into(), edits });
         return Ok(json!({"id": id, "removed": true}));
     }
@@ -572,9 +872,16 @@ pub(crate) fn set_hairstyle(s: &mut Session, args: &Value) -> Result<Value, Comm
         hair.density = (d as f32).clamp(0.05, 1.0);
     }
     parts.hair = Some(hair.clone());
-    let grown = grow(s, id, &parts, &[5])?;
+    // Brows and lashes that take the hair's colour change with it.
+    let mut slots = vec![5];
+    slots.extend([(3, &parts.brows), (4, &parts.lashes)].into_iter().filter(|(slot, p)| p.as_ref().is_some_and(|p| p.melanin.is_none()) && s.scene.get(object_of(&parts, *slot)).is_some()).map(|x| x.0));
+    let grown = grow(s, id, &parts, &slots)?;
     install(s, id, grown, &mut parts, &mut edits)?;
     edits.push(keep(s, id, "Hairstyle", &parts));
+    // The skin under the hair takes the shade of its roots.
+    if parts.look.is_some() {
+        edits.extend(crate::look_cmds::repaint(s, id)?.1);
+    }
     s.history.push(Edit::Many { label: "Hairstyle".into(), edits });
     s.scene.active = Some(id);
     let o = s.scene.get(object_of(&parts, 5)).map(summary);
@@ -646,7 +953,7 @@ pub(crate) fn simulate_hair(s: &mut Session, args: &Value) -> Result<Value, Comm
         if let Some(x) = args.get("seconds").and_then(Value::as_f64) {
             d.seconds = (x as f32).clamp(0.1, 10.0);
         }
-        let (head, _) = hair_head(s, id)?;
+        let head = groomed_head(s, id)?.head;
         let mut still = hair.clone();
         still.dynamics = None;
         let groomed = groom_of(&still, &head)?;
@@ -677,17 +984,25 @@ pub(crate) fn export_hair(s: &mut Session, args: &Value) -> Result<Value, Comman
     let parts = parts_of(character_of(s.scene.get(id).expect("checked"))?);
     let hair = parts.hair.clone().ok_or_else(|| CommandError::new("no_hair", format!("Character {id} has no hair; set_hairstyle grows a style")))?;
     let format = args.get("format").and_then(Value::as_str).unwrap_or("abc");
-    let (head, _) = hair_head(s, id)?;
-    let groom = groom_of(&hair, &head)?;
+    let g = groomed_head(s, id)?;
+    let head = &g.head;
+    let groom = groom_on(s, &hair, &g)?.as_ref().clone();
     let name = s.scene.get(object_of(&parts, 5)).map_or_else(|| "Hair".to_string(), |o| o.name.clone());
     let (bytes, ext, count) = match format {
         "abc" => {
-            let curves = if args.get("curves").and_then(Value::as_str) == Some("guides") {
-                form3d_export::curves_from_guides(&groom, head.origin)
+            let mut curves = if args.get("curves").and_then(Value::as_str) == Some("guides") {
+                form3d_export::curves_from_guides(&groom, Vec3::ZERO)
             } else {
-                let f = frg_groom::fibres(&groom, Some(&head.scalp), &frg_groom::FibreOptions { samples: 16, lod: hair.density.clamp(0.05, 1.0), guides: false });
-                form3d_export::curves_from_fibres(&name, &f, head.origin)
+                let f = frg_groom::fibres_on(&groom, head, &frg_groom::FibreOptions { samples: 16, lod: hair.density.clamp(0.05, 1.0), guides: false });
+                form3d_export::curves_from_fibres(&name, &f, Vec3::ZERO)
             };
+            // In metres where the character stands.
+            let to = Mat4::from_scale(Vec3::splat(1.0 / units(s))) * g.to_scene;
+            let grow = to.transform_vector3(Vec3::X).length();
+            for c in curves.curves.iter_mut() {
+                c.points.iter_mut().for_each(|p| *p = to.transform_point3(Vec3::from(*p)).to_array());
+                c.radius.iter_mut().for_each(|r| *r *= grow);
+            }
             let n = curves.curves.len();
             (form3d_export::alembic(&curves).map_err(failed)?, "abc", n)
         }
@@ -761,7 +1076,7 @@ pub(crate) fn set_mouth(s: &mut Session, args: &Value) -> Result<Value, CommandE
     mouth.gums = merged(&mouth.gums, args.get("gums"), "gum")?;
     mouth.tongue = merged(&mouth.tongue, args.get("tongue"), "tongue")?;
     parts.mouth = Some(mouth);
-    let grown = grow(s, id, &parts, &[0, 1, 2])?;
+    let grown = grow(s, id, &parts, &[0, 1, 2, CAVITY])?;
     let mut edits = Vec::new();
     install(s, id, grown, &mut parts, &mut edits)?;
     edits.push(keep(s, id, "Mouth", &parts));
@@ -775,7 +1090,7 @@ pub(crate) fn set_mouth(s: &mut Session, args: &Value) -> Result<Value, CommandE
 fn strands_schema(kind: &str) -> Value {
     id_schema(json!({
         "style": {"type": "string", "description": format!("A {kind} style id from list_groom_styles (kind {kind}).")},
-        "melanin": {"type": ["number", "null"], "minimum": 0, "maximum": 1, "description": "Hair colour from fair (0) to black (1); null keeps the style's own."},
+        "melanin": {"type": ["number", "null"], "minimum": 0, "maximum": 1, "description": "A colour of their own, from fair (0) to black (1); null takes the hair's, a little darker, and follows it."},
         "remove": {"type": "boolean", "default": false, "description": "Take the part away (its object is deleted)."}
     }))
 }
@@ -915,13 +1230,20 @@ pub(crate) fn paint_lips(s: &mut Session, c: &Character, lips: &Lips, body: &[[f
         if q.z.abs() > 8.0 {
             continue;
         }
-        let Some((strip, u, w)) = place.lips.strip_coords([q.x, q.y]).filter(|(_, u, w)| (0.0..=1.0).contains(u) && (0.0..=1.0).contains(w)) else { continue };
+        let inside = |x: f32, y: f32| place.lips.strip_coords([x, y]).filter(|(_, u, w)| (0.0..=1.0).contains(u) && (0.0..=1.0).contains(w));
+        // A vertex just outside the lip contour (within 3 mm above or below it) takes the colour of the rim it is
+        // nearest at a share that falls off with the distance, so the border is soft rather than the mesh's edges.
+        let (found, outside) = match inside(q.x, q.y) {
+            Some(x) => (Some(x), 0.0),
+            None => (1..=3).find_map(|mm| [mm as f32, -(mm as f32)].into_iter().find_map(|dy| inside(q.x, q.y + dy)).map(|x| (x, mm as f32))).map_or((None, 0.0), |(x, mm)| (Some(x), mm)),
+        };
+        let Some((strip, u, w)) = found else { continue };
         let px = maps.sample(strip, u, w);
         let edge = match strip {
             Strip::Upper => w,
             Strip::Lower => 1.0 - w,
         };
-        let blend = (edge / 0.15).clamp(0.0, 1.0);
+        let blend = if outside > 0.0 { 0.45 * (1.0 - outside / 4.0) * (1.0 - edge / 0.3).clamp(0.0, 1.0) } else { 0.45 + 0.55 * (edge / 0.3).clamp(0.0, 1.0) };
         let g = px[1] as f32 / 128.0;
         let rough = (px[2] as f32 / 255.0) * (1.0 - 0.6 * px[3] as f32 / 255.0);
         let target = [lips.color[0] * (0.8 + 0.2 * g), lips.color[1] * (0.8 + 0.2 * g), lips.color[2] * (0.8 + 0.2 * g), rough];

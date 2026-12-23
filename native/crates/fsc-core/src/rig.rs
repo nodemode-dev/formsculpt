@@ -155,13 +155,16 @@ pub struct Rig {
     pub skinning: Skinning,
     pub pose: Vec<Xform>,
     pub rest: Arc<Vec<[f32; 3]>>,
+    /// Offsets this pose adds to the rest before skinning (MHR's pose correctives, once a person turned them on);
+    /// empty with none. They are not part of the shape: the next pose replaces them.
+    pub corrective: Arc<Vec<[f32; 3]>>,
 }
 
 impl Rig {
     pub fn new(joints: Vec<RigJoint>, rest: Vec<[f32; 3]>) -> Rig {
         let pose = joints.iter().map(|j| j.rest).collect();
         let skin = Skin::empty(rest.len());
-        Rig { joints, skin: Arc::new(skin), skinning: Skinning::Linear, pose, rest: Arc::new(rest) }
+        Rig { joints, skin: Arc::new(skin), skinning: Skinning::Linear, pose, rest: Arc::new(rest), corrective: Arc::default() }
     }
 
     pub fn vertex_count(&self) -> usize {

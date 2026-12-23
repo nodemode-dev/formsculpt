@@ -263,8 +263,9 @@ pub(crate) fn paint_fill_schema() -> Value {
 
 pub(crate) fn paint_fill(s: &mut Session, args: &Value) -> Result<Value, CommandError> {
     let id = target(s, args)?;
-    let color = parse_color(args.get("color"))?;
-    let unit = |k: &str| args.get(k).and_then(Value::as_f64).map(|x| x.clamp(0.0, 1.0) as f32);
+    let own = s.scene.get(id).expect("checked").material;
+    let color = parse_color(args.get("color"))?.map(|c| own.paint_color(c));
+    let unit =|k: &str| args.get(k).and_then(Value::as_f64).map(|x| x.clamp(0.0, 1.0) as f32);
     let (rough, metal, opacity, emissive) = (unit("roughness"), unit("metalness"), unit("opacity"), unit("emissive"));
     let channels = [color.is_some(), rough.is_some(), metal.is_some(), opacity.is_some(), emissive.is_some()];
     if !channels.iter().any(|&c| c) {
@@ -474,6 +475,7 @@ pub(crate) fn paint_project(s: &mut Session, args: &Value) -> Result<Value, Comm
         }
         let before = object.mesh.paint[v];
         let was = object.paint_target(v as u32);
+        let rgb = object.material.paint_color(rgb);
         object.paint_vertex(v as u32, fsc_core::paint_from5(&[rgb[0], rgb[1], rgb[2], 0.5, 0.0]), [true, false, false, false, false], w.min(1.0), false);
         object.composite_paint(Some(&[v as u32]));
         let after = object.mesh.paint[v];
@@ -508,6 +510,8 @@ pub(crate) fn paint_project(s: &mut Session, args: &Value) -> Result<Value, Comm
 
 pub(crate) fn paint_clear(s: &mut Session, args: &Value) -> Result<Value, CommandError> {
     let id = target(s, args)?;
+    let coat = crate::base_cmds::undercoat(s, id, false)?.map(|c| c.0);
+    let bare = |v: usize| coat.as_ref().map_or(fsc_core::DEFAULT_PAINT, |c| c[v]);
     let object = s.scene.get_mut(id).expect("checked");
     if !object.mesh.has_paint() {
         return Ok(json!({"id": id, "cleared": false}));
@@ -520,8 +524,11 @@ pub(crate) fn paint_clear(s: &mut Session, args: &Value) -> Result<Value, Comman
         // With paint layers: clears the active layer (or resets the base) and recomposites.
         match (&layer, object.paint_layers.active) {
             (Some(_), Some(_)) => object.paint_vertex(v as u32, fsc_core::DEFAULT_PAINT, [true; fsc_core::PAINT_CHANNELS], 1.0, true),
-            (Some(_), None) => object.set_paint_target(None, v as u32, [0.8, 0.8, 0.8, 0.5, 0.0, 1.0, 0.0, 1.0]),
-            _ => object.mesh.paint[v] = fsc_core::DEFAULT_PAINT,
+            (Some(_), None) => {
+                let p = bare(v);
+                object.set_paint_target(None, v as u32, [p[0], p[1], p[2], p[3], p[4], p[5], p[6], 1.0]);
+            }
+            _ => object.mesh.paint[v] = bare(v),
         }
         object.composite_paint(Some(&[v as u32]));
         let now = object.paint_target(v as u32);
@@ -649,7 +656,7 @@ pub(crate) fn sculpt_reach(s: &mut Session, args: &Value) -> Result<Value, Comma
     };
     let (origin, dir) = (ray("origin")?, ray("direction")?.normalize_or(Vec3::NEG_Z));
     let object = s.scene.get(id).expect("checked");
-    local_symmetry(&mut settings, object);
+    settle_brush(&mut settings, object);
     let Some(hit) = object.bvh.raycast(&object.mesh, origin, dir) else { return Ok(json!({"hit": false})) };
     settings.view_dir = Some(dir.to_array());
     let (centres, reach) = Stroke::new(settings).preview(object, hit.point);
@@ -682,8 +689,10 @@ pub(crate) fn target(s: &Session, args: &Value) -> Result<ObjectId, CommandError
 }
 
 /// With local symmetry, the mirror planes and the radial axis pass through the object's centre (its bounds' centre now)
-/// rather than the world origin.
-pub(crate) fn local_symmetry(settings: &mut BrushSettings, object: &fsc_core::Object) {
+/// rather than the world origin; the brush's colour becomes the object's own kind (display or linear).
+pub(crate) fn settle_brush(settings: &mut BrushSettings, object: &fsc_core::Object) {
+    let [r, g, b, ..] = settings.paint;
+    settings.paint[..3].copy_from_slice(&object.material.paint_color([r, g, b]));
     if settings.symmetry.local {
         settings.symmetry.center = object.mesh.bounds().center().to_array();
     }
@@ -692,7 +701,7 @@ pub(crate) fn local_symmetry(settings: &mut BrushSettings, object: &fsc_core::Ob
 pub(crate) fn sculpt_stroke(s: &mut Session, args: &Value) -> Result<Value, CommandError> {
     let id = target(s, args)?;
     let mut settings = parse_brush(args)?;
-    local_symmetry(&mut settings, s.scene.get(id).expect("checked"));
+    settle_brush(&mut settings, s.scene.get(id).expect("checked"));
     if settings.kind == BrushKind::Weight {
         crate::skin_cmds::weight_settings(s, id, args, &mut settings)?;
     }

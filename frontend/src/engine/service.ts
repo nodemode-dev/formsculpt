@@ -52,8 +52,10 @@ export interface ObjectSummary {
   /** Whether the object has UVs (uv_unwrap; topology changes clear them). */
   uvs?: boolean;
   texture_size?: number | null;
+  /** Raised by every change to the texture (null without one); absent from engines before 1.56.0. */
+  texture_revision?: number | null;
   /** blend and opacity come from engines 0.80.0 and later (absent from older ones: opaque). */
-  material?: { subsurface: number; subsurface_color: [number, number, number]; subsurface_radius: number; transmission: number; ior: number; blend?: 'opaque' | 'dithered' | 'additive'; opacity?: number; smooth_shading?: 'auto' | 'on' | 'off' };
+  material?: { subsurface: number; subsurface_color: [number, number, number]; subsurface_radius: number; transmission: number; ior: number; blend?: 'opaque' | 'dithered' | 'additive'; opacity?: number; smooth_shading?: 'auto' | 'on' | 'off'; linear?: boolean; strands?: number };
   bounds: { min: [number, number, number]; max: [number, number, number] };
 }
 
@@ -233,7 +235,7 @@ async function localFile(engine: BrowserEngine, path: string): Promise<Blob | st
   if (maps) return bytes(await engine.maps(Number(maps[1])), 'application/zip');
   if (url.pathname === '/api/engine/view') {
     const args: Record<string, unknown> = {};
-    for (const [k, v] of q) args[k] = ['width', 'height', 'samples', 'bounces', 'aperture'].includes(k) ? Number(v) : k === 'denoise' ? v === 'true' : v;
+    for (const [k, v] of q) args[k] = ['width', 'height', 'samples', 'bounces', 'aperture', 'yaw', 'pitch', 'distance', 'fov_deg'].includes(k) ? Number(v) : k === 'denoise' ? v === 'true' : k === 'target' ? v.split(',').map(Number) : v;
     const reply = await engine.dispatch('get_view', args);
     if (!reply.ok) return reply.error?.message ?? 'render failed';
     const raw = atob((reply.result as { png_base64: string }).png_base64);

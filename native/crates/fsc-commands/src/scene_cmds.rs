@@ -23,6 +23,7 @@ pub(crate) fn summary(o: &Object) -> Value {
         "groups": crate::group_cmds::group_count(&o.mesh),
         "uvs": o.mesh.uvs.len() == o.mesh.indices.len() && !o.mesh.indices.is_empty(),
         "texture_size": o.live_texture().map(|t| t.size),
+        "texture_revision": o.live_texture().map(|t| t.revision),
         "selection_sets": o.selection_sets.len(),
         "character": crate::character_cmds::character_state(o),
         "rig": o.rig.as_deref().map(|r| json!({"joints": r.joints.len(), "skinning": r.skinning.name(), "posed": r.posed(), "weighted": r.weighted(), "stale": !o.rig_fits()})),
@@ -35,7 +36,7 @@ pub(crate) fn summary(o: &Object) -> Value {
         "paint_layers": o.paint_layers.list.iter().filter(|_| o.paint_layers.valid(o.mesh.vertex_count())).map(|l| json!({"name": l.name, "blend": l.blend.name(), "channel_blend": l.channel_blend.iter().zip(fsc_core::paint_layers::CHANNEL_NAMES).filter_map(|(b, n)| b.map(|b| (n, b.name()))).collect::<std::collections::BTreeMap<_, _>>(), "opacity": l.opacity, "visible": l.visible})).collect::<Vec<_>>(),
         "active_paint_layer": o.paint_layers.active.filter(|_| o.paint_layers.valid(o.mesh.vertex_count())),
         "bounds": {"min": b.min.to_array(), "max": b.max.to_array()},
-        "material": {"subsurface": o.material.subsurface, "subsurface_color": o.material.subsurface_color, "subsurface_radius": o.material.subsurface_radius, "transmission": o.material.transmission, "ior": o.material.ior, "blend": o.material.blend.name(), "opacity": o.material.opacity, "smooth_shading": o.material.smooth_name()},
+        "material": {"subsurface": o.material.subsurface, "subsurface_color": o.material.subsurface_color, "subsurface_radius": o.material.subsurface_radius, "transmission": o.material.transmission, "ior": o.material.ior, "blend": o.material.blend.name(), "opacity": o.material.opacity, "smooth_shading": o.material.smooth_name(), "linear": o.material.linear, "strands": o.material.strand_points(o.mesh.vertex_count(), o.mesh.indices.len()).unwrap_or(0)},
     })
 }
 

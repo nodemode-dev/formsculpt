@@ -12,6 +12,17 @@ pub struct RenderObject<'a> {
     pub active: bool,
     /// Blend, opacity, transmission and ior, which the path render follows (the preview draws every object opaque).
     pub material: fsc_core::Material,
+    /// The object's painted texture, drawn through the mesh's per-corner UVs in place of its vertex paint.
+    pub texture: Option<&'a fsc_core::Texture>,
+}
+
+impl RenderObject<'_> {
+    /// The paint at barycentric weights `w` on triangle `t`: the texture through the corner UVs when there is one.
+    fn textured(&self, t: usize, w: [f32; 3]) -> Option<fsc_core::Paint> {
+        let tex = self.texture?;
+        let uv = self.mesh.uvs.get(3 * t..3 * t + 3)?;
+        Some(tex.sample([0, 1].map(|c| uv[0][c] * w[0] + uv[1][c] * w[1] + uv[2][c] * w[2])))
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -90,6 +101,16 @@ struct Camera {
     aspect: f32,
 }
 
+/// The frame that puts the camera on `target` showing what a camera `distance` away with vertical field of view
+/// `fov` shows, for a picture of `aspect` (width over height): the window's own view in a render.
+pub fn frame_for(target: Vec3, distance: f32, fov: f32, aspect: f32) -> Aabb {
+    let tan = (FOV * 0.5).tan();
+    let fit = if aspect < 1.0 { (tan * aspect).atan() } else { FOV * 0.5 };
+    let ours = distance * (fov * 0.5).tan() / tan;
+    let half = ours * fit.sin() / 1.05 / 3f32.sqrt();
+    Aabb { min: target - Vec3::splat(half), max: target + Vec3::splat(half) }
+}
+
 impl Camera {
     fn new(bounds: Aabb, yaw: f32, pitch: f32, aspect: f32) -> Self {
         let target = bounds.center();
@@ -131,10 +152,21 @@ struct Sample {
 
 const EMPTY: Sample = Sample { depth: f32::INFINITY, object: u32::MAX, triangle: 0, bary: [0.0; 3] };
 
+/// A fixed number from 0 to 1 for a pixel and a triangle.
+fn speckle(x: u32, y: u32, t: u32) -> f32 {
+    let mut h = x.wrapping_mul(0x9E37_79B1) ^ y.wrapping_mul(0x85EB_CA77) ^ (t / 2).wrapping_mul(0xC2B2_AE3D);
+    h ^= h >> 15;
+    h = h.wrapping_mul(0x2C1B_3C6D);
+    h ^= h >> 13;
+    (h >> 8) as f32 / (1u32 << 24) as f32
+}
+
 fn raster_band(band: &mut [Sample], y0: usize, w: usize, projected: &[Vec<[f32; 3]>], objects: &[RenderObject]) {
     let y1 = y0 + band.len() / w;
     for (oi, (o, pts)) in objects.iter().zip(projected).enumerate() {
         let hid = o.mesh.has_hidden();
+        // `strands::facing` keeps each strand point's coverage in its mesh's UVs, one a vertex.
+        let cover = Some(&o.mesh.uvs).filter(|u| u.len() == o.mesh.vertex_count() && o.material.strands > 0);
         for (ti, t) in o.mesh.indices.as_chunks::<3>().0.iter().enumerate() {
             if hid && o.mesh.hidden[ti] {
                 continue;
@@ -171,12 +203,51 @@ fn raster_band(band: &mut [Sample], y0: usize, w: usize, projected: &[Vec<[f32; 
                     let depth = 1.0 / iz;
                     let s = &mut band[row + x];
                     if depth < s.depth {
+                        if let Some(c) = cover {
+                            // A strand thinner than the subpixel it is drawn in covers its share of them.
+                            let share = w0 * c[t[0] as usize][0] + w1 * c[t[1] as usize][0] + w2 * c[t[2] as usize][0];
+                            if share < 1.0 && share <= speckle(x as u32, y as u32, ti as u32) {
+                                continue;
+                            }
+                        }
                         let k = depth;
                         *s = Sample { depth, object: oi as u32, triangle: ti as u32, bary: [w0 * iza * k, w1 * izb * k, w2 * izc * k] };
                     }
                 }
             }
         }
+    }
+}
+
+/// The objects with every strand object turned to the camera (strands.rs), for one render of `rows` pixel rows.
+fn faced(objects: &[RenderObject], cam: &Camera, rows: usize, shading: bool) -> Vec<Option<Mesh>> {
+    let pixel = 2.0 * cam.tan / rows.max(1) as f32;
+    objects.iter().map(|o| o.material.strand_points(o.mesh.vertex_count(), o.mesh.indices.len()).map(|n| crate::strands::facing(o.mesh, n, cam.eye, pixel, shading))).collect()
+}
+
+fn with_faced<'a>(objects: &'a [RenderObject<'a>], faced: &'a [Option<Mesh>]) -> Vec<RenderObject<'a>> {
+    objects.iter().zip(faced).map(|(o, f)| RenderObject { mesh: f.as_ref().unwrap_or(o.mesh), mask: o.mask, active: o.active, material: o.material, texture: o.texture.filter(|_| f.is_none()) }).collect()
+}
+
+/// A strand's colour: `n` its tangent and `paint` its own colour, outward side and place along it (strands.rs).
+fn shade_strand(cam: &Camera, n: Vec3, p: Vec3, paint: &[f32; fsc_core::PAINT_LEN], linear: bool, shading: Shading) -> Vec3 {
+    let t = cam.to_view(n.normalize_or(Vec3::Y));
+    let out = cam.to_view(Vec3::new(paint[3], paint[4], paint[5]).normalize_or(-cam.fwd));
+    let v = cam.to_view((cam.eye - p).normalize_or(-cam.fwd));
+    let c = Vec3::new(paint[0], paint[1], paint[2]).max(Vec3::ZERO);
+    let c = if linear { c } else { c.powf(2.2) };
+    // Roots sit under the other hair, so they are darker.
+    let deep = 0.55 + 0.45 * (paint[6] * 4.0).clamp(0.0, 1.0);
+    let mut col = crate::strands::lit(t, out, v, KEY.normalize(), c) * 1.25;
+    col += crate::strands::lit(t, out, v, FILL.normalize(), c) * 0.3;
+    col += c * (0.16 + 0.12 * (out.y * 0.5 + 0.5));
+    let col = col * deep;
+    match shading {
+        Shading::Pbr => {
+            let col = col * 2.2;
+            (col / (col + Vec3::ONE)).powf(1.0 / 2.2)
+        }
+        _ => col.powf(1.0 / 2.2),
     }
 }
 
@@ -202,6 +273,10 @@ fn shade(cam: &Camera, s: &Sample, objects: &[RenderObject], shading_in: Shading
         }
         mask += o.mask.get(v).copied().unwrap_or(0.0) * w;
     }
+    if o.material.strand_points(o.mesh.vertex_count(), o.mesh.indices.len()).is_some() {
+        let c = shade_strand(cam, n, p, &paint, o.material.linear, shading_in);
+        return Some(c.lerp(c * Vec3::new(0.32, 0.34, 0.4), mask.clamp(0.0, 1.0) * 0.85));
+    }
     if o.material.smooth == Some(false) {
         n = face_normal(o.mesh, t[0], t[1], t[2]);
     }
@@ -210,7 +285,11 @@ fn shade(cam: &Camera, s: &Sample, objects: &[RenderObject], shading_in: Shading
     if n.dot(v) < 0.0 {
         n = -n;
     }
-    let painted = !o.mesh.paint.is_empty();
+    let textured = o.textured(s.triangle as usize, s.bary);
+    if let Some(t) = textured {
+        paint = t;
+    }
+    let painted = textured.is_some() || !o.mesh.paint.is_empty();
     let shading = match shading_in {
         Shading::Groups => Shading::named("clay").expect("clay exists"),
         other => other,
@@ -218,7 +297,8 @@ fn shade(cam: &Camera, s: &Sample, objects: &[RenderObject], shading_in: Shading
     let albedo = if matches!(shading_in, Shading::Groups) && o.mesh.has_groups() {
         group_color(o.mesh.groups[s.triangle as usize])
     } else if painted {
-        Vec3::new(paint[0], paint[1], paint[2])
+        let c = [paint[0], paint[1], paint[2]];
+        Vec3::from(if matches!(shading, Shading::Matcap { .. }) { o.material.display_color(c) } else { c })
     } else if o.active {
         Vec3::new(0.86, 0.74, 0.66)
     } else {
@@ -314,7 +394,10 @@ pub fn render(objects: &[RenderObject], view: &View) -> Result<Rendered, String>
     let ss = view.supersample.clamp(1, 3);
     let (w, h) = (view.width * ss, view.height * ss);
     let cam = Camera::new(bounds, view.yaw, view.pitch, view.width as f32 / view.height as f32);
-    let project = |o: &RenderObject| -> Vec<[f32; 3]> { o.mesh.positions.iter().map(|&p| cam.project(Vec3::from(p), w as f32, h as f32)).collect() };
+    let turned = faced(objects, &cam, h, true);
+    let objects = with_faced(objects, &turned);
+    let objects = objects.as_slice();
+    let project =|o: &RenderObject| -> Vec<[f32; 3]> { o.mesh.positions.iter().map(|&p| cam.project(Vec3::from(p), w as f32, h as f32)).collect() };
     #[cfg(feature = "parallel")]
     let projected: Vec<Vec<[f32; 3]>> = objects.par_iter().map(project).collect();
     #[cfg(not(feature = "parallel"))]
@@ -396,7 +479,9 @@ fn surface(o: &RenderObject, h: &fsc_core::Hit) -> (Vec3, Vec3, [f32; fsc_core::
     let [a, b, c] = o.mesh.triangle(h.triangle as usize);
     let w = [1.0 - h.u - h.v, h.u, h.v];
     let n: Vec3 = if o.material.smooth == Some(false) { face_normal(o.mesh, a, b, c) } else { [a, b, c].iter().zip(w).map(|(&v, w)| Vec3::from(o.mesh.normals[v as usize]) * w).sum() };
-    let paint = if o.mesh.has_paint() {
+    let paint = if let Some(t) = o.textured(h.triangle as usize, w) {
+        t
+    } else if o.mesh.has_paint() {
         std::array::from_fn(|k| o.mesh.paint[a as usize][k] * w[0] + o.mesh.paint[b as usize][k] * w[1] + o.mesh.paint[c as usize][k] * w[2])
     } else {
         let mut p = fsc_core::DEFAULT_PAINT;
@@ -572,6 +657,9 @@ pub fn path_trace_with(objects: &[RenderObject], view: &View, options: &PathOpti
         bounds = Aabb { min: Vec3::splat(-1.0), max: Vec3::splat(1.0) };
     }
     let cam = Camera::new(bounds, view.yaw, view.pitch, view.width as f32 / view.height as f32);
+    let turned = faced(objects, &cam, view.height * 2, false);
+    let objects = with_faced(objects, &turned);
+    let objects = objects.as_slice();
     let bvhs: Vec<fsc_core::Bvh> = objects.iter().map(|o| fsc_core::Bvh::build(o.mesh)).collect();
     let eps = bounds.extent().length().max(1e-3) * 1e-4;
     let hit = |p: Vec3, d: Vec3| -> Option<(usize, fsc_core::Hit)> {

@@ -180,7 +180,7 @@ pub(crate) fn mask_by_color(s: &mut Session, args: &Value) -> Result<Value, Comm
             .paint
             .iter()
             .map(|p| {
-                let d = Vec3::new(p[0], p[1], p[2]).distance(c) / 3f32.sqrt();
+                let d = Vec3::from(o.material.display_color([p[0], p[1], p[2]])).distance(c) / 3f32.sqrt();
                 1.0 - smoothstep(tolerance * 0.5, tolerance, d)
             })
             .collect();

@@ -41,6 +41,8 @@ export interface StrokeResult {
   topology?: boolean;
   /** Set when a weight brush stroke painted rig weights (engines from 1.44.0). */
   weights?: boolean;
+  /** The share of a GNM head's sculpt that was kept when the stroke left adult proportions (engines from 1.57.0). */
+  held?: number | null;
 }
 
 type Vec3 = [number, number, number];

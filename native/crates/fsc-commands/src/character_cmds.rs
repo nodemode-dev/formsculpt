@@ -30,6 +30,20 @@ pub struct Bodies {
     pub(crate) iris: Option<((u32, u32, usize), Arc<frg_look::eye::IrisBands>)>,
     /// Mouths built this session, by their settings.
     pub(crate) mouths: HashMap<String, Arc<crate::parts_cmds::MouthParts>>,
+    pub(crate) index: Option<Arc<frg_basemesh::Index>>,
+    pub(crate) layers: Option<Arc<HashMap<String, crate::base_cmds::BaseLayer>>>,
+    pub(crate) meshes: HashMap<String, Arc<frg_basemesh::BaseMesh>>,
+    /// Each character's skin when a step last settled on it (base_cmds::settle).
+    pub(crate) settled: HashMap<ObjectId, Arc<Vec<[f32; 3]>>>,
+    pub(crate) gnm: Option<Arc<crate::gnm_cmds::GnmKit>>,
+    pub(crate) openings: Option<(String, Arc<crate::eye_cmds::Openings>)>,
+    /// Heads read for growing hair on, and the last groom, by what made them.
+    pub(crate) heads: HashMap<String, crate::parts_cmds::Groomed>,
+    pub(crate) groom: Option<(String, Arc<frg_groom::Groom>)>,
+    pub(crate) poses: Option<Arc<frg_pose::PoseLibrary>>,
+    pub(crate) ellie: HashMap<String, Arc<crate::ellie_cmds::Ellie>>,
+    /// MHR's pose correctives: off when the engine starts, and on only once a person accepted the warning.
+    pub(crate) correctives: bool,
 }
 
 impl std::fmt::Debug for Bodies {
@@ -80,21 +94,37 @@ fn record() -> Value {
 
 const GROOM_RECORD: &str = include_str!("../../../form3d-groom.json");
 
-/// A data pack's record by the name `./formsculpt packs` uses: bodies (the default) or groom.
+/// The data packs, by the name `./formsculpt packs` uses, with the error a missing one gives and its record.
+const PACKS: [(&str, &str, &str); 8] = [
+    ("basemeshes", "no_basemeshes_pack", include_str!("../../../form3d-basemeshes.json")),
+    ("groom", "no_groom_pack", GROOM_RECORD),
+    ("poses", "no_poses_pack", include_str!("../../../form3d-poses.json")),
+    ("bodies", "no_body_pack", RECORD),
+    ("gnm", "no_gnm_pack", include_str!("../../../form3d-gnm.json")),
+    ("ellie", "no_ellie_pack", include_str!("../../../form3d-ellie.json")),
+    ("anatomy", "no_anatomy_pack", include_str!("../../../form3d-anatomy.json")),
+    ("vision", "no_vision_pack", include_str!("../../../form3d-vision.json")),
+];
+
 fn record_of(library: &str) -> Result<Value, CommandError> {
-    match library {
-        "bodies" => Ok(record()),
-        "groom" => Ok(serde_json::from_str(GROOM_RECORD).unwrap_or(Value::Null)),
-        "anatomy" => Ok(serde_json::from_str(include_str!("../../../form3d-anatomy.json")).unwrap_or(Value::Null)),
-        "vision" => Ok(serde_json::from_str(include_str!("../../../form3d-vision.json")).unwrap_or(Value::Null)),
-        other => Err(bad(format!("there is no data pack {other}; bodies, groom, anatomy or vision"))),
-    }
+    let (_, _, text) = PACKS.iter().find(|p| p.0 == library).ok_or_else(|| bad(format!("there is no data pack {library}; {}", PACKS.map(|p| p.0).join(", "))))?;
+    Ok(serde_json::from_str(text).unwrap_or(Value::Null))
 }
 
-/// A file of an installed data pack other than the bodies (groom, anatomy, vision).
+/// Whether a data pack is on this computer.
+pub(crate) fn have(library: &str) -> bool {
+    record_of(library).is_ok_and(|r| installed(&r))
+}
+
+/// A file of an installed data pack other than the bodies.
 pub(crate) fn read_pack(library: &str, name: &str) -> Result<Vec<u8>, CommandError> {
     let r = record_of(library)?;
-    let missing = || CommandError::new(match library { "anatomy" => "no_anatomy_pack", "vision" => "no_vision_pack", _ => "no_groom_pack" }, format!("the form3d-{library} pack is not downloaded yet: character_pack with library {library} and action download fetches it ({} KB) once", r["bytes"].as_u64().unwrap_or(0) / 1024));
+    let code = PACKS.iter().find(|p| p.0 == library).map_or("no_pack", |p| p.1);
+    let missing = || {
+        let bytes = r["bytes"].as_u64().unwrap_or(0);
+        let size = if bytes < 1 << 20 { format!("{} KB", bytes / 1024) } else { format!("{} MB", (bytes + 500_000) / 1_000_000) };
+        CommandError::new(code, format!("the form3d-{library} pack is not downloaded yet: character_pack with library {library} and action download fetches it ({size}) once"))
+    };
     if !installed(&r) {
         return Err(missing());
     }
@@ -158,7 +188,13 @@ fn read(name: &str) -> Result<Vec<u8>, CommandError> {
 }
 
 pub(crate) fn model(s: &mut Session, base: &str) -> Result<Arc<BodyModel>, CommandError> {
-    let file = fsc_core::character::BASES.iter().find(|(b, _)| *b == base).map(|(_, f)| *f).ok_or_else(|| bad(format!("base is {}", base_names())))?;
+    let file = fsc_core::character::BASES.iter().find(|(b, _)| *b == base).map(|(_, f)| *f).ok_or_else(|| {
+        if fsc_core::character::ALL_BASES.contains(&base) {
+            CommandError::new("not_on_this_base", format!("the {base} base has no body sliders or face rig, so this works only on a Character with the base {}", base_names()))
+        } else {
+            bad(format!("base is {}", fsc_core::character::ALL_BASES.join(", ")))
+        }
+    })?;
     if let Some(m) = s.bodies.models.get(file) {
         return Ok(m.clone());
     }
@@ -217,6 +253,9 @@ pub(crate) struct Shaped {
     pub prior: Shape,
     pub layers: String,
     pub face: String,
+    /// What a blend adds to the shape for each vertex and joint (model units): the regions' own forms the shape's
+    /// values cannot hold. Empty with no blend.
+    pub blend: (Vec<Vec3>, Vec<Vec3>),
 }
 
 fn region_weights(w: [f32; 4]) -> RegionWeights {
@@ -236,6 +275,7 @@ fn layers_of(text: &str) -> Result<Option<Layers>, CommandError> {
 pub(crate) fn shaped(m: &BodyModel, t: &SliderTable, c: &Character) -> Result<Shaped, CommandError> {
     let mut body = t.apply(m, &SliderValues { values: c.sliders.clone() }).map_err(failed)?;
     let mut fit = json!({});
+    let mut extra = (Vec::new(), Vec::new());
     // A blend mixes the character's own slider body with its donors by region (frg-body projects the mix back onto
     // the model's values); the height is the donors' heights weighted by their mean region weight.
     if !c.blend.is_empty() {
@@ -253,6 +293,7 @@ pub(crate) fn shaped(m: &BodyModel, t: &SliderTable, c: &Character) -> Result<Sh
         }
         fit["blend"] = json!({"rms_mm": blended.rms_mm, "max_mm": blended.max_mm});
         body.shape = blended.shape;
+        extra = (blended.offsets, blended.joints);
     }
     let (mut shape, mut height_m) = (body.shape.clone(), body.height_m);
     // One set of tapes, resolved on the sliders' own body, measures the pins, the fat adjustment's held tapes and
@@ -273,10 +314,28 @@ pub(crate) fn shaped(m: &BodyModel, t: &SliderTable, c: &Character) -> Result<Sh
         shape = adjusted.shape;
         height_m = adjusted.height_m;
     }
-    Ok(Shaped { shape, height_m, age_years: body.age_years, limited: body.limited, fit, prior: body.shape, layers: c.layers.clone(), face: c.face.clone() })
+    Ok(Shaped { shape, height_m, age_years: body.age_years, limited: body.limited, fit, prior: body.shape, layers: c.layers.clone(), face: c.face.clone(), blend: extra })
 }
 
-pub(crate) fn make(m: &BodyModel, sh: &Shaped, k: f32, kit: Option<&crate::face_cmds::FaceKit>) -> Result<Made, CommandError> {
+/// What a body is evaluated from: its shape, the rest offsets of its vertices and joints, the face's joint turns and
+/// the options.
+pub(crate) struct Evaluation {
+    pub shape: Shape,
+    pub offsets: Vec<Vec3>,
+    pub joints: Vec<Vec3>,
+    pub pose: Pose,
+    pub opts: Options,
+}
+
+fn add_to(sum: &mut Vec<Vec3>, more: &[Vec3]) {
+    if sum.is_empty() {
+        sum.extend_from_slice(more);
+    } else {
+        sum.iter_mut().zip(more).for_each(|(a, b)| *a += *b);
+    }
+}
+
+pub(crate) fn evaluation(m: &BodyModel, sh: &Shaped, kit: Option<&crate::face_cmds::FaceKit>) -> Result<Evaluation, CommandError> {
     let opts = Options { height_m: Some(sh.height_m), ..Default::default() };
     // The face is offsets on the neutral head (marker sculpt, precision handles, fairing, then the jaw edit and the
     // expression carried through it), added to the edit layers' offsets; the layers move the joints.
@@ -284,18 +343,18 @@ pub(crate) fn make(m: &BodyModel, sh: &Shaped, k: f32, kit: Option<&crate::face_
         Some(kit) => crate::face_cmds::face_offsets(m, kit, &sh.shape, &sh.face)?,
         None => (sh.shape.clone(), Vec::new(), Pose::default()),
     };
-    let mut joints = Vec::new();
+    let mut joints = sh.blend.1.clone();
+    add_to(&mut offsets, &sh.blend.0);
     if let Some(layers) = layers_of(&sh.layers)? {
         let applied = layers.apply(m, &shape, &opts).map_err(failed)?;
-        if offsets.is_empty() {
-            offsets = applied.offsets;
-        } else {
-            for (o, a) in offsets.iter_mut().zip(&applied.offsets) {
-                *o += *a;
-            }
-        }
-        joints = applied.joints;
+        add_to(&mut offsets, &applied.offsets);
+        add_to(&mut joints, &applied.joints);
     }
+    Ok(Evaluation { shape, offsets, joints, pose, opts })
+}
+
+pub(crate) fn make(m: &BodyModel, sh: &Shaped, k: f32, kit: Option<&crate::face_cmds::FaceKit>) -> Result<Made, CommandError> {
+    let Evaluation { shape, offsets, joints, pose, opts } = evaluation(m, sh, kit)?;
     let ev = if offsets.is_empty() && joints.is_empty() { m.evaluate(&shape, &pose, &opts) } else { m.evaluate_layered(&shape, &pose, &opts, &offsets, &joints) }.map_err(failed)?;
     let positions: Vec<[f32; 3]> = ev.positions.iter().map(|p| [p[0] * k, p[1] * k, p[2] * k]).collect();
     let rm = m.render_mesh(&ev);
@@ -374,20 +433,13 @@ pub(crate) fn character_of(o: &Object) -> Result<&Character, CommandError> {
     Ok(c)
 }
 
-/// The rest the character has now: the shown mesh, or with a posed rig its rest with anything sculpted while posed
-/// carried back.
-fn rest_now(o: &Object) -> Vec<[f32; 3]> {
-    match o.rig.as_deref().filter(|r| r.posed() && o.rig_fits()) {
-        Some(rig) => crate::skin_cmds::carried(o, rig).unwrap_or_else(|| rig.rest.as_ref().clone()),
-        None => o.mesh.positions.clone(),
-    }
-}
-
 /// Re-evaluates a character from new slider values: the new body plus what the person sculpted (the rest's
 /// difference from the old body), the skeleton moved to the new shape with the pose kept, as one undo step.
 pub(crate) fn reshape(s: &mut Session, id: ObjectId, label: &str, change: impl FnOnce(&mut Character)) -> Result<Value, CommandError> {
-    let mut next = character_of(s.scene.get(id).expect("checked"))?.clone();
+    let was = character_of(s.scene.get(id).expect("checked"))?.clone();
+    let mut next = was.clone();
     change(&mut next);
+    let face_only = Character { face: was.face.clone(), ..next.clone() } == was;
     let old_body = next.body.clone();
     let m = model(s, &next.base)?;
     let t = table(s)?;
@@ -399,14 +451,14 @@ pub(crate) fn reshape(s: &mut Session, id: ObjectId, label: &str, change: impl F
     if made.positions.len() != old_body.len() {
         return Err(failed("the body pack's vertex count differs from the one this character was made with"));
     }
-    let now = rest_now(o);
+    let now = crate::base_cmds::rest_of(o);
     let rest: Vec<[f32; 3]> = made.positions.iter().zip(now.iter().zip(old_body.iter())).map(|(p, (r, b))| (Vec3::from(*p) + Vec3::from(*r) - Vec3::from(*b)).to_array()).collect();
     let rig = match o.rig.as_deref() {
         Some(old) if old.joints.len() == made.joints.len() => {
             let pose = old.pose.iter().zip(old.joints.iter().zip(&made.joints)).map(|(p, (was, now))| if *p == was.rest { now.rest } else { Xform { t: (Vec3::from(now.rest.t) + Vec3::from(p.t) - Vec3::from(was.rest.t)).to_array(), ..*p } }).collect();
             Rig { joints: made.joints.clone(), pose, rest: Arc::new(rest), ..old.clone() }
         }
-        _ => Rig { joints: made.joints.clone(), pose: made.joints.iter().map(|j| j.rest).collect(), skin: Arc::new(made.skin), skinning: Default::default(), rest: Arc::new(rest) },
+        _ => Rig { joints: made.joints.clone(), pose: made.joints.iter().map(|j| j.rest).collect(), skin: Arc::new(made.skin), skinning: Default::default(), rest: Arc::new(rest), corrective: Arc::default() },
     };
     let shown = if rig.posed() { crate::form3d::skinned(&rig, &o.mesh.indices) } else { rig.rest.as_ref().clone() };
     let character = Character { body: Arc::new(made.positions), ..next };
@@ -419,8 +471,10 @@ pub(crate) fn reshape(s: &mut Session, id: ObjectId, label: &str, change: impl F
     o.revision += 1;
     s.scene.active = Some(id);
     let step = Edit::Character { label: label.to_string(), object: id, character: old_character, rig: old_rig, positions };
-    let step = crate::eye_cmds::with_eyes(s, id, step, true);
+    let step = crate::eye_cmds::with_eyes(s, id, step, if face_only { crate::parts_cmds::Moved::Face } else { crate::parts_cmds::Moved::Body });
     s.history.push(step);
+    s.bodies.settled.remove(&id);
+    crate::base_cmds::remember(s);
     let o = s.scene.get(id).expect("checked");
     let c = o.character.as_deref().expect("set");
     Ok(json!({"object": summary(o), "sliders": slider_state(&t, c), "pins": c.pins, "fat": (c.fat * 1000.0).round() / 10.0, "fit": sh.fit, "height_cm": (made.height_m * 1000.0).round() / 10.0, "age_years": made.age_years.round(), "limited": made.limited}))
@@ -430,8 +484,8 @@ pub(crate) fn pack_schema() -> Value {
     json!({
         "type": "object",
         "properties": {
-            "action": {"type": "string", "enum": ["status", "download"], "default": "status", "description": "status says whether the pack is on this computer and where; download fetches it once through the engine service, checked against the SHA-256 the engine carries."},
-            "library": {"type": "string", "enum": ["bodies", "groom", "anatomy", "vision"], "default": "bodies", "description": "bodies: the form3d-bodies pack (144 MB) Characters are made from; groom: the form3d-groom library (100 KB) of 12 brow, 8 lash and 26 hairstyles; anatomy: the form3d-anatomy skull (620 KB, BodyParts3D, CC BY 4.0) facial tissue is built on; vision: the form3d-vision face models (1.5 MB, MediaPipe, Apache-2.0) photo fitting runs."}
+            "action": {"type": "string", "enum": ["status", "download", "remove", "list"], "default": "status", "description": "status says whether the pack is on this computer and where; download fetches it once through the engine service, checked against the SHA-256 the engine carries; remove deletes it from this computer (it can be downloaded again); list gives the status of every pack."},
+            "library": {"type": "string", "enum": PACKS.map(|p| p.0), "default": "bodies", "description": "basemeshes: Blender Studio's Human Base Meshes (57 MB, CC0), the default bodies and the base mesh library; groom: 24 hairstyles, 12 brow and 8 lash styles (100 KB); poses: Blender Studio's pose library (220 KB, CC-BY); bodies: the MHR and MPFB2 bodies the sliders shape (144 MB); gnm: Google's GNM Head (104 MB, Apache-2.0); ellie: Blender Studio's Ellie (166 MB, CC-BY); anatomy: the skull facial tissue is built on (620 KB, BodyParts3D, CC BY 4.0); vision: the face models photo fitting runs (1.5 MB, MediaPipe, Apache-2.0)."}
         },
         "required": [],
         "additionalProperties": false
@@ -444,6 +498,16 @@ pub(crate) fn pack(_: &mut Session, args: &Value) -> Result<Value, CommandError>
     let r = record_of(library)?;
     let action = args.get("action").and_then(Value::as_str).unwrap_or("status");
     let ready = installed(&r);
+    if action == "list" {
+        let packs: Vec<Value> = PACKS
+            .iter()
+            .filter_map(|p| record_of(p.0).ok().map(|r| json!({"library": p.0, "version": r["version"], "bytes": r["bytes"], "installed": installed(&r)})))
+            .collect();
+        return Ok(json!({"packs": packs}));
+    }
+    if action == "remove" {
+        return Err(CommandError::new("needs_service", "the engine service removes the packs; start formsculpt's service"));
+    }
     if action == "download" && !ready {
         return Err(CommandError::new("needs_service", format!("the engine service downloads the packs; start formsculpt's service, or run ./formsculpt packs {library}")));
     }
@@ -455,7 +519,7 @@ pub(crate) fn pack(_: &mut Session, args: &Value) -> Result<Value, CommandError>
         }));
     }
     if action != "status" && action != "download" {
-        return Err(bad("action is status or download"));
+        return Err(bad("action is status, download, remove or list"));
     }
     let bases: Vec<Value> = fsc_core::character::BASES.iter().map(|(b, f)| json!({"base": b, "file": f, "vertices": r["bodies"][*f]["vertices"], "licence": r["bodies"][*f]["licence"]})).collect();
     Ok(json!({
@@ -481,20 +545,87 @@ pub(crate) fn add_schema() -> Value {
     json!({
         "type": "object",
         "properties": {
-            "base": {"type": "string", "enum": fsc_core::character::BASES.iter().map(|(b, _)| *b).collect::<Vec<_>>(), "default": "mhr", "description": "mhr: the Momentum Human Rig (18,439 vertices, 127 joints, the default); mhr_lod0: its 73,639-vertex level; mpfb2: the MakeHuman base (13,380 vertices, 53 joints)."},
+            "base": {"type": "string", "enum": fsc_core::character::ALL_BASES, "default": fsc_core::character::ALL_BASES[0], "description": "female and male: Blender Studio's realistic bodies; female_stylized and male_stylized: its stylized ones; mhr: the Momentum Human Rig (18,439 vertices, 127 joints) and mhr_lod0 its 73,639-vertex level, shaped by body sliders with a full face rig; mpfb2: the MakeHuman base (13,380 vertices, 53 joints), with sliders; gnm: Google's GNM Head, a head with identity and expression controls; ellie: Blender Studio's Ellie, dressed. Each needs its data pack (character_pack)."},
             "name": {"type": "string", "maxLength": 120, "description": "The object's name; Character when omitted."},
-            "sliders": {"type": "object", "additionalProperties": {"type": "number"}, "description": "Slider values to start from, as shown (most -100 to 100 with 0 average, height in cm 145 to 210, age in years 18 to 90); list_body_controls names them. Unset sliders are at their default."}
+            "level": {"type": "integer", "minimum": 0, "maximum": 5, "description": "For female and male: the subdivision level to start at (a middle one when omitted; set_character_level changes it)."},
+            "finish": {"type": "boolean", "default": true, "description": "Give it eyes, a skin look, lips, brows, lashes, hair and, where the base has a mouth, teeth and a tongue. false adds the bare body."},
+            "hair": {"type": "string", "description": "The hairstyle it starts with, an id from list_groom_styles (kind hair); for ellie, short gives her short hair."},
+            "sliders": {"type": "object", "additionalProperties": {"type": "number"}, "description": "For mhr and mpfb2: slider values to start from, as shown (most -100 to 100 with 0 average, height in cm 145 to 210, age in years 18 to 90); list_body_controls names them. Unset sliders are at their default."}
         },
         "required": [],
         "additionalProperties": false
     })
 }
 
-/// Adds a Character: the body evaluated from the sliders, with its UVs, skeleton and skin weights, standing on the
-/// floor at the origin.
+/// Adds a Character on any base, standing on the floor at the origin, and unless told otherwise finishes it: eyes,
+/// skin, lips, mouth, brows, lashes and hair, as far as the base takes them and the hair library is here. One undo step.
 pub(crate) fn add(s: &mut Session, args: &Value) -> Result<Value, CommandError> {
     let started = fsc_core::time::Instant::now();
-    let base = args.get("base").and_then(Value::as_str).unwrap_or("mhr").to_string();
+    let base = args.get("base").and_then(Value::as_str).unwrap_or(fsc_core::character::ALL_BASES[0]).to_string();
+    let level = args.get("level").and_then(Value::as_u64).map(|l| l as u32);
+    let first = s.history.pushed();
+    let mut reply = if fsc_core::character::MESH_BASES.iter().any(|(b, _)| *b == base) {
+        let id = crate::base_cmds::add(s, &base, level, args)?;
+        json!({"object": {"id": id}})
+    } else if base == fsc_core::character::GNM {
+        json!({"object": {"id": crate::gnm_cmds::add(s, args)?}})
+    } else if base == fsc_core::character::ELLIE {
+        let id = crate::ellie_cmds::add(s, args)?;
+        return Ok(json!({"object": summary(s.scene.get(id).expect("just added")), "missing_packs": [], "ms": started.elapsed().as_millis()}));
+    } else {
+        add_body(s, &base, args)?
+    };
+    let id = reply["object"]["id"].as_u64().map(|i| i as ObjectId).ok_or_else(|| failed("the character was not added"))?;
+    let mut missing: Vec<&str> = Vec::new();
+    if args.get("finish").and_then(Value::as_bool).unwrap_or(true) {
+        if !have("groom") {
+            missing.push("groom");
+        }
+        if let Err(e) = finish(s, id, &base, args) {
+            // Take back the steps already done, so a refused hairstyle leaves nothing behind.
+            crate::pose_cmds::join(s, first, "Add Character");
+            let _ = s.history.undo(&mut s.scene);
+            return Err(e);
+        }
+    }
+    crate::pose_cmds::join(s, first, "Add Character");
+    s.scene.active = Some(id);
+    reply["object"] = summary(s.scene.get(id).expect("just added"));
+    reply["missing_packs"] = json!(missing);
+    reply["ms"] = json!(started.elapsed().as_millis());
+    Ok(reply)
+}
+
+/// The hairstyle and brows a base starts with.
+fn first_hair(base: &str) -> (&'static str, &'static str) {
+    match base {
+        "male" | "male_stylized" => ("side_part_taper", "straight"),
+        "female_stylized" => ("long_layers", "soft_arch"),
+        "mpfb2" => ("textured_crop", "natural"),
+        "gnm" => ("crew", "natural"),
+        _ => ("shoulder_straight", "soft_arch"),
+    }
+}
+
+fn finish(s: &mut Session, id: ObjectId, base: &str, args: &Value) -> Result<(), CommandError> {
+    crate::eye_cmds::add(s, &json!({"id": id}))?;
+    if !base.starts_with("female") && !base.starts_with("male") {
+        crate::parts_cmds::set_mouth(s, &json!({"id": id}))?;
+    }
+    let (hair, brows) = first_hair(base);
+    if have("groom") {
+        let style = args.get("hair").and_then(Value::as_str).unwrap_or(hair);
+        crate::parts_cmds::set_hairstyle(s, &json!({"id": id, "style": style}))?;
+        crate::parts_cmds::set_brows(s, &json!({"id": id, "style": brows}))?;
+        crate::parts_cmds::set_lashes(s, &json!({"id": id, "style": "natural"}))?;
+    }
+    crate::look_cmds::first_look(s, id)
+}
+
+/// Adds a body the sliders shape: evaluated from them, with its UVs, skeleton and skin weights.
+fn add_body(s: &mut Session, base: &str, args: &Value) -> Result<Value, CommandError> {
+    let started = fsc_core::time::Instant::now();
+    let base = base.to_string();
     let m = model(s, &base)?;
     let t = table(s)?;
     let mut sliders = BTreeMap::new();
@@ -713,7 +844,7 @@ fn region_arg(v: Option<&Value>, default: f32) -> Result<[f32; 4], CommandError>
     }
 }
 
-/// Mixes other Characters' bodies into this one by region (the three corners of the window's radial pad are the
+/// Mixes other Characters' bodies into this one by region (the three corners of the window's triangle pad are the
 /// character and two donors). One undo step.
 pub(crate) fn blend(s: &mut Session, args: &Value) -> Result<Value, CommandError> {
     let id = target(s, args)?;
@@ -785,11 +916,14 @@ pub(crate) fn get(s: &mut Session, args: &Value) -> Result<Value, CommandError> 
     let o = s.scene.get(id).expect("checked");
     let c = o.character.as_deref().ok_or_else(|| CommandError::new("no_character", format!("object {id} is not a Character")))?.clone();
     let fits = o.character_fits();
-    let t = table(s).ok();
+    let t = if c.has_sliders() { table(s).ok() } else { None };
+    let kinds = crate::pose_cmds::kinds(&c.base);
     let blend: Vec<Value> = c.blend.iter().map(|d| json!({"name": d.name, "weights": {"head": d.weights[0], "torso": d.weights[1], "arms": d.weights[2], "legs": d.weights[3]}})).collect();
     let own = c.blend_self;
     Ok(json!({
-        "id": id, "base": c.base, "file": c.file(), "fits": fits, "stored": c.sliders, "sliders": t.map(|t| slider_state(&t, &c)),
+        "id": id, "base": c.base, "file": c.file(), "fits": fits, "has_sliders": c.has_sliders(), "has_mouth": c.has_sliders() || c.base == fsc_core::character::GNM,
+        "level": c.level, "levels": crate::base_cmds::levels(s, &c), "pose": crate::pose_cmds::state(&c), "pose_kinds": kinds,
+        "gnm": crate::gnm_cmds::state(s, &c), "ellie": crate::ellie_cmds::info(s, &c), "face_box": face_box(s, &c), "stored": c.sliders, "sliders": t.map(|t| slider_state(&t, &c)),
         "pins": c.pins, "fat": (c.fat * 1000.0).round() / 10.0,
         "layers": serde_json::from_str::<Value>(&c.layers).unwrap_or(Value::Null),
         "face": serde_json::from_str::<Value>(&c.face).unwrap_or(Value::Null),
@@ -798,6 +932,23 @@ pub(crate) fn get(s: &mut Session, args: &Value) -> Result<Value, CommandError> 
         "look": crate::look_cmds::state(&c),
         "blend": if blend.is_empty() { Value::Null } else { json!({"self": {"head": own[0], "torso": own[1], "arms": own[2], "legs": own[3]}, "donors": blend}) }
     }))
+}
+
+/// The box round a character's head and shoulders, for a view to frame: Ellie's head, or a head's size about the eyes.
+fn face_box(s: &Session, c: &Character) -> Value {
+    let bounds = |id: &ObjectId| s.scene.get(*id).map(|o| o.mesh.bounds());
+    if let Some(b) = crate::ellie_cmds::head_of(c).as_ref().and_then(bounds) {
+        return json!({"min": b.min.to_array(), "max": b.max.to_array()});
+    }
+    let eyes: Vec<fsc_core::Aabb> = crate::eye_cmds::objects_of(c).iter().filter_map(bounds).collect();
+    let [l, r] = eyes.as_slice() else { return Value::Null };
+    let (a, b) = ((l.min + l.max) * 0.5, (r.min + r.max) * 0.5);
+    let span = a.distance(b);
+    // Measured in eyes, a stylized head is smaller, and the same box would reach far down the body.
+    let (down, size) = if c.base.ends_with("_stylized") { (-0.15, 0.68) } else { (0.35, 0.92) };
+    let middle = (a + b) * 0.5 - Vec3::Y * down * span;
+    let half = Vec3::new(1.3, 1.9, 1.0) * size * span;
+    json!({"min": (middle - half).to_array(), "max": (middle + half).to_array()})
 }
 
 pub(crate) fn detach(s: &mut Session, args: &Value) -> Result<Value, CommandError> {
@@ -814,8 +965,9 @@ pub(crate) fn detach(s: &mut Session, args: &Value) -> Result<Value, CommandErro
 /// make the same body from its own copy of the pack. Null for any other object.
 pub(crate) fn gof_entry(s: &mut Session, id: ObjectId) -> Value {
     let Some(c) = s.scene.get(id).and_then(|o| o.character.as_deref().cloned()) else { return Value::Null };
-    let r = record();
-    let sliders = table(s).map(|t| slider_state(&t, &c)).unwrap_or(Value::Null);
+    let library = if c.mesh_base().is_some() { "basemeshes" } else if c.has_sliders() { "bodies" } else { c.base.as_str() };
+    let r = record_of(library).unwrap_or(Value::Null);
+    let sliders = if c.has_sliders() { table(s).map(|t| slider_state(&t, &c)).unwrap_or(Value::Null) } else { Value::Null };
     let look = crate::look_cmds::record(s, id).ok().and_then(|r| serde_json::from_str::<Value>(&r.to_json()).ok()).unwrap_or(Value::Null);
     json!({"base": c.base, "file": c.file(), "pack": {"library": r["library"], "version": r["version"]}, "sliders": sliders, "stored": c.sliders, "look": look})
 }

@@ -140,7 +140,7 @@ dependencies = [
 
 [[package]]
 name = "form3d-export"
-version = "0.14.0"
+version = "0.16.0"
 dependencies = [
  "frg-body",
  "frg-core",
@@ -173,8 +173,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "frg-basemesh"
+version = "0.17.0"
+dependencies = [
+ "frg-core",
+ "frg-pose",
+ "frg-rig",
+ "glam 0.34.1",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "frg-body"
-version = "0.5.0"
+version = "0.17.0"
 dependencies = [
  "frg-core",
  "frg-drive",
@@ -193,7 +205,7 @@ dependencies = [
 
 [[package]]
 name = "frg-dna"
-version = "0.12.0"
+version = "0.15.0"
 dependencies = [
  "glam 0.34.1",
 ]
@@ -222,7 +234,7 @@ dependencies = [
 
 [[package]]
 name = "frg-facesolve"
-version = "0.8.0"
+version = "0.17.0"
 dependencies = [
  "frg-body",
  "frg-core",
@@ -233,8 +245,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "frg-gnm"
+version = "0.17.0"
+dependencies = [
+ "frg-body",
+ "frg-face",
+ "frg-facesolve",
+ "frg-mouth",
+ "glam 0.34.1",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "frg-groom"
-version = "0.10.0"
+version = "0.16.0"
 dependencies = [
  "frg-body",
  "frg-facesolve",
@@ -245,7 +270,7 @@ dependencies = [
 
 [[package]]
 name = "frg-hairsim"
-version = "0.10.0"
+version = "0.17.1"
 dependencies = [
  "frg-groom",
  "glam 0.34.1",
@@ -254,7 +279,7 @@ dependencies = [
 
 [[package]]
 name = "frg-layers"
-version = "0.6.0"
+version = "0.15.0"
 dependencies = [
  "frg-body",
  "glam 0.34.1",
@@ -264,7 +289,7 @@ dependencies = [
 
 [[package]]
 name = "frg-look"
-version = "0.11.0"
+version = "0.16.0"
 dependencies = [
  "glam 0.34.1",
  "serde",
@@ -273,7 +298,7 @@ dependencies = [
 
 [[package]]
 name = "frg-measure"
-version = "0.5.0"
+version = "0.17.1"
 dependencies = [
  "frg-body",
  "glam 0.34.1",
@@ -283,7 +308,7 @@ dependencies = [
 
 [[package]]
 name = "frg-motion"
-version = "0.13.0"
+version = "0.17.2"
 dependencies = [
  "frg-pose",
  "glam 0.34.1",
@@ -291,7 +316,7 @@ dependencies = [
 
 [[package]]
 name = "frg-mouth"
-version = "0.9.0"
+version = "0.16.0"
 dependencies = [
  "frg-body",
  "frg-facesolve",
@@ -302,23 +327,33 @@ dependencies = [
 
 [[package]]
 name = "frg-photofit"
-version = "0.12.0"
+version = "0.17.0"
 dependencies = [
  "frg-body",
  "frg-facesolve",
+ "frg-gnm",
  "frg-mouth",
  "glam 0.34.1",
  "serde",
+ "serde_json",
 ]
 
 [[package]]
 name = "frg-pose"
-version = "0.7.0"
+version = "0.17.0"
 dependencies = [
  "frg-body",
  "glam 0.34.1",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "frg-rig"
+version = "0.17.1"
+dependencies = [
+ "frg-core",
+ "glam 0.34.1",
 ]
 
 [[package]]
@@ -332,7 +367,7 @@ dependencies = [
 
 [[package]]
 name = "frg-tissue"
-version = "0.12.0"
+version = "0.15.0"
 dependencies = [
  "frg-body",
  "frg-facesolve",
@@ -343,7 +378,7 @@ dependencies = [
 
 [[package]]
 name = "frg-toon"
-version = "0.11.0"
+version = "0.16.0"
 dependencies = [
  "glam 0.34.1",
  "serde",
@@ -362,16 +397,18 @@ dependencies = [
 
 [[package]]
 name = "fsc-commands"
-version = "1.55.1"
+version = "1.57.2"
 dependencies = [
  "base64",
  "form3d-export",
+ "frg-basemesh",
  "frg-body",
  "frg-core",
  "frg-dna",
  "frg-drive",
  "frg-face",
  "frg-facesolve",
+ "frg-gnm",
  "frg-groom",
  "frg-hairsim",
  "frg-layers",
@@ -379,6 +416,7 @@ dependencies = [
  "frg-measure",
  "frg-mouth",
  "frg-photofit",
+ "frg-pose",
  "frg-skin",
  "frg-tissue",
  "frg-toon",
@@ -395,7 +433,7 @@ dependencies = [
 
 [[package]]
 name = "fsc-core"
-version = "1.55.1"
+version = "1.57.2"
 dependencies = [
  "glam 0.34.1",
  "rayon",
@@ -403,7 +441,7 @@ dependencies = [
 
 [[package]]
 name = "fsc-io"
-version = "1.55.1"
+version = "1.57.2"
 dependencies = [
  "base64",
  "fsc-core",
@@ -416,7 +454,7 @@ dependencies = [
 
 [[package]]
 name = "fsc-paint"
-version = "1.55.1"
+version = "1.57.2"
 dependencies = [
  "fsc-core",
  "glam 0.34.1",
@@ -426,7 +464,7 @@ dependencies = [
 
 [[package]]
 name = "fsc-py"
-version = "1.55.1"
+version = "1.57.2"
 dependencies = [
  "fsc-commands",
  "fsc-core",
@@ -437,7 +475,7 @@ dependencies = [
 
 [[package]]
 name = "fsc-sculpt"
-version = "1.55.1"
+version = "1.57.2"
 dependencies = [
  "fsc-core",
  "fsc-topo",
@@ -446,7 +484,7 @@ dependencies = [
 
 [[package]]
 name = "fsc-topo"
-version = "1.55.1"
+version = "1.57.2"
 dependencies = [
  "boolmesh",
  "fsc-core",
@@ -456,7 +494,7 @@ dependencies = [
 
 [[package]]
 name = "fsc-wasm"
-version = "1.55.1"
+version = "1.57.2"
 dependencies = [
  "fsc-commands",
  "fsc-core",

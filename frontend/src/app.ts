@@ -85,6 +85,7 @@ interface HistoryReply {
 interface Shell {
   engineDot: HTMLElement;
   engineText: HTMLElement;
+  strokeNote: HTMLElement;
   engineVersion: HTMLElement;
   canvas: HTMLCanvasElement;
   addButtons: HTMLButtonElement[];
@@ -1763,7 +1764,10 @@ function buildShell(root: HTMLElement): Shell {
   const engineDot = el('i', 'dot');
   const engineText = el('span', '', 'connecting');
   state.append(engineDot, engineText);
-  status.append(state);
+  // What the last stroke has to say, beside the service state: the panel's own note may be scrolled out of view.
+  const strokeNote = el('span', 'stroke-note', '');
+  strokeNote.setAttribute('role', 'status');
+  status.append(state, strokeNote);
 
   root.append(bar, rail, stage, panel, status);
   if (document.documentElement.classList.contains('has-overlay-titlebar')) {
@@ -1878,7 +1882,7 @@ function buildShell(root: HTMLElement): Shell {
   primApply.dataset.cmd = 'add.apply_primitive';
   clearRail.dataset.cmd = 'view.clear_rail';
   layout.attachRail(rail, (text) => setText(message, text));
-  return { engineDot, engineText, engineVersion, canvas, addButtons, objectList, statVerts, statTris, statLevel, statRenderer, statFrame, message, brushButtons, radius, strength, paintStrength, sculptStrength, focalShift, invert, symX, symY, symZ, symLocal, radial, symLine, surfaceCursor, brushReach, mirrorCursors, actionButtons, dyntopo, dyntopoMode, dyntopoMethod, dyntopoProtect, detail, detailMode, topoButtons, resolution, quadTarget, decimatePaint, decimateGroups, decimateUvs, fieldHardAngle, fieldDensity, remeshGuide, fingerSmooths, oneTapMask, oneTapHide, threeVertical, threeHorizontal, wireframe, xray, wireScope, dimOthers, statsOverlay, statsReadout, flyBadge, tablet, thicken, voxelSharp, toolSwap, toolbars, gizmoPivot, gizmoMode, gizmoPin, pivotView, moveFields, turnFields, scaleFields, applyTransform, resetTransform, pickPivot, angleSnap, moveSnap, zmodelAction, zmodelAt, zmodelCrease, zmodelAmount, zmodelHover, zmodelCreases, retopoWire, patchKind, patchSize, patchColumns, patchRows, paintColor, paintRough, paintMetal, paintOpacityCh, paintEmissive, paintMaterial, paintTexture, materialPreset, shading, paintButtons, bakeSize, fileButtons, fileInput, exportFormat, fileScale, fileUp, exportTriangles, importMerge, gofTarget, realSize, realAxis, renderSize, nodemode, objectButtons, deformAxis, deformAngle, layerSelect, layerStrength, layerShape, layerPaint, layerMask, layerOffset, layerMaskedOnly, layerExtractMode, layerButtons, skeleton, lathe, tubeRadius, buildButtons, tubeLine, lazy, fov, viewButtons, historyList, historyMemory, historyReplay, replayRate, cameraPerStep, maxSteps, maxMemory, showGroups, uvChecker, trackball, insertKind, insertSize, arrayCount, layerHeight, spacing, evenDeposit, brushOffset, strokeJitter, snapRadius, constantRadius, sharedRadius, frontFacing, connectedOnly, sameGroup, keepSharp, accumulate, areaSample, depthMask, alphaStretch, alphaRotation, alphaTile, alphaMid, alphaInvert, toolPreset, presetButtons, brushRing, selectShape, selectAction, selectFlip, pathWidth, extractMode, arrayScaleEnd, arrayJitter, arraySeed, repeatStep, repeatResult, scatterCount, repeatList, reference, referenceInput, referenceOpacity, folderName, alpha, alphaAngle, strokeMode, alphaInput, alphaLoad, matcapInput, shadeActive, smoothPick, uvSeams, uvView, uvImage, uvEmpty, uvButtons, uvTile, uvPathLine, uvPinMarks, uvTileGrid, uvAllTiles, layout, panelLeft, uiSize, themePick, translucent, menubar, falloff, falloffCurve, falloffLine, falloffDots, pressureGamma, pressureStrength, pressureSize, curveButtons, curveInterp, curveClosed, curveRound, radiusMode, radiusEnd, pointRadius, pointTwist, curveOffset, curveGrid, curveChain, setPick, curveIntensity, curveLive, snakeTaper, tubeProfile, profileEditor, profileLine, profileDots, profileButtons, tubeCap, tubeHole, tubeSpiral, pathButtons, backdropMode, backdropTop, backdropBottom, backdropMid, backdropVignette, floorGrid, curveLine, curveHandles, rigBones, rigDots, rigPicked, rigJoint, rigSkinning, rigWeightMode, rigSkeleton, rigHeat, rigAxis, rigAngle, rigPose, character, paintLayer, paintBlend, paintOpacity, paintVisible, paintLayerButtons, envSelect, envRotate, exposure, fixedLights, tone, toneContrast, toneSaturation, toneTemperature, envBackground, envBlur, envInput, envLoad, postSsao, postSsr, postGi, postGiStrength, postBloom, postDof, postVignette, postGrain, gizmoAxes, gizmoUniform, latticeLines, latticePoints, primSize, primDetail, primHeight, primApply, noisePattern, noiseSize, noiseHeight, noiseOctaves, noiseGain, noiseStretch, keyAzimuth, keyElevation, keyIntensity, keyColor, keyFollows, lightKelvin, lightKind, lightDistance, lightCone, lightSoftness, shadows, groundShadow, lightPick, lightAdd, lightRemove, projectOpacity, projectInput, spotlightMode, spotlightApply, spotlightDepth, spotlightOpacity, spotlightFlip, spotlightInput, referencePlace, pluginPick, pluginParams, subsurface, transmission, pluginButtons, arrayLinked, vdmPick, textInput, fuseBlend, liveBoolean, materialType, objectSmooth, smoothShading, materialOpacity, zbrush };
+  return { engineDot, engineText, strokeNote, engineVersion, canvas, addButtons, objectList, statVerts, statTris, statLevel, statRenderer, statFrame, message, brushButtons, radius, strength, paintStrength, sculptStrength, focalShift, invert, symX, symY, symZ, symLocal, radial, symLine, surfaceCursor, brushReach, mirrorCursors, actionButtons, dyntopo, dyntopoMode, dyntopoMethod, dyntopoProtect, detail, detailMode, topoButtons, resolution, quadTarget, decimatePaint, decimateGroups, decimateUvs, fieldHardAngle, fieldDensity, remeshGuide, fingerSmooths, oneTapMask, oneTapHide, threeVertical, threeHorizontal, wireframe, xray, wireScope, dimOthers, statsOverlay, statsReadout, flyBadge, tablet, thicken, voxelSharp, toolSwap, toolbars, gizmoPivot, gizmoMode, gizmoPin, pivotView, moveFields, turnFields, scaleFields, applyTransform, resetTransform, pickPivot, angleSnap, moveSnap, zmodelAction, zmodelAt, zmodelCrease, zmodelAmount, zmodelHover, zmodelCreases, retopoWire, patchKind, patchSize, patchColumns, patchRows, paintColor, paintRough, paintMetal, paintOpacityCh, paintEmissive, paintMaterial, paintTexture, materialPreset, shading, paintButtons, bakeSize, fileButtons, fileInput, exportFormat, fileScale, fileUp, exportTriangles, importMerge, gofTarget, realSize, realAxis, renderSize, nodemode, objectButtons, deformAxis, deformAngle, layerSelect, layerStrength, layerShape, layerPaint, layerMask, layerOffset, layerMaskedOnly, layerExtractMode, layerButtons, skeleton, lathe, tubeRadius, buildButtons, tubeLine, lazy, fov, viewButtons, historyList, historyMemory, historyReplay, replayRate, cameraPerStep, maxSteps, maxMemory, showGroups, uvChecker, trackball, insertKind, insertSize, arrayCount, layerHeight, spacing, evenDeposit, brushOffset, strokeJitter, snapRadius, constantRadius, sharedRadius, frontFacing, connectedOnly, sameGroup, keepSharp, accumulate, areaSample, depthMask, alphaStretch, alphaRotation, alphaTile, alphaMid, alphaInvert, toolPreset, presetButtons, brushRing, selectShape, selectAction, selectFlip, pathWidth, extractMode, arrayScaleEnd, arrayJitter, arraySeed, repeatStep, repeatResult, scatterCount, repeatList, reference, referenceInput, referenceOpacity, folderName, alpha, alphaAngle, strokeMode, alphaInput, alphaLoad, matcapInput, shadeActive, smoothPick, uvSeams, uvView, uvImage, uvEmpty, uvButtons, uvTile, uvPathLine, uvPinMarks, uvTileGrid, uvAllTiles, layout, panelLeft, uiSize, themePick, translucent, menubar, falloff, falloffCurve, falloffLine, falloffDots, pressureGamma, pressureStrength, pressureSize, curveButtons, curveInterp, curveClosed, curveRound, radiusMode, radiusEnd, pointRadius, pointTwist, curveOffset, curveGrid, curveChain, setPick, curveIntensity, curveLive, snakeTaper, tubeProfile, profileEditor, profileLine, profileDots, profileButtons, tubeCap, tubeHole, tubeSpiral, pathButtons, backdropMode, backdropTop, backdropBottom, backdropMid, backdropVignette, floorGrid, curveLine, curveHandles, rigBones, rigDots, rigPicked, rigJoint, rigSkinning, rigWeightMode, rigSkeleton, rigHeat, rigAxis, rigAngle, rigPose, character, paintLayer, paintBlend, paintOpacity, paintVisible, paintLayerButtons, envSelect, envRotate, exposure, fixedLights, tone, toneContrast, toneSaturation, toneTemperature, envBackground, envBlur, envInput, envLoad, postSsao, postSsr, postGi, postGiStrength, postBloom, postDof, postVignette, postGrain, gizmoAxes, gizmoUniform, latticeLines, latticePoints, primSize, primDetail, primHeight, primApply, noisePattern, noiseSize, noiseHeight, noiseOctaves, noiseGain, noiseStretch, keyAzimuth, keyElevation, keyIntensity, keyColor, keyFollows, lightKelvin, lightKind, lightDistance, lightCone, lightSoftness, shadows, groundShadow, lightPick, lightAdd, lightRemove, projectOpacity, projectInput, spotlightMode, spotlightApply, spotlightDepth, spotlightOpacity, spotlightFlip, spotlightInput, referencePlace, pluginPick, pluginParams, subsurface, transmission, pluginButtons, arrayLinked, vdmPick, textInput, fuseBlend, liveBoolean, materialType, objectSmooth, smoothShading, materialOpacity, zbrush };
 }
 
 class SceneView {
@@ -2154,7 +2158,11 @@ class SceneView {
       // Under the preview the revision stays behind, so the refresh fetches the smoothed result; after a topology
       // stroke too, since the engine renumbers the mesh when the stroke ends.
       // A weight stroke moves a posed mesh through the rig, so its new positions are fetched.
-      if (r && !this.smoothPreview && !r.topology && !r.weights) this.viewport.renderer.setRevision(r.id, r.revision);
+      // So does a GNM head held back to adult proportions.
+      const held = r?.held !== undefined && r.held !== null;
+      if (r && !this.smoothPreview && !r.topology && !r.weights && !held) this.viewport.renderer.setRevision(r.id, r.revision);
+      if (held) this.note(t('Held to adult proportions'));
+      setText(this.shell.strokeNote, held ? t('Held to adult proportions') : '');
       if (r?.no_active_layer) this.note(t('Layer reset needs an active sculpt layer'));
       void this.refresh();
     };
@@ -2176,7 +2184,12 @@ class SceneView {
       this.drawSkeleton();
       this.viewport.invalidate();
     });
-    shell.character.attach({ run: (name, args) => this.run(name, args), note: (text) => this.note(text), active: () => this.activeObject(), projector: () => this.projector(), save: (blob, name) => saveBlob(blob, name), objects: () => this.scene.objects, ray: (x, y) => this.viewport.rayAtClient(x, y) });
+    const runCharacter = (name: string, args: Record<string, unknown>): Promise<void> => {
+      // A new character is met face to face, without its skeleton drawn across the face; Show skeleton brings it back.
+      if (name === 'add_character') shell.rigSkeleton.checked = false;
+      return this.run(name, args);
+    };
+    shell.character.attach({ run: runCharacter, preview: (name, args) => this.preview(name, args), frame: (box) => (box ? this.viewport.frameBounds(box.min, box.max) : this.frameActive()), refresh: () => this.refresh(), note: (text) => this.note(text), active: () => this.activeObject(), projector: () => this.projector(), save: (blob, name) => saveBlob(blob, name), objects: () => this.scene.objects, ray: (x, y) => this.viewport.rayAtClient(x, y) });
     // With Edit face on, a press on a face marker (or a Ctrl-press on the head) is the Character section's.
     shell.canvas.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || !shell.character.pointerDown(e)) return;
@@ -5031,6 +5044,14 @@ class SceneView {
     this.checkerFor = '';
     this.textureShown.clear();
     void this.syncChecker();
+    for (const o of this.scene.objects) {
+      if (!o.visible || !o.uvs || (o.texture_size ?? null) === null || o.id === this.scene.active) continue;
+      void this.fetchSkin(o).then((skin) => {
+        if (!skin || !r.has(o.id, o.revision)) return;
+        this.showSkin(o, skin, false);
+        this.viewport.invalidate();
+      });
+    }
   }
 
   private async loadCatalogue(): Promise<void> {
@@ -6039,7 +6060,8 @@ class SceneView {
     if (textured && o) void this.syncTexture(o.id);
     if (want === this.checkerFor) return;
     const [oldId] = this.checkerFor.split(':');
-    if (oldId) this.viewport.renderer.setChecker(Number(oldId), null);
+    // An object with a texture of its own keeps its UV copy when the checker moves on.
+    if (oldId && !this.scene.objects.some((x) => x.id === Number(oldId) && x.uvs && (x.texture_size ?? null) !== null)) this.viewport.renderer.setChecker(Number(oldId), null);
     this.checkerFor = want;
     if (!want || !o) {
       if (this.shell.uvChecker.checked && o && !o.uvs) this.note(t('No UVs yet; Unwrap to make them'));
@@ -6059,7 +6081,16 @@ class SceneView {
   /** The texture revision last drawn, by object; refetched (at most 1024 px) when the engine's revision moves on. */
   private textureShown = new Map<number, number>();
 
-  /** An object's UV copy and, when it has a texture, its pictures, fetched before its new mesh is shown. */
+  /** Shows an object's UV copy and, unless the renderer still holds this revision of it, its texture. */
+  private showSkin(o: ObjectSummary, skin: { uvs: Float32Array; color?: HTMLImageElement; mr?: HTMLImageElement; revision: number }, checked: boolean): void {
+    const r = this.viewport.renderer;
+    if (!r.setChecker(o.id, skin.uvs)) return;
+    if (checked) this.checkerFor = `${o.id}:${o.revision}`;
+    if (skin.color && r.setPaintTexture(o.id, skin.color, skin.mr)) this.textureShown.set(o.id, skin.revision);
+  }
+
+  /** An object's UV copy and, when it has a texture the renderer does not hold yet, its pictures, fetched before its
+   * new mesh is shown: an object that only moved (an eye turning) sends its UVs alone. */
   private async fetchSkin(o: ObjectSummary): Promise<{ uvs: Float32Array; color?: HTMLImageElement; mr?: HTMLImageElement; revision: number } | null> {
     const reply = await dispatch<{ uvs: string }>('get_uvs', { id: o.id });
     if (!reply.ok) return null;
@@ -6068,6 +6099,8 @@ class SceneView {
     for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
     const uvs = new Float32Array(bytes.buffer);
     if ((o.texture_size ?? null) === null) return { uvs, revision: 0 };
+    const shown = this.textureShown.get(o.id);
+    if (shown !== undefined && shown === o.texture_revision && this.viewport.renderer.hasPaintTexture(o.id)) return { uvs, revision: shown };
     try {
       const picture = async (png: string): Promise<HTMLImageElement> => {
         const img = new Image();
@@ -6301,21 +6334,38 @@ class SceneView {
     setText(s.historyMemory, `${t('Memory')}: ${formatBytes(total)}${cap} · ${t('Steps')}: ${h.steps.length} / ${h.max_steps}`);
   }
 
+  /** Gives the renderer an object's material; before its mesh, so no frame draws it in another's colours. Returns
+   * whether the drawing changes. */
+  private style(o: ObjectSummary): boolean {
+    const m = o.material;
+    const changed = this.viewport.renderer.setMaterial(o.id, m ? { subsurface: m.subsurface, subsurfaceColor: m.subsurface_color, subsurfaceRadius: m.subsurface_radius, transmission: m.transmission, ior: m.ior, blend: m.blend ?? 'opaque', opacity: m.opacity ?? 1, linear: m.linear ?? false, strands: m.strands ?? 0 } : null);
+    return this.viewport.renderer.setSmooth(o.id, m?.smooth_shading ?? 'auto') || changed;
+  }
+
   private async apply(next: SceneSummary): Promise<void> {
     // Under Live boolean its two objects are drawn as their result (renderer id 0) instead of themselves.
     const replaced = this.live ? [this.live.a, this.live.b] : [];
+    // A character and its parts are shown together once all are here, never a body still without its head's parts.
+    const people = new Set(next.objects.filter((o) => o.character).map((o) => o.id));
+    const together: (() => void)[] = [];
     for (const o of next.objects) {
       if (o.visible && !replaced.includes(o.id) && !this.viewport.renderer.has(o.id, o.revision)) {
         const mesh = await fetchMesh(o.id, this.smoothPreview);
-        // An object drawn with its UV copy gets the copy and texture of the new revision in the same frame as the mesh.
-        const skin = mesh && o.uvs && this.checkerFor.startsWith(`${o.id}:`) ? await this.fetchSkin(o) : null;
-        if (mesh) this.viewport.setMesh(mesh);
-        if (skin && this.viewport.renderer.setChecker(o.id, skin.uvs)) {
-          this.checkerFor = `${o.id}:${o.revision}`;
-          if (skin.color && this.viewport.renderer.setPaintTexture(o.id, skin.color, skin.mr)) this.textureShown.set(o.id, skin.revision);
-        }
+        // An object drawn with its UV copy (the checker's, or any object with a texture of its own) gets the copy and
+        // texture of the new revision in the same frame as the mesh.
+        const checked = this.checkerFor.startsWith(`${o.id}:`);
+        const skin = mesh && o.uvs && (checked || (o.texture_size ?? null) !== null) ? await this.fetchSkin(o) : null;
+        const show = (): void => {
+          this.style(o);
+          if (mesh) this.viewport.setMesh(mesh);
+          if (mesh && (o.texture_size ?? null) === null) this.viewport.renderer.setPaintTexture(o.id, null);
+          if (skin) this.showSkin(o, skin, checked);
+        };
+        if (people.has(o.id) || people.has(o.parent ?? 0)) together.push(show);
+        else show();
       }
     }
+    together.forEach((show) => show());
     const keep = new Set(next.objects.filter((o) => o.visible && !replaced.includes(o.id)).map((o) => o.id));
     if (this.live && (await this.updateLive(next))) keep.add(0);
     if (await this.updateTriplanar(next)) keep.add(TRIPLANAR_PREVIEW);
@@ -6335,11 +6385,7 @@ class SceneView {
     this.patchPaintLayers(active);
     this.patchPrimitive(active);
     let restyled = false;
-    for (const o of next.objects) {
-      const m = o.material;
-      restyled = this.viewport.renderer.setMaterial(o.id, m ? { subsurface: m.subsurface, subsurfaceColor: m.subsurface_color, subsurfaceRadius: m.subsurface_radius, transmission: m.transmission, ior: m.ior, blend: m.blend ?? 'opaque', opacity: m.opacity ?? 1 } : null) || restyled;
-      restyled = this.viewport.renderer.setSmooth(o.id, m?.smooth_shading ?? 'auto') || restyled;
-    }
+    for (const o of next.objects) restyled = this.style(o) || restyled;
     if (active?.material) {
       const m = active.material;
       if (document.activeElement !== this.shell.objectSmooth) this.shell.objectSmooth.value = m.smooth_shading ?? 'auto';
@@ -6472,7 +6518,14 @@ class SceneView {
       // Larger pictures take fewer samples (the denoiser cleans them), so 4K stays near a minute rather than five.
       const [w, h] = this.shell.renderSize.value.split('x').map(Number);
       const samples = w * h > 4_000_000 ? 16 : w * h > 1_500_000 ? 32 : 64;
-      void this.download(`/api/engine/view?render=path&samples=${samples}&bounces=4&width=${w}&height=${h}&shading=${shading}&denoise=true`, `render-${w}x${h}.png`);
+      // The render looks from the window's own camera: its direction, target, distance and field of view.
+      const cam = this.viewport.camera;
+      const eye = cam.eye();
+      const d = [eye[0] - cam.target[0], eye[1] - cam.target[1], eye[2] - cam.target[2]];
+      const yaw = (Math.atan2(d[0], d[2]) * 180) / Math.PI;
+      const pitch = (Math.asin(Math.max(-1, Math.min(1, d[1] / Math.max(Math.hypot(d[0], d[1], d[2]), 1e-9)))) * 180) / Math.PI;
+      const view = `yaw=${yaw.toFixed(3)}&pitch=${pitch.toFixed(3)}&target=${cam.target.map((x) => x.toPrecision(7)).join(',')}&distance=${cam.distance.toPrecision(7)}&fov_deg=${((cam.fov * 180) / Math.PI).toFixed(2)}`;
+      void this.download(`/api/engine/view?render=path&samples=${samples}&bounces=4&width=${w}&height=${h}&shading=${shading}&denoise=true&${view}`, `render-${w}x${h}.png`);
       this.note(t('Path rendering {samples} samples per pixel at {size}; the picture downloads when it is done').replace('{samples}', String(samples)).replace('{size}', `${w} x ${h}`));
       return;
     }
@@ -6709,6 +6762,7 @@ class SceneView {
   private forgetScene(): void {
     homeSceneReplaced();
     sceneSettled();
+    this.textureShown.clear();
     this.locked.clear();
     this.previous = null;
     this.groupPick = null;
@@ -7146,6 +7200,23 @@ class SceneView {
     await this.refresh();
   }
 
+  /** A command that moves meshes for a moment with no undo step: dispatched, then only the scene's meshes are drawn
+   * again, in the refresh queue; the panels, history and lists follow at the next full refresh. */
+  private async preview(name: string, args: Record<string, unknown>): Promise<void> {
+    const reply = await dispatch<unknown>(name, args);
+    if (!reply.ok) {
+      this.note(reply.error.message);
+      return;
+    }
+    const turn = this.refreshQueue.then(async () => {
+      const scene = await dispatch<SceneSummary>('get_scene');
+      if (scene.ok) await this.apply(scene.result);
+    });
+    this.refreshQueue = turn.catch(() => undefined);
+    await turn;
+    await this.viewport.drawn();
+  }
+
   /** Retopology corners placed so far, and the retopology object the next quads go into. */
   private retopoPoints: Vec3[] = [];
   private retopoInto: number | null = null;
@@ -7564,7 +7635,14 @@ class SceneView {
 
   private frameActive(): void {
     const o = this.scene.objects.find((x) => x.id === this.scene.active);
-    if (o) this.viewport.frameBounds(o.bounds.min, o.bounds.max);
+    if (!o) return;
+    const [min, max]: [Vec3, Vec3] = [[...o.bounds.min], [...o.bounds.max]];
+    // A character is its parts too: Ellie's head is one of them.
+    if (o.character) for (const p of this.scene.objects.filter((x) => x.parent === o.id && x.visible)) for (let c = 0; c < 3; c++) {
+      min[c] = Math.min(min[c], p.bounds.min[c]);
+      max[c] = Math.max(max[c], p.bounds.max[c]);
+    }
+    this.viewport.frameBounds(min, max);
   }
 
   /** The home view (the opening turn and tilt) framing every shown object, as Nomad's nav cube home icon does. */
