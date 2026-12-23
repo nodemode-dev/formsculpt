@@ -1,4 +1,3 @@
-import { Dialog } from './dialog';
 import { fromHtml, patchList, q, setDisabled, setHidden, setText } from './dom';
 import { t } from './i18n';
 
@@ -30,7 +29,7 @@ const told = (s: ProviderState): ProviderState => {
   return s;
 };
 
-export const loadProviders = (): Promise<ProviderState> => send<ProviderState>('/api/providers');
+export const loadProviders = (settings = false): Promise<ProviderState> => send<ProviderState>(settings ? '/api/providers?settings=true' : '/api/providers');
 export const saveProviders = async (patch: { providers?: ProviderState['providers']; assistant?: { enabled: boolean } }): Promise<ProviderState> => told(await send<ProviderState>('/api/providers', 'PUT', patch));
 export const setProviderKey = async (id: string, key: string): Promise<ProviderState> => told(await send<ProviderState>('/api/providers/key', 'POST', { id, key }));
 export const providerModels = async (id: string): Promise<string[]> => (await send<{ models: Array<{ id: string }> }>(`/api/providers/models?id=${encodeURIComponent(id)}`)).models.map((m) => m.id);
@@ -41,7 +40,8 @@ const setValue = (input: HTMLInputElement | HTMLSelectElement, value: string): v
 };
 
 /** Preferences, Providers: the language model the Assistant uses (C2 presets or your own), its address, model and key. */
-export class ProvidersDialog extends Dialog {
+export class ProvidersPane {
+  readonly element: HTMLElement;
   private state: ProviderState | null = null;
   private readonly on: HTMLInputElement;
   private readonly pick: HTMLSelectElement;
@@ -57,7 +57,6 @@ export class ProvidersDialog extends Dialog {
   private readonly remove: HTMLButtonElement;
 
   constructor() {
-    super('Providers', 520);
     const body = fromHtml(`<div class="fs-prefs fs-providers">
 <label class="fs-home-check"><input type="checkbox" data-k="on"><span>Turn on the Assistant</span></label>
 <label class="fs-pref-row"><span>Provider</span><select class="fs-input" data-k="pick" aria-label="Provider"></select></label>
@@ -83,8 +82,7 @@ export class ProvidersDialog extends Dialog {
     this.nameRow = q(body, '[data-k="name-row"]');
     this.clearKey = q(body, '[data-k="clear-key"]');
     this.remove = q(body, '[data-k="remove"]');
-    this.body.append(body);
-    this.button('Close', 'primary', () => this.close());
+    this.element = body;
 
     this.on.addEventListener('change', () => void saveProviders({ assistant: { enabled: this.on.checked } }).then((s) => this.paint(s), (e) => this.fail(e)));
     this.pick.addEventListener('change', () => {
@@ -116,9 +114,8 @@ export class ProvidersDialog extends Dialog {
     });
   }
 
-  show(): void {
-    this.open(this.pick);
-    void loadProviders().then((s) => this.paint(s), (e) => this.fail(e));
+  load(): void {
+    void loadProviders(true).then((s) => this.paint(s), (e) => this.fail(e));
   }
 
   private current(): Provider | undefined {

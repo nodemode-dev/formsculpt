@@ -83,7 +83,7 @@ def _listed(c: dict) -> dict | None:
 
 
 def tools() -> list[dict]:
-    return [t for t in (_listed(c) for c in engine.catalogue()["commands"]) if t is not None]
+    return [t for t in (_listed(c) for c in (engine.declared() or engine.catalogue())["commands"]) if t is not None]
 
 
 def _type_ok(value, spec: dict) -> bool:
@@ -217,7 +217,7 @@ async def mcp(request: Request) -> Response:
     version = meta.get("io.modelcontextprotocol/protocolVersion") or request.headers.get("mcp-protocol-version") or "2025-11-25"
     modern = version == "2026-07-28"
     server = {"name": "formsculpt", "version": __version__}
-    if not engine.available() and method in ("tools/list", "tools/call"):
+    if not engine.available() and (method == "tools/call" or method == "tools/list" and engine.declared() is None):
         out = _err(req_id, -32000, "The formsculpt engine module is not built; run ./formsculpt engine build in the formsculpt folder.")
     elif version not in VERSIONS and method != "initialize":
         out = _err(req_id, -32602, f"Unsupported protocol version {version}; supported: {', '.join(VERSIONS)}")

@@ -1,0 +1,7 @@
+{
+  "bundle": {
+    "resources": {
+      "binaries/formsculpt-engine-files": "formsculpt-engine-files"
+    }
+  }
+}

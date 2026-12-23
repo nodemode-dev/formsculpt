@@ -104,5 +104,14 @@ def main() -> None:
             sys.stdout.flush()
 
 
+def check() -> int:
+    venv = os.path.join(ROOT, "backend", "venv")
+    places = [os.path.join(venv, "bin", "python"), os.path.join(venv, "Scripts", "python.exe")]
+    python = next((p for p in places if os.path.isfile(p)), sys.executable)
+    return subprocess.call([python, os.path.join(ROOT, "backend", "formsculpt_engine.py"), "run", "mcp", "--check"])
+
+
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--check"]:
+        sys.exit(check())
     main()

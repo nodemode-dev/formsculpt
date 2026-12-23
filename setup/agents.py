@@ -18,6 +18,7 @@ LAUNCHER = "formsculpt"
 LAUNCH = str(ROOT / LAUNCHER)
 ARGS = ["mcp"]
 MANIFEST = ROOT / "agents" / "manifest.json"
+COMMANDS = ROOT / "agents" / "commands.json"
 DOCK = {"present": True, "positions": ["bottom"], "tabs": ["chat", "terminal", "claude-code", "codex", "cursor", "antigravity", "grok"]}
 DOCK_DIR = ROOT / "frontend" / "src" / "dock"
 DOCK_VERSION = "2.3.1"
@@ -129,6 +130,24 @@ def skill_list() -> list[dict]:
     return found
 
 
+def commands_text(cat: dict) -> str:
+    rows = ",\n".join(json.dumps(c, ensure_ascii=False, separators=(",", ":")) for c in cat["commands"])
+    rest = json.dumps({k: v for k, v in cat.items() if k != "commands"}, ensure_ascii=False)
+    return f'{rest[:-1]}, "commands": [\n{rows}\n]}}\n'
+
+
+def launch() -> dict | None:
+    try:
+        bins = json.loads((ROOT / "src-tauri" / "tauri.conf.json").read_text(encoding="utf-8"))["bundle"]["externalBin"]
+        entry = (ROOT / "backend" / "formsculpt_engine.py").read_text(encoding="utf-8")
+        words = re.search(r'\(\["(\w+)", "(\w+)"\]', (ROOT / "backend" / "engine_start.py").read_text(encoding="utf-8"))
+    except (OSError, ValueError, KeyError):
+        return None
+    engine = next((Path(b).name for b in bins if Path(b).name.endswith("-engine")), None)
+    answers = re.search(r"(?m)^\s*if engine_start\.prepare\(\):\s*\n\s*return mcp\(\)", entry)
+    return {"binary": engine, "args": list(words.groups())} if engine and words and answers else None
+
+
 def manifest_text(cat: dict) -> str:
     names = [c["name"] for c in cat["commands"]]
     read_only = [c["name"] for c in cat["commands"] if (c.get("annotations") or {}).get("readOnlyHint") is True]
@@ -138,7 +157,7 @@ def manifest_text(cat: dict) -> str:
         "format": "form-agent-manifest",
         "version": 1,
         "app": LAUNCHER,
-        "mcp": {"tools": names, "read_only": read_only, "approval_gated": [n for n in names if n not in read_only], "transports": transports},
+        "mcp": {"tools": names, "read_only": read_only, "approval_gated": [n for n in names if n not in read_only], "transports": transports, **({"launch": start} if (start := launch()) else {})},
         "skills": skill_list(),
         "dock": DOCK,
         "extensions": None,
@@ -154,14 +173,16 @@ def sync(check: bool) -> int:
     cat = catalogue()
     text = render(cat)
     manifest = manifest_text(cat)
+    commands = commands_text(cat)
     current = REFERENCE.read_text(encoding="utf-8") if REFERENCE.exists() else ""
     mirrored = (MIRROR / "references" / "tools.md").read_text(encoding="utf-8") if (MIRROR / "references" / "tools.md").exists() else ""
     if check:
         drift = current != text or mirrored != text
-        stale = not MANIFEST.exists() or MANIFEST.read_text(encoding="utf-8") != manifest
+        stale = not MANIFEST.exists() or MANIFEST.read_text(encoding="utf-8") != manifest or '"launch"' not in manifest
+        stale = stale or not COMMANDS.exists() or COMMANDS.read_text(encoding="utf-8") != commands
         say("the modeling skill's tool reference has drifted; run ./formsculpt agents sync" if drift else "tool reference up to date")
         if stale:
-            say("agents/manifest.json is not what the engine's tools and the skills folder say; run ./formsculpt agents sync")
+            say("agents/manifest.json or agents/commands.json is not what the engine's tools, its MCP entry and the skills folder say; run ./formsculpt agents sync")
         return 1 if drift or stale else 0
     REFERENCE.parent.mkdir(parents=True, exist_ok=True)
     REFERENCE.write_text(text, encoding="utf-8")
@@ -170,7 +191,8 @@ def sync(check: bool) -> int:
     shutil.copytree(SKILL, MIRROR)
     MANIFEST.parent.mkdir(parents=True, exist_ok=True)
     MANIFEST.write_text(manifest, encoding="utf-8", newline="\n")
-    say(f"wrote {REFERENCE.relative_to(ROOT)}, mirrored the skill to {MIRROR.relative_to(ROOT)} and wrote {MANIFEST.relative_to(ROOT)}")
+    COMMANDS.write_text(commands, encoding="utf-8", newline="\n")
+    say(f"wrote {REFERENCE.relative_to(ROOT)}, mirrored the skill to {MIRROR.relative_to(ROOT)} and wrote {MANIFEST.relative_to(ROOT)} and {COMMANDS.relative_to(ROOT)}")
     return 0
 
 

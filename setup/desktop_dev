@@ -2,6 +2,7 @@
 set -e
 source "$(dirname "$0")/lib.sh"
 triple="$(fs_target_triple)" || fs_die "rustc not found; run ./formsculpt install-desktop"
-[ -x "$FSC_ROOT/src-tauri/binaries/formsculpt-engine-${triple}$(fs_exe)" ] || "$FSC_ROOT/setup/freeze_backend"
+frozen="$FSC_ROOT/src-tauri/binaries"
+{ [ -x "$frozen/formsculpt-engine-${triple}$(fs_exe)" ] && { [ "$(fs_os)" != windows ] || [ -d "$frozen/formsculpt-engine-files" ]; }; } || "$FSC_ROOT/setup/freeze_backend"
 cd "$FSC_ROOT"
 exec frontend/node_modules/.bin/tauri dev "$@"

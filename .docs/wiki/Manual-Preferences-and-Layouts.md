@@ -2,11 +2,11 @@
 
 ## Preferences
 
-Edit, **Preferences** (Ctrl+,) is one short page (`frontend/src/ui/preferences.ts`):
+Edit, **Preferences** (Ctrl+,), or the gear at the right end of the title bar, opens one window with a floating list of its sections beside it, joined by a wire: Theme, Window, Home, Agents, Assistant and Keyboard Shortcuts. Pick a section or scroll to it; drag the window by its title, and the arrows under the list fold it to icons. Changes apply at once (`frontend/src/ui/preferences.ts`, `settings-window.ts`):
 
 | Setting | What it does |
 |---|---|
-| Theme | One of 26 themes, FORM-DARK first; shared with the other Form apps |
+| Theme | The 26 themes of the Form apps, FORM-DARK first; More looks holds Follow NodeMode, Form family theme, Dark theme and High contrast. Translucent panels is here too |
 | Layout | Panel layout, Tablet Layout or ZUI Layout (see [[Manual-Workspace]]) |
 | Interface size | Preset percentages or Custom |
 | Language | The interface language |
@@ -14,12 +14,11 @@ Edit, **Preferences** (Ctrl+,) is one short page (`frontend/src/ui/preferences.t
 | Show Home Screen at Launch | Home at every start |
 | Show Home Screen When the Last Document Closes | Home after Close Sculpt |
 | Add to the applications menu (AppImage) | Linux AppImage only |
-
-The dialog's foot has **Keyboard Shortcuts** and **Providers...** buttons.
+| Show agent dock tour again | The dock's short tour shows once, on the first opening; this brings it back |
 
 ## Providers
 
-Edit, **Providers...** (also from Preferences) chooses the language model for the Assistant: OpenCode, OpenCode Go, Anthropic, OpenAI, xAI, Google, OpenRouter, Ollama, LM Studio, or any OpenAI-compatible provider of your own with its address, model list and key. Keys stay in the system keychain, or encrypted in a file only you can read where there is none (on Android, wrapped by the Android Keystore). The Assistant is off until you turn it on here.
+Edit, **Providers...** opens the Assistant section of Preferences, which chooses the language model for the Assistant: OpenCode, OpenCode Go, Anthropic, OpenAI, xAI, Google, OpenRouter, Ollama, LM Studio, or any OpenAI-compatible provider of your own with its address, model list and key. Keys stay in the system keychain, or encrypted in a file only you can read where there is none (on Android, wrapped by the Android Keystore). The Assistant is off until you turn it on here.
 
 ## Keyboard Shortcuts
 

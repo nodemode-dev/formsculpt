@@ -9,6 +9,9 @@ if sys.stdout is None:
 if sys.stderr is None:
     sys.stderr = open(os.devnull, "w", encoding="utf-8")
 
+import engine_mcp
+import engine_start
+
 LOG_NAME = "formsculpt-engine.log"
 LOG_BYTES = 1_048_576
 
@@ -47,9 +50,10 @@ def selfcheck() -> int:
         info["terminal"] = f"missing: {exc}"
     info["dist_bundled"] = os.path.isdir(os.path.join(resource_dir(), "frontend_dist"))
     info["notices_bundled"] = os.path.isfile(os.path.join(resource_dir(), "THIRD-PARTY-NOTICES.txt"))
+    info["mcp_bundled"] = engine_mcp.load_bridge() is not None
     print(json.dumps(info))
     notices_ok = info["notices_bundled"] or not getattr(sys, "frozen", False)
-    return 0 if info["engine_ok"] and info["dist_bundled"] and info["terminal"] is True and notices_ok else 1
+    return 0 if info["engine_ok"] and info["dist_bundled"] and info["terminal"] is True and info["mcp_bundled"] and notices_ok else 1
 
 
 def parent_alive(pid: int) -> bool:
@@ -203,6 +207,7 @@ def serve() -> int:
         print(f"formsculpt cannot use its data folder: {err}", file=sys.stderr)
         return 5
     startup.keep_errors(logs)
+    starting = engine_start.watch_start("formsculpt")
     log = logging.getLogger("formsculpt")
     if startup.alone():
         beside = startup.app_beside(Path(sys.executable))
@@ -231,12 +236,25 @@ def serve() -> int:
     try:
         if shell > 1:
             watch_shell(shell, lock)
-        return run_server()
+        return run_server(starting)
     finally:
         release(lock)
 
 
+def mcp() -> int:
+    from app.core import startup
+
+    def route():
+        from app.routers import mcp
+
+        return mcp.router
+
+    return engine_mcp.serve("FormSculpt", route, startup)
+
+
 def main() -> int:
+    if engine_start.prepare():
+        return mcp()
     if "--selfcheck" in sys.argv:
         return selfcheck()
     try:
@@ -248,7 +266,7 @@ def main() -> int:
         raise
 
 
-def run_server() -> int:
+def run_server(starting) -> int:
     sweep_stale_unpacks()
     bundled = os.path.join(resource_dir(), "frontend_dist")
     if os.path.isdir(bundled):
@@ -268,6 +286,7 @@ def run_server() -> int:
     port = int(os.environ.get("FSC_PORT", "0") or 0) or free_port()
     os.environ["FSC_PORT"] = str(port)
     window_key.announce()
+    starting.set()
     uvicorn.run(fastapi_app, host="127.0.0.1", port=port, log_level="info", log_config=log_config())
     return 0
 

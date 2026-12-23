@@ -4,6 +4,7 @@ import json
 import struct
 import threading
 import zipfile
+from pathlib import Path
 
 try:
     import fsc_engine
@@ -17,6 +18,7 @@ FLAG_GROUPS = 4  # u32 face group per triangle, after the paint
 FLAG_HIDDEN = 8  # u8 hidden flag per triangle, after the groups
 _lock = threading.Lock()
 _engine = fsc_engine.Engine() if fsc_engine else None
+DECLARED = Path(__file__).resolve().parents[3] / "agents" / "commands.json"
 
 
 class EngineUnavailable(RuntimeError):
@@ -31,6 +33,15 @@ def catalogue() -> dict:
     if fsc_engine is None:
         raise EngineUnavailable("the engine module is not built; run ./formsculpt engine build")
     return json.loads(fsc_engine.catalogue())
+
+
+def declared() -> dict | None:
+    if fsc_engine is not None:
+        return catalogue()
+    try:
+        return json.loads(DECLARED.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
 
 
 def status() -> dict:

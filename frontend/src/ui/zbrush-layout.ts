@@ -223,10 +223,11 @@ export class ZBrushLayout {
     allMenus.title = t('Menu');
     allMenus.append(glyph('menu'));
     agents.append(allMenus);
-    for (const [g, id, label] of [['home', 'app.home', 'Home'], ['agent', 'agent.claude', 'Claude Code'], ['agentChat', 'agent.chat', 'Chat with Claude'], ['terminal', 'view.terminal', 'Terminal']]) {
+    for (const [g, id, label] of [['home', 'app.home', 'Home'], ['agent', 'agent.claude', 'Claude Code'], ['agentChat', 'agent.chat', 'Chat with Claude'], ['terminal', 'view.terminal', 'Terminal'], ['settings', 'app.preferences', 'Preferences']]) {
       const b = el('button', 'zb-title-tool');
       b.type = 'button';
       b.dataset.cmd = id;
+      if (g === 'settings') for (const [k, v] of [['data-prefs-open', ''], ['aria-haspopup', 'dialog'], ['aria-expanded', 'false']]) b.setAttribute(k, v);
       b.setAttribute('aria-label', t(label));
       b.append(glyph(g));
       agents.append(b);

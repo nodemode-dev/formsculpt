@@ -6,6 +6,10 @@ let openCount = 0;
 
 export const anyDialogOpen = (): boolean => openCount > 0;
 
+export function countDialog(open: boolean): void {
+  openCount = Math.max(0, openCount + (open ? 1 : -1));
+}
+
 export function overlayRoot(): HTMLElement {
   return document.getElementById('overlay-root') ?? document.body;
 }

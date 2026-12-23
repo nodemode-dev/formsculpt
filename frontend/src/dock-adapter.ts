@@ -1,5 +1,6 @@
 import type { DockAdapter, DockAgentStatus, DockChannel, DockKind, DockLegacy, DockTerminal } from './dock/adapter';
 import { Dock } from './dock/dock';
+import { DOCK_KEY, onTourAgain, setDockTourSeen } from './dock-tour';
 import { api, ApiError } from './io/api';
 import { events } from './io/events';
 import { keyMessage } from './io/window-key';
@@ -9,7 +10,9 @@ import { mountOllama, OLLAMA_LABEL } from './ui/ollama';
 import { mountTermux, TERMUX_LABEL } from './ui/termux';
 import { ChatPane } from './ui/chat-pane';
 import { commands } from './ui/commands';
+import { anyDialogOpen } from './ui/dialog';
 import { fromHtml, isMac } from './ui/dom';
+import { isHomeOpen } from './ui/home';
 import { t } from './ui/i18n';
 import { icon } from './ui/icons';
 import { THEME_EVENT } from './ui/theme';
@@ -39,7 +42,9 @@ const legacy: DockLegacy = {
   },
 };
 
-const isDockChord = (e: KeyboardEvent): boolean => (isMac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey) && !e.shiftKey && !e.altKey && e.code === 'KeyJ';
+const tourBlocked = (): boolean => anyDialogOpen() || isHomeOpen() || onAndroid();
+
+const isDockChord =(e: KeyboardEvent): boolean => (isMac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey) && !e.shiftKey && !e.altKey && e.code === 'KeyJ';
 
 function socketChannel(id: string): DockChannel {
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -77,10 +82,15 @@ function adapter(host: DockHost, dock: () => Dock<Program>): DockAdapter<Program
   const termuxTab = { id: 'termux', label: t(TERMUX_LABEL), icon: icon('terminal', 14), mount: mountTermux };
   return {
     words: { app: 'formsculpt', noun: 'model', lead: LEAD, example: 'block out a dragon head', start: './formsculpt' },
-    strings: { grok: 'Grok Build' },
+    strings: { grok: 'Grok Build', tourClose: t('Skip') },
+    firstRun: () => {
+      if (tourBlocked()) return false;
+      setDockTourSeen(true);
+      return true;
+    },
     placement: {
       mode: 'own',
-      storage: { key: 'formsculpt.dock', legacy },
+      storage: { key: DOCK_KEY, legacy },
       sizes: { minHeight: 140, maxHeightShare: 0.7, defaultHeight: 280, minWidth: 320, maxWidthShare: 0.5, defaultWidth: 440 },
     },
     isDockChord,
@@ -165,12 +175,20 @@ export function registerDock(host: DockHost): Dock<Program> {
   const dock = new Dock<Program>(adapter(host, () => made as Dock<Program>));
   made = dock;
   dock.mount(host.root);
+  onTourAgain(() => {
+    if (!dock.isOpen() || isHomeOpen() || onAndroid()) return false;
+    setDockTourSeen(true);
+    void dock.guide();
+    return true;
+  });
 
   host.tools.append(
     fromHtml(`<button type="button" class="cv-tt-btn" data-cmd="agent.claude" aria-label="Claude Code">${icon('agent', 17)}</button>`),
     fromHtml(`<button type="button" class="cv-tt-btn" data-cmd="agent.chat" aria-label="Chat with Claude">${icon('agentChat', 17)}</button>`),
     fromHtml(`<button type="button" class="cv-tt-btn" data-cmd="view.terminal" aria-label="Terminal">${icon('terminal', 17)}</button>`),
   );
+  const gear = host.tools.querySelector('[data-prefs-open]');
+  if (gear) host.tools.append(gear);
 
   const why = (): boolean => host.available() && !onAndroid();
   commands.add(

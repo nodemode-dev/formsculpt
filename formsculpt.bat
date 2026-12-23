@@ -21,6 +21,8 @@ if /i "%CMD%"=="doctor" goto doctor
 if /i "%CMD%"=="test" goto test
 if /i "%CMD%"=="bench" goto bench
 if /i "%CMD%"=="mcp" goto mcp
+if /i "%CMD%"=="--mcp" goto mcp
+if /i "%CMD%"=="run" if /i "%SUB%"=="mcp" goto runmcp
 if /i "%CMD%"=="script" goto script
 if /i "%CMD%"=="i18n" goto i18n
 if /i "%CMD%"=="packs" goto packs
@@ -145,11 +147,13 @@ if exist build\pyinstaller rmdir /s /q build\pyinstaller
 if exist dist-engine rmdir /s /q dist-engine
 set "FSC_CONSOLE=--noconsole"
 if "%FSC_ENGINE_WINDOWED%"=="0" set "FSC_CONSOLE="
-pyinstaller --noconfirm --clean --onefile --name formsculpt-engine --distpath dist-engine --workpath build\pyinstaller --specpath build\pyinstaller --add-data "%~dp0frontend\dist;frontend_dist" --add-data "%~dp0integrations\blender\formsculpt_link;integrations/blender/formsculpt_link" --add-data "%~dp0integrations\unreal;integrations/unreal" --add-data "%~dp0integrations\unity;integrations/unity" --add-data "%~dp0plugins;plugins" --add-data "%~dp0THIRD-PARTY-NOTICES.txt;." --collect-submodules app --collect-submodules uvicorn --collect-all fsc_engine --hidden-import app.services.cmd_terminal --hidden-import app.services.claude_code --hidden-import app.services.cmd_chat --hidden-import winpty %FSC_CONSOLE% "%~dp0backend\formsculpt_engine.py" || ( popd & exit /b 1 )
+pyinstaller --noconfirm --clean --onedir --contents-directory formsculpt-engine-files --name formsculpt-engine --distpath dist-engine --workpath build\pyinstaller --specpath build\pyinstaller --add-data "%~dp0frontend\dist;frontend_dist" --add-data "%~dp0integrations\blender\formsculpt_link;integrations/blender/formsculpt_link" --add-data "%~dp0integrations\unreal;integrations/unreal" --add-data "%~dp0integrations\unity;integrations/unity" --add-data "%~dp0plugins;plugins" --add-data "%~dp0THIRD-PARTY-NOTICES.txt;." --add-data "%~dp0setup\mcp_stdio.py;." --collect-submodules app --collect-submodules uvicorn --collect-submodules keyring --collect-all fsc_engine --hidden-import app.services.cmd_terminal --hidden-import app.services.claude_code --hidden-import app.services.cmd_chat --hidden-import winpty %FSC_CONSOLE% "%~dp0backend\formsculpt_engine.py" || ( popd & exit /b 1 )
 popd
 if not exist src-tauri\binaries mkdir src-tauri\binaries
-copy /y backend\dist-engine\formsculpt-engine.exe "src-tauri\binaries\formsculpt-engine-%TRIPLE%.exe" >nul || exit /b 1
-"src-tauri\binaries\formsculpt-engine-%TRIPLE%.exe" --selfcheck || exit /b 1
+backend\dist-engine\formsculpt-engine\formsculpt-engine.exe --selfcheck || exit /b 1
+copy /y backend\dist-engine\formsculpt-engine\formsculpt-engine.exe "src-tauri\binaries\formsculpt-engine-%TRIPLE%.exe" >nul || exit /b 1
+if exist src-tauri\binaries\formsculpt-engine-files rmdir /s /q src-tauri\binaries\formsculpt-engine-files
+xcopy /e /i /q /y backend\dist-engine\formsculpt-engine\formsculpt-engine-files src-tauri\binaries\formsculpt-engine-files >nul || exit /b 1
 echo [formsculpt] sidecar ready: src-tauri\binaries\formsculpt-engine-%TRIPLE%.exe
 exit /b 0
 :desktop
@@ -161,7 +165,10 @@ goto usage
 set "TRIPLE=%FSC_TARGET%"
 if not defined TRIPLE for /f "tokens=2" %%T in ('rustc -vV 2^>nul ^| findstr /b "host:"') do set "TRIPLE=%%T"
 if not defined TRIPLE ( echo [formsculpt] rustc not found; run formsculpt install-desktop & exit /b 1 )
-if not exist "src-tauri\binaries\formsculpt-engine-%TRIPLE%.exe" ( call "%~f0" freeze || exit /b 1 )
+set "FROZEN=1"
+if not exist "src-tauri\binaries\formsculpt-engine-%TRIPLE%.exe" set "FROZEN="
+if not exist src-tauri\binaries\formsculpt-engine-files set "FROZEN="
+if not defined FROZEN ( call "%~f0" freeze || exit /b 1 )
 call frontend\node_modules\.bin\tauri dev %3 %4 %5 %6 %7 %8 %9
 exit /b %errorlevel%
 :desktopbuild
@@ -253,6 +260,9 @@ exit /b 0
 :mcp
 python setup\mcp_stdio.py %2 %3 %4 %5 %6 %7 %8 %9
 exit /b %errorlevel%
+:runmcp
+python setup\mcp_stdio.py %3 %4 %5 %6 %7 %8 %9
+exit /b %errorlevel%
 :script
 set "FSC_CWD=%CALLER_DIR%"
 set "PY=python"
@@ -272,6 +282,7 @@ exit /b %errorlevel%
 for %%D in (frontend\dist backend\build backend\dist-engine src-tauri\target src-tauri\gen native\target) do if exist "%%D" rmdir /s /q "%%D"
 for /d /r backend %%D in (__pycache__) do if exist "%%D" rmdir /s /q "%%D"
 if exist src-tauri\binaries del /q src-tauri\binaries\formsculpt-engine-* 2>nul
+if exist src-tauri\binaries\formsculpt-engine-files rmdir /s /q src-tauri\binaries\formsculpt-engine-files
 if /i "%SUB%"=="--all" for %%D in (frontend\node_modules backend\venv) do if exist "%%D" rmdir /s /q "%%D"
 echo [formsculpt] clean
 exit /b 0
@@ -279,6 +290,6 @@ exit /b 0
 echo usage: formsculpt [command]
 echo   boot ^| install ^| install-desktop ^| backend ^| frontend ^| build ^| serve ^| freeze
 echo   engine [build^|check^|wasm] ^| desktop dev^|build ^| app [flags] ^| doctor ^| test [all^|engine^|service^|e2e] ^| bench [level]
-echo   mcp ^| script FILE [JSON] ^| i18n extract^|check ^| packs [remove] [basemeshes^|groom^|poses^|bodies^|gnm^|ellie^|anatomy^|vision] ^| agents sync^|check^|install ^| clean [--all] ^| help
+echo   run mcp [--check] ^| mcp ^| script FILE [JSON] ^| i18n extract^|check ^| packs [remove] [basemeshes^|groom^|poses^|bodies^|gnm^|ellie^|anatomy^|vision] ^| agents sync^|check^|install ^| clean [--all] ^| help
 :end
 endlocal

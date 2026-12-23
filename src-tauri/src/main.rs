@@ -21,6 +21,7 @@ mod traffic_lights;
 mod ui_scale;
 #[cfg(windows)]
 mod win_job;
+mod window_store;
 
 struct Backend(Mutex<Option<CommandChild>>);
 
@@ -382,7 +383,7 @@ fn open_main(handle: &tauri::AppHandle, port: u16, key: Option<&str>) -> bool {
         .decorations(titlebar::decorated(handle))
         .center();
     let frame = titlebar::mode(handle);
-    let builder = builder.initialization_script(match key {
+    let builder = builder.initialization_script(window_store::script(handle, &origin)).initialization_script(match key {
         Some(value) => format!(
             "if (window.location.origin === {origin:?}) {{ window.__FORMSCULPT_TITLEBAR__ = {frame:?}; window.__FORMSCULPT_WINDOW_KEY = {value:?}; }}"
         ),
@@ -479,7 +480,8 @@ fn main() {
             ui_scale::ui_scale_get,
             ui_scale::ui_scale_set,
             titlebar::titlebar_get,
-            titlebar::titlebar_set
+            titlebar::titlebar_set,
+            window_store::window_store_set
         ])
         .setup(|app| {
             #[cfg(target_os = "linux")]

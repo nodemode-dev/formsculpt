@@ -1,7 +1,7 @@
 import '../styles/home.css';
 import { library, type SculptSummary, type TemplateSummary, type TrashedSculpt } from '../engine/library';
 import { browserEngine, dispatch } from '../engine/service';
-import { brandMark } from './brand';
+import { APP_NAME, brandMark } from './brand';
 import { commands, type Command } from './commands';
 import { PromptDialog } from './app-dialogs';
 import { DEMOS, type DemoId } from './demos';
@@ -53,6 +53,10 @@ const ALL = CATEGORIES[0][1];
 const UNTITLED = 'Untitled sculpt';
 const NAV_KEY = 'formsculpt.homeNav';
 const NAV_HIDDEN_KEY = 'formsculpt.homeNavHidden';
+const NAV_MIN = 180;
+const NAV_MAX = 420;
+const NAV_DEFAULT = 232;
+const NAV_COLLAPSE = 120;
 const SESSION_KEY = 'formsculpt.home.current';
 const RECENT_SLOTS = 10;
 const NO_LIBRARY = { description: 'The library needs the engine service; this window is running the browser engine.' }.description;
@@ -164,7 +168,7 @@ export class Home {
       : '';
     this.root = fromHtml(`<section class="fs-home" aria-label="Home" tabindex="-1" hidden>
 <nav class="fs-home-nav">
-<div class="fs-home-brand">${brandMark(26)}formsculpt <span translate="no" data-no-i18n>by nodemode.ai</span></div>
+<div class="fs-home-brand">${brandMark(26)}<span class="fs-home-brand-text" translate="no" data-no-i18n><b>${APP_NAME}</b><span>by nodemode.ai</span></span></div>
 ${n('start', 'Start', 'home')}${n('recent', 'Recent sculpts', 'cube', 'fs-sculpt-count')}${n('templates', 'Templates', 'template', 'fs-tpl-count')}${n('trash', 'Trash', 'trash', 'fs-trash-count')}
 <div class="fs-home-open" hidden><div class="fs-home-nav-sep"></div><div class="fs-home-nav-title">Open sculpt</div><div class="fs-home-open-list"></div></div>
 <div class="fs-home-nav-sep"></div>
@@ -173,9 +177,9 @@ ${n('start', 'Start', 'home')}${n('recent', 'Recent sculpts', 'cube', 'fs-sculpt
 <div class="fs-home-nav-foot">
 <button class="fs-home-nav-item fs-home-back" type="button" data-a="back" hidden>${icon('chevronLeft', 16)}<span>Back to sculpt</span></button>
 <button class="fs-home-nav-item" type="button" data-a="local" title="Your sculpts stay in your Formsculpt folder on this computer.">${icon('cloudOff', 16)}<span>Local only</span></button>
-<button class="fs-home-nav-item" type="button" data-a="prefs">${icon('settings', 16)}<span>Preferences</span></button>
+<button class="fs-home-nav-item" type="button" data-a="prefs" data-prefs-open aria-haspopup="dialog" aria-expanded="false">${icon('settings', 16)}<span>Preferences</span></button>
 </div></nav>
-<div class="fs-home-resizer" role="separator" aria-orientation="vertical" aria-label="Resize the side panel"></div>
+<div class="fs-home-resizer" role="separator" aria-orientation="vertical" aria-label="Resize the side panel" tabindex="0" aria-valuemin="${NAV_MIN}" aria-valuemax="${NAV_MAX}" aria-valuenow="${NAV_DEFAULT}" title="Drag to resize, double-click to reset"></div>
 <button class="fs-home-nav-hide" type="button" title="Hide the side panel" aria-label="Hide the side panel">${icon('chevronLeft', 14)}</button>
 <button class="fs-home-nav-show" type="button" title="Show the side panel" aria-label="Show the side panel">${icon('chevronRight', 14)}</button>
 <div class="fs-home-main">
@@ -228,9 +232,16 @@ ${demos}
     const root = this.root;
     const bar = root.querySelector<HTMLElement>('.fs-home-resizer');
     if (!bar) return;
+    let width = NAV_DEFAULT;
+    const paint = (w: number): void => {
+      width = Math.round(Math.max(NAV_MIN, Math.min(NAV_MAX, w)));
+      const px = `${width}px`;
+      if (root.style.getPropertyValue('--fs-home-nav-w') !== px) root.style.setProperty('--fs-home-nav-w', px);
+      if (bar.getAttribute('aria-valuenow') !== String(width)) bar.setAttribute('aria-valuenow', String(width));
+    };
     const save = (): void => {
       try {
-        localStorage.setItem(NAV_KEY, root.style.getPropertyValue('--fs-home-nav-w'));
+        localStorage.setItem(NAV_KEY, `${width}px`);
         localStorage.setItem(NAV_HIDDEN_KEY, root.classList.contains('is-nav-hidden') ? '1' : '0');
       } catch {
         return;
@@ -241,24 +252,45 @@ ${demos}
       save();
     };
     try {
-      const w = localStorage.getItem(NAV_KEY);
-      if (w && /^\d{3}px$/.test(w.trim())) root.style.setProperty('--fs-home-nav-w', w.trim());
+      const w = parseFloat(localStorage.getItem(NAV_KEY) ?? '');
+      if (Number.isFinite(w)) paint(w);
       if (localStorage.getItem(NAV_HIDDEN_KEY) === '1') root.classList.add('is-nav-hidden');
     } catch {
       void 0;
     }
-    root.querySelector('.fs-home-nav-hide')?.addEventListener('click', () => hide(true));
-    root.querySelector('.fs-home-nav-show')?.addEventListener('click', () => hide(false));
+    const hideButton = root.querySelector<HTMLElement>('.fs-home-nav-hide');
+    const showButton = root.querySelector<HTMLElement>('.fs-home-nav-show');
+    hideButton?.addEventListener('click', () => {
+      hide(true);
+      showButton?.focus({ preventScroll: true });
+    });
+    showButton?.addEventListener('click', () => {
+      hide(false);
+      hideButton?.focus({ preventScroll: true });
+    });
+    bar.addEventListener('dblclick', () => {
+      paint(NAV_DEFAULT);
+      save();
+    });
+    bar.addEventListener('keydown', (e) => {
+      const step = e.shiftKey ? 32 : 8;
+      const to = e.key === 'ArrowRight' ? width + step : e.key === 'ArrowLeft' ? width - step : e.key === 'Home' ? NAV_MIN : e.key === 'End' ? NAV_MAX : e.key === 'Enter' ? NAV_DEFAULT : NaN;
+      if (Number.isNaN(to)) return;
+      e.preventDefault();
+      paint(to);
+      save();
+    });
     bar.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
       e.preventDefault();
       const x0 = e.clientX;
-      const start = root.querySelector('.fs-home-nav')?.getBoundingClientRect().width || 248;
+      const start = root.querySelector('.fs-home-nav')?.getBoundingClientRect().width || width;
       bar.classList.add('is-dragging');
       const mv = (ev: PointerEvent): void => {
         const raw = start + ev.clientX - x0;
-        const collapse = raw < 120;
+        const collapse = raw < NAV_COLLAPSE;
         setClass(root, 'is-nav-hidden', collapse);
-        if (!collapse) root.style.setProperty('--fs-home-nav-w', `${Math.round(Math.max(180, Math.min(420, raw)))}px`);
+        paint(collapse ? start : raw);
       };
       const up = (): void => {
         bar.classList.remove('is-dragging');
