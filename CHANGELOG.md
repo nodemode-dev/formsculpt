@@ -2,6 +2,12 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.57.2 · 2026-12-23
+
+### Fixed
+
+- On a computer without the hair library, the window no longer asks the engine for the whole scene again and again while nothing happens, and automatic saving no longer takes those questions for changes. Both came in with 1.57.0.
+
 ## 1.57.1 · 2026-12-22
 
 The stylized female wears a base layer.

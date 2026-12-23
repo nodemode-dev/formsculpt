@@ -1,4 +1,4 @@
-fsc-engine==1.57.1
+fsc-engine==1.57.2
 fastapi==0.141.1
 starlette==1.10.0
 pydantic==2.14.4
