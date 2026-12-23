@@ -2026,35 +2026,36 @@ Hair stiffness, Hair damping and Wind only set what Settle Hair and Shake Test s
 - kind: fix
 - logged: v1.57.0 · 2026-12-22
 1. Materials came after the meshes, so a new character drew for a moment in the wrong colours, and then its eyes and hair arrived one by one. The material is now set with the mesh, and a character and its parts are shown together once all are here. A new character is framed on the face.
-## formsculpt 1.56.0 · the family's settings window, gear, themes, lists and tour
+
+## formsculpt 1.58.0 · the family's settings window, gear, themes, lists and tour
 
 ### src/ui/settings-window.ts, src/ui/preferences.ts, src/ui/providers.ts · Preferences as a window and a rail joined by a wire
 - refers-to: src/ui/settings-window.ts (new) :: SettingsWindow; src/styles/settings-window.css (new); src/ui/preferences.ts :: PreferencesDialog; src/ui/providers.ts :: ProvidersPane; src/ui/dialog.ts :: countDialog; src/app.ts :: openPreferences
 - kind: feat
-- logged: v1.56.0 · 2026-12-21
+- logged: v1.58.0 · 2026-12-21
 The shell is FormShot's window with FormTools' dragging. Sections: Theme, Window, Home, Agents, Assistant, Keyboard Shortcuts. The window is built at its first opening, because the engine choice (browser or service) that decides its sections is not known at boot, and only hidden and shown after that. Rail, wire and port are children of the window, so a drag moves all three; one frame computes the path and writes `d` only when it changed. Measured numbers are divided by the page zoom, because the interface size in a browser tab is CSS zoom. Keys: `formsculpt.prefsRailCollapsed`, `formsculpt.dialogSpots`. The Providers dialog is now the Assistant section: its body moved unchanged, `app.providers` opens the window there. Removed: `ProvidersDialog extends Dialog` with its Close button, the theme `<select>`, and the foot's Keyboard Shortcuts, Providers... and Close buttons.
 
 ### src/ui/theme.ts, src/ui/family-themes.ts, index.html · the 26 family themes first
 - refers-to: src/ui/theme.ts :: FAMILY_THEMES, OWN_THEMES, THEME_CHOICES; src/ui/family-themes.ts :: FAMILY_PROFILES; index.html :: PICKED, FAMILY
 - kind: feat
-- logged: v1.56.0 · 2026-12-21
+- logged: v1.58.0 · 2026-12-21
 Fjord, Aurora and Cocoa are added and Light and High Contrast join the family's list. The id `contrast` was already this app's own high contrast with other colours, so the family's has the id `high-contrast` here and a saved choice keeps its meaning. `light` has the family's colours already. Follow NodeMode, Form family theme, Dark theme and the own High contrast follow under More looks.
 
 ### src/dock-tour.ts, src/dock-adapter.ts · the dock's tour shows once
 - refers-to: src/dock-tour.ts (new) :: setDockTourSeen, tourAgain, onTourAgain; src/dock-adapter.ts :: tourBlocked, firstRun, registerDock
 - kind: fix
-- logged: v1.56.0 · 2026-12-21
+- logged: v1.58.0 · 2026-12-21
 The shared module sets its flag only when the tour is finished, so closing the dock half way brought it back. `firstRun` is asked last, just before the tour starts, and sets the flag there. A dialog, Home or Android holds the tour back and leaves the flag unset. The flag stays in `formsculpt.dock`; the shell keeps a copy of the window's storage (src-tauri log), so another engine port does not lose it. Nothing in `src/dock` changed.
 
 ### src/ui/select-list.ts · every select opens the glass list
 - refers-to: src/ui/select-list.ts (new) :: startSelectLists, open, place; src/styles/select-list.css (new)
 - kind: feat
-- logged: v1.56.0 · 2026-12-21
+- logged: v1.58.0 · 2026-12-21
 FormVis puts a button over each `<select>`. Here selects also lie transparent over the tablet and ZUI buttons and are moved between panels, so the select stays as it is and only its list is replaced: a press, Space, Enter, F4 or Alt+Down on any single select opens one shared card in the overlay root, and a choice sets the value and fires `input` and `change`. Enter waits for the select's own listeners first: the choice dialog in `app-dialogs.ts` reads it as OK. Sixteen options or more get a search field. Android keeps the system's list.
 
 ### src/ui/icons.ts, src/ui/home.ts, src/app.ts, src/ui/zbrush-layout.ts · FormDeck's gear and Home's seam
 - refers-to: src/ui/icons.ts :: GLYPHS.settings; src/app.ts :: buildShell (barTools); src/ui/zbrush-layout.ts :: title tools; src/ui/home.ts :: sidePanel, NAV_MIN, NAV_MAX, NAV_DEFAULT
 - kind: feat
-- logged: v1.56.0 · 2026-12-21
+- logged: v1.58.0 · 2026-12-21
 The settings glyph was sliders. The gear is also the last button of both title bars, with `data-prefs-open` so one function sets `aria-expanded` on every opener. Home's seam takes the arrow keys, Home, End and Enter, a double click resets it to 232 px (it was 248), and hiding the panel by a drag keeps the earlier width.
 

@@ -2,6 +2,32 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.58.0 · 2026-12-23
+
+One command for agents in every install, a safer start on Windows, and a new Preferences window.
+
+### Added
+
+- `formsculpt run mcp` starts the tools for an AI agent from the installed app, from its engine and from the source folder alike; `mcp` and `--mcp` still work, and `run mcp --check` says whether everything is in place.
+- Preferences is a window with a list of sections on the left, joined by a wire to the settings on the right. Every change applies at once.
+- Nine more themes in the list, so all 26 of the family are there, with FormSculpt's own under More looks.
+- Long lists open as a glass card you can search.
+- Show agent dock tour again, in Preferences, Agents.
+- Home's side panel can be resized with the keyboard, and a double-click on its edge puts it back.
+
+### Changed
+
+- The settings buttons show a gear.
+- On Windows the engine is installed as a folder beside the app instead of unpacking itself at every start.
+- Preferences says which keys are kept without opening your computer's password store.
+
+### Fixed
+
+- On Windows, two ways a start could hang are closed. The engine no longer asks a system service (WMI) that may never answer, and nothing it loads or starts can wait on the pipe to its window, which stopped FormWav on one PC. Neither was reported for FormSculpt.
+- The installed engine had no MCP server; it has one now.
+- The agent dock's tour shows once. It no longer comes back after you skip it, restart or update.
+- The theme, the layout and other window settings are kept when the engine starts on another port.
+
 ## 1.57.2 · 2026-12-23
 
 ### Fixed

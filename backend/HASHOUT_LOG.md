@@ -879,12 +879,13 @@ The engine knows the bodies record and where it reads the pack but has no networ
            _bump()
    ```
 2. The check could pass with the loop there: it waits for the first half second without a request, which can come before the window has started. A slower runner has no such gap.
-## formsculpt 1.56.0 · the engine's first step, MCP in the packaged engine, key status
+
+## formsculpt 1.58.0 · the engine's first step, MCP in the packaged engine, key status
 
 ### formsculpt_engine.py, engine_start.py, engine_mcp.py · main, mcp
 - refers-to: engine_start.py (new) :: prepare, watch_start; engine_mcp.py (new) :: serve; formsculpt_engine.py :: main, mcp, serve, selfcheck; app/services/engine.py :: declared; app/routers/mcp.py :: tools, mcp; ../agents/commands.json
 - kind: feat
-- logged: v1.56.0 · 2026-12-21
+- logged: v1.58.0 · 2026-12-21
 1. Both new files are the family's shared copies, unchanged. `prepare()` is the first call in `main()`: Python 3.12's `platform` asks WMI on Windows with no time limit, and a PC whose WMI never answers would never open the app. No report has shown that, so it is a precaution. The other half of `prepare()`, `own_stdin()`, closes what did stop FormWav 2.48.5: it moves stdin to a private descriptor and gives 0 the null device before anything loads, because on Windows the C runtime locks descriptor 0 while a read waits, and NumPy's OpenBLAS (its Fortran runtime looks at stdin as it loads), or a program that inherits the pipe, then waits for ever. GFORTRAN_STDIN_UNIT=-1 is set with `os.putenv`, so programs given a copy of `os.environ` do not get it. Checked on Linux with a shim that adds Windows' lock; not run on Windows. After 30 seconds without a server the log says where the start is stuck.
 2. The packaged engine had no MCP entry; only a checkout's `setup/mcp_stdio.py` did. `formsculpt-engine run mcp` asks the running app, or answers the lists from the route in its own process, taking no lock and writing nothing, and opens the app for a tool call. The bridge file is packed for its address and key, and `--selfcheck` fails without it.
 3. `tools/list` needed the native module. Without it the list now comes from `agents/commands.json`, the engine's catalogue written by `agents sync`; `tools/call` is refused as before. `/api/capabilities` and the window still report the module as missing.
@@ -892,5 +893,5 @@ The engine knows the bodies record and where it reads the pack but has no networ
 ### app/core/key_index.py, app/services/keys.py, app/services/providers.py · a status check opens no keychain
 - refers-to: app/core/key_index.py (new); app/services/keys.py :: get, put, summary, adopt, kept; app/services/providers.py :: key_views; app/routers/providers.py :: read
 - kind: fix
-- logged: v1.56.0 · 2026-12-21
+- logged: v1.58.0 · 2026-12-21
 Listing the providers read every key from the keychain, which on a Mac with an unsigned engine is a password prompt. `keys.json` in the data folder names the saved keys with their last four characters, never a key; the store itself (`form_secrets.py`) and the saved keys stay as they are. Keys saved before this release are listed once, by name only: the first time in a run that `summary()` is asked, so a saved key is never reported missing after an update, and again from `GET /api/providers?settings=true`, sent when Preferences opens, if the keychain refused. The step is marked as done in the file (`.adopted`), so a key used first does not hide the older ones.

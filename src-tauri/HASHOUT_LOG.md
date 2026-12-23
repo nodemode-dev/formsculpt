@@ -68,5 +68,5 @@ On Linux and Windows the main window is built with `decorations(false)` and the 
 ### src/window_store.rs, src/main.rs, build.rs, capabilities/engine-page.json · the window's settings survive another engine port
 - refers-to: src/window_store.rs (new) :: script, window_store_set; src/main.rs :: open_main, invoke_handler
 - kind: fix
-- logged: v1.56.0 · 2026-12-21
+- logged: v1.58.0 · 2026-12-21
 The web view keeps localStorage per address, port included, so when another program held 8260 the theme, the panel sizes and the dock tour's flag were gone. `window_store.rs` is FormPath's: it keeps a copy in `window-store.json` in the app's config folder and puts it back before any page script. One change: the copy is made when the window is built, so a reload would have put older values over newer ones; it is now put back once per window session. No key or token is in that storage (the window key is in sessionStorage).
