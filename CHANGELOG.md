@@ -2,6 +2,12 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.58.1 · 2026-12-23
+
+### Fixed
+
+- Right-clicking the window no longer opens the browser's menu (Back, Refresh, Save as, Print). Text fields and the terminal keep Cut, Copy and Paste, and FormSculpt's own right-click menus work as before.
+
 ## 1.58.0 · 2026-12-23
 
 One command for agents in every install, a safer start on Windows, and a new Preferences window.
