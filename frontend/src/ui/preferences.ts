@@ -1,15 +1,24 @@
+import { tourAgain } from '../dock-tour';
+import { onAndroid } from './android';
 import type { Commands } from './commands';
 import { entryKnown, setEntry } from './desktop-entry';
-import { Dialog } from './dialog';
-import { fromHtml, q, setHidden } from './dom';
-import { language, languages, onLanguage, setLanguage } from './i18n';
+import { fromHtml, q, setAttr, setHidden, setText } from './dom';
+import { FAMILY_PROFILES } from './family-themes';
+import { language, languages, onLanguage, setLanguage, t } from './i18n';
 import { isLang } from './i18n/langs';
-import { DEFAULT_THEME, THEME_CHOICES } from './theme';
+import type { ProvidersPane } from './providers';
+import { SettingsWindow } from './settings-window';
+import { DEFAULT_THEME, FAMILY_THEMES, OWN_THEMES, THEME_CHOICES, THEME_EVENT } from './theme';
 import { canChooseTitlebar } from './titlebar';
 import { readScale, setScale, UI_SCALE_EVENT, UI_SCALE_MAX, UI_SCALE_MIN, UI_SCALE_PRESETS } from './ui-scale';
 
-export class PreferencesDialog extends Dialog {
-  private readonly theme: HTMLSelectElement;
+export class PreferencesDialog {
+  private readonly frame: SettingsWindow;
+  private readonly themes: HTMLElement;
+  private readonly themeName: HTMLElement;
+  private readonly windowBody: HTMLElement;
+  private readonly tourNote: HTMLElement;
+  private readonly translucent: HTMLInputElement;
   private readonly layout: HTMLSelectElement;
   private readonly lang: HTMLSelectElement;
   private readonly menus: HTMLInputElement;
@@ -19,41 +28,70 @@ export class PreferencesDialog extends Dialog {
   private readonly scale: HTMLSelectElement;
   private readonly scaleCustom: HTMLInputElement;
 
-  constructor(private readonly commands: Commands) {
-    super('Preferences', 460);
+  constructor(private readonly commands: Commands, private readonly providers: ProvidersPane | null) {
+    this.themes = fromHtml(`<div class="fs-prefs"><div class="fs-swatches" role="group" aria-label="Theme">${FAMILY_THEMES.map(([id, label]) => `<button class="fs-swatch-theme" type="button" data-theme-id="${id}" aria-pressed="false" aria-label="${label}" title="${label}" style="background:${FAMILY_PROFILES[id][1]};border-color:${FAMILY_PROFILES[id][3]}"></button>`).join('')}</div>
+<p class="fs-pw-note fs-swatch-name" role="status" data-no-i18n></p>
+<h3 class="fs-pw-looks">More looks</h3>
+<div class="fs-provider-line">${OWN_THEMES.map(([id, label]) => `<button class="fs-btn fs-btn-sm" type="button" data-theme-id="${id}" aria-pressed="false">${label}</button>`).join('')}</div>
+<label class="fs-home-check"><input type="checkbox" data-k="translucent"><span>Translucent panels</span></label></div>`);
+    this.themeName = q(this.themes, '.fs-swatch-name');
+    const homeBody = fromHtml(`<div class="fs-prefs">
+<label class="fs-home-check"><input type="checkbox" data-k="launch"><span>Show Home Screen at Launch</span></label>
+<label class="fs-home-check"><input type="checkbox" data-k="last-close"><span>Show Home Screen When the Last Document Closes</span></label>
+</div>`);
+    const agentsBody = fromHtml(`<div class="fs-prefs"><div class="fs-pw-line"><span>Agent dock tour</span><button class="fs-btn" type="button">Show agent dock tour again</button></div><p class="fs-pw-note" role="status" data-no-i18n></p></div>`);
+    this.tourNote = q(agentsBody, '.fs-pw-note');
+    const keysBody = fromHtml(`<div class="fs-pw-line"><button class="fs-btn" type="button">Keyboard Shortcuts</button></div>`);
     const body = fromHtml(`<div class="fs-prefs">
-<label class="fs-pref-row"><span>Theme</span><select class="fs-input" data-k="theme"></select></label>
 <label class="fs-pref-row"><span>Layout</span><select class="fs-input" data-k="layout"><option value="panel">Panel layout</option><option value="tablet">Tablet Layout</option><option value="zbrush">ZUI Layout</option></select></label>
 <div class="fs-pref-row"><span>Interface size</span><span class="fs-pref-scale"><select class="fs-input" data-k="scale" aria-label="Interface size">${UI_SCALE_PRESETS.map((p) => `<option value="${p}">${Math.round(p * 100)}%</option>`).join('')}<option value="custom">Custom</option></select><input class="fs-input" type="number" data-k="scale-custom" min="${UI_SCALE_MIN * 100}" max="${UI_SCALE_MAX * 100}" step="5" aria-label="Custom interface size in percent"><span>%</span></span></div>
 <label class="fs-pref-row"><span>Language</span><select class="fs-input" data-k="lang" data-no-i18n></select></label>
 <label class="fs-home-check" data-k="menus-row" hidden><input type="checkbox" data-k="menus"><span>Use the desktop's titlebar</span></label>
-<label class="fs-home-check"><input type="checkbox" data-k="launch"><span>Show Home Screen at Launch</span></label>
-<label class="fs-home-check"><input type="checkbox" data-k="last-close"><span>Show Home Screen When the Last Document Closes</span></label>
 <label class="fs-home-check" data-k="entry-row" hidden><input type="checkbox" data-k="entry"><span>Add to the applications menu (AppImage)</span></label>
 </div>`);
-    this.theme = q(body, '[data-k="theme"]');
+    this.windowBody = body;
+    this.translucent = q(this.themes, '[data-k="translucent"]');
     this.layout = q(body, '[data-k="layout"]');
     this.lang = q(body, '[data-k="lang"]');
     this.menus = q(body, '[data-k="menus"]');
-    this.launch = q(body, '[data-k="launch"]');
-    this.lastClose = q(body, '[data-k="last-close"]');
+    this.launch = q(homeBody, '[data-k="launch"]');
+    this.lastClose = q(homeBody, '[data-k="last-close"]');
     this.entry = q(body, '[data-k="entry"]');
     this.scale = q(body, '[data-k="scale"]');
     this.scaleCustom = q(body, '[data-k="scale-custom"]');
-    for (const [id, label] of THEME_CHOICES) {
-      const o = document.createElement('option');
-      o.value = id;
-      o.textContent = label;
-      this.theme.appendChild(o);
-    }
     for (const [code, name] of languages()) {
       const o = document.createElement('option');
       o.value = code;
       o.textContent = name;
       this.lang.appendChild(o);
     }
-    this.body.appendChild(body);
-    this.theme.addEventListener('change', () => commands.run(`view.theme_${this.theme.value}`));
+    this.frame = new SettingsWindow([
+      { id: 'theme', title: 'Theme', glyph: 'mask', body: this.themes },
+      { id: 'window', title: 'Window', glyph: 'window', body },
+      { id: 'home', title: 'Home', glyph: 'home', body: homeBody },
+      ...(providers && !onAndroid() ? [{ id: 'agents', title: 'Agents', glyph: 'agent', body: agentsBody }] : []),
+      ...(providers ? [{ id: 'providers', title: 'Assistant', glyph: 'agentChat', body: providers.element }] : []),
+      { id: 'keys', title: 'Keyboard Shortcuts', glyph: 'keyboard', body: keysBody },
+    ]);
+    this.frame.onOpen = () => {
+      this.sync();
+      setText(this.tourNote, '');
+      this.providers?.load();
+    };
+    this.themes.addEventListener('click', (e) => {
+      const id = (e.target as Element).closest<HTMLElement>('[data-theme-id]')?.dataset.themeId;
+      if (id) commands.run(`view.theme_${id}`);
+    });
+    window.addEventListener(THEME_EVENT, () => this.syncTheme());
+    this.translucent.addEventListener('change', () => this.flip('view.translucent', this.translucent));
+    q(agentsBody, 'button').addEventListener('click', () => {
+      if (tourAgain()) this.frame.close();
+      else setText(this.tourNote, t('The tour starts the next time you open the agent dock.'));
+    });
+    q(keysBody, 'button').addEventListener('click', () => {
+      this.frame.close();
+      commands.run('app.shortcuts');
+    });
     this.layout.addEventListener('change', () => this.useLayout(this.layout.value));
     this.lang.addEventListener('change', () => {
       if (isLang(this.lang.value)) void setLanguage(this.lang.value);
@@ -75,18 +113,8 @@ export class PreferencesDialog extends Dialog {
         if (s) this.entry.checked = s.enabled;
       });
     });
-    const keys = this.button('Keyboard Shortcuts', 'ghost', () => {
-      this.close();
-      commands.run('app.shortcuts');
-    });
-    keys.classList.add('fs-btn-apart');
-    this.button('Providers...', 'ghost', () => {
-      this.close();
-      commands.run('app.providers');
-    });
-    this.button('Close', 'primary', () => this.close());
     onLanguage(() => {
-      if (this.isOpen) this.sync();
+      if (this.frame.isOpen) this.sync();
     });
   }
 
@@ -111,18 +139,24 @@ export class PreferencesDialog extends Dialog {
     this.layout.value = this.current();
   }
 
-  private sync(): void {
+  private syncTheme(): void {
     const theme = THEME_CHOICES.find(([n]) => this.checked(`view.theme_${n}`))?.[0] ?? DEFAULT_THEME;
-    if (this.theme.value !== theme) this.theme.value = theme;
+    for (const b of Array.from(this.themes.querySelectorAll<HTMLElement>('[data-theme-id]'))) setAttr(b, 'aria-pressed', String(b.dataset.themeId === theme));
+    setText(this.themeName, t(THEME_CHOICES.find(([n]) => n === theme)?.[1] ?? ''));
+    this.translucent.checked = this.checked('view.translucent');
+  }
+
+  private sync(): void {
+    this.syncTheme();
     if (this.layout.value !== this.current()) this.layout.value = this.current();
     if (this.lang.value !== language()) this.lang.value = language();
     const titlebar = canChooseTitlebar() && !!this.commands.get('view.desktop_titlebar');
-    setHidden(q(this.body, '[data-k="menus-row"]'), !titlebar);
+    setHidden(q(this.windowBody, '[data-k="menus-row"]'), !titlebar);
     this.menus.checked = titlebar && this.checked('view.desktop_titlebar');
     this.launch.checked = this.checked('pref.home_launch');
     this.lastClose.checked = this.checked('pref.home_last_close');
     const entry = entryKnown();
-    setHidden(q(this.body, '[data-k="entry-row"]'), !entry?.appimage);
+    setHidden(q(this.windowBody, '[data-k="entry-row"]'), !entry?.appimage);
     this.entry.checked = !!entry?.enabled;
     this.syncScale();
   }
@@ -135,8 +169,7 @@ export class PreferencesDialog extends Dialog {
     if (document.activeElement !== this.scaleCustom && this.scaleCustom.value !== percent) this.scaleCustom.value = percent;
   }
 
-  show(): void {
-    this.sync();
-    this.open(this.theme);
+  show(section = ''): void {
+    this.frame.open(section);
   }
 }

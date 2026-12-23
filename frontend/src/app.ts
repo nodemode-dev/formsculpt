@@ -1,5 +1,6 @@
 import { VERSION } from './version';
-import { el, revealApp, saveBlob, setAttr, setText } from './ui/dom';
+import { el, fromHtml, revealApp, saveBlob, setAttr, setText } from './ui/dom';
+import { icon } from './ui/icons';
 import { browserEngine, dispatch, fetchBooleanPreview, fetchTriplanarPreview, fetchCatalogue, fetchFile, fetchMesh, fetchVersion, lightboxOpen, lightboxPreview, lightboxProjects, lightboxSave, postBody, postJson, uploadFile, useBrowserEngine, type ObjectSummary, type SceneSummary } from './engine/service';
 import { BrowserEngine } from './engine/browser-engine';
 import { dataUrl, HostLink } from './host';
@@ -44,7 +45,8 @@ import { AboutDialog, PromptDialog, ShortcutsDialog } from './ui/app-dialogs';
 import { CommandPalette, fuzzyScore } from './ui/command-palette';
 import { itemsOf, MenuBar, PopupMenu } from './ui/menu';
 import { PreferencesDialog } from './ui/preferences';
-import { ProvidersDialog } from './ui/providers';
+import { ProvidersPane } from './ui/providers';
+import { startSelectLists } from './ui/select-list';
 import { formFactor, gpuNote, onAndroid, saveToDevice, startAndroid } from './ui/android';
 import { showEngineNotice } from './ui/engine-notice';
 import { menuDefs, OBJECT_ROW_MENU, PIN_MENU, TOOLBAR_MENU, tidy, VIEWPORT_MENU } from './ui/menus';
@@ -716,7 +718,9 @@ function buildShell(root: HTMLElement): Shell {
   const docName = el('span', 'bar-doc');
   docName.setAttribute('data-no-i18n', '');
   spacer.append(docName);
-  bar.append(brand, menubar, spacer, el('div', 'appbar-tools'));
+  const barTools = el('div', 'appbar-tools');
+  barTools.append(fromHtml(`<button type="button" class="cv-tt-btn" data-cmd="app.preferences" data-prefs-open title="Preferences" aria-label="Preferences" aria-haspopup="dialog" aria-expanded="false">${icon('settings', 16)}</button>`));
+  bar.append(brand, menubar, spacer, barTools);
 
   const rail = el('nav', 'rail');
   rail.setAttribute('aria-label', 'Tools');
@@ -7712,11 +7716,15 @@ function wireChrome(root: HTMLElement, shell: Shell): void {
   const shortcuts = new ShortcutsDialog(commands);
   const about = new AboutDialog();
   const palette = new CommandPalette(commands, menuDefs);
-  const prefs = new PreferencesDialog(commands);
-  const providersDialog = new ProvidersDialog();
+  let prefs: PreferencesDialog | null = null;
+  const openPreferences = (section?: string): void => {
+    prefs ??= new PreferencesDialog(commands, browserEngine() ? null : new ProvidersPane());
+    prefs.show(section);
+  };
   commands.add(
-    { id: 'app.preferences', label: 'Preferences', keys: ['Mod+,'], icon: 'settings', run: () => prefs.show() },
-    { id: 'app.providers', label: 'Providers...', enabled: () => !browserEngine(), run: () => providersDialog.show() },    { id: 'app.shortcuts', label: 'Keyboard Shortcuts', keys: ['Mod+/'], icon: 'keyboard', run: () => shortcuts.show() },
+    { id: 'app.preferences', label: 'Preferences', keys: ['Mod+,'], icon: 'settings', run: () => openPreferences() },
+    { id: 'app.providers', label: 'Providers...', enabled: () => !browserEngine(), run: () => openPreferences('providers') },
+    { id: 'app.shortcuts', label: 'Keyboard Shortcuts', keys: ['Mod+/'], icon: 'keyboard', run: () => shortcuts.show() },
     { id: 'app.palette', label: 'Command Palette', keys: ['Mod+K'], icon: 'search', run: () => palette.show() },
     { id: 'app.about', label: 'About formsculpt', icon: 'info', run: () => about.show() },
     { id: 'view.ui_zoom_in', label: 'Zoom In', keys: ['Mod+='], run: () => void zoomIn() },
@@ -7792,6 +7800,7 @@ function wireChrome(root: HTMLElement, shell: Shell): void {
 export function start(root: HTMLElement): void {
   const shell = buildShell(root);
   wireChrome(root, shell);
+  if (!onAndroid()) startSelectLists();
   mountHome();
   const fonts = Promise.race([
     (document.fonts?.ready ?? Promise.resolve()).catch(() => undefined),

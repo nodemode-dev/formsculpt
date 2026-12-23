@@ -9,13 +9,17 @@ import { applyFamilyColours, familyBackground, familyThemeId, FAMILY_PROFILES } 
 export const THEME_STORE = 'formsculpt.theme';
 const NODEMODE_STORE = 'nodemode_ui_settings';
 
-export const THEME_CHOICES: ReadonlyArray<readonly [string, string]> = [
-  ['nodemode', 'Follow NodeMode'], ['family', 'Form family theme'], ['dark', 'Dark theme'], ['light', 'Light theme'], ['contrast', 'High contrast'],
-  ['form-dark', 'FORM-DARK'], ['amoled', 'AMOLED Black'], ['studio', 'Studio Dark'], ['nodemode-dark', 'NodeMode Dark'], ['github-dark', 'GitHub Dark'],
+export const FAMILY_THEMES: ReadonlyArray<readonly [string, string]> = [
+  ['form-dark', 'FORM-DARK'], ['studio', 'Studio Dark'], ['nodemode-dark', 'NodeMode Dark'], ['light', 'Light theme'], ['github-dark', 'GitHub Dark'],
   ['midnight', 'Midnight Blue'], ['forest', 'Forest'], ['ember', 'Ember'], ['violet', 'Violet Haze'], ['slate', 'Slate'], ['mono', 'Mono Ink'],
-  ['sand', 'Sand (light)'], ['ocean', 'Deep Ocean'], ['rose', 'Rose Noir'], ['terminal', 'Terminal Green'], ['paper', 'Paper (light)'],
-  ['mist', 'Mist (light)'], ['sage', 'Sage (light)'], ['blossom', 'Blossom (light)'], ['graphite', 'Graphite'], ['dusk', 'Dusk'],
+  ['sand', 'Sand (light)'], ['ocean', 'Deep Ocean'], ['rose', 'Rose Noir'], ['terminal', 'Terminal Green'], ['high-contrast', 'High Contrast'],
+  ['amoled', 'AMOLED Black'], ['paper', 'Paper (light)'], ['mist', 'Mist (light)'], ['sage', 'Sage (light)'], ['blossom', 'Blossom (light)'],
+  ['graphite', 'Graphite'], ['dusk', 'Dusk'], ['fjord', 'Fjord'], ['aurora', 'Aurora'], ['cocoa', 'Cocoa'],
 ];
+export const OWN_THEMES: ReadonlyArray<readonly [string, string]> = [
+  ['nodemode', 'Follow NodeMode'], ['family', 'Form family theme'], ['dark', 'Dark theme'], ['contrast', 'High contrast'],
+];
+export const THEME_CHOICES: ReadonlyArray<readonly [string, string]> = [...FAMILY_THEMES, ...OWN_THEMES];
 export const DEFAULT_THEME = 'form-dark';
 const BUILT_IN = new Set(['nodemode', 'family', 'dark', 'light', 'contrast']);
 const NAMES = new Set(THEME_CHOICES.map(([id]) => id));
