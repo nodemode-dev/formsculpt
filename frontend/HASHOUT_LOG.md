@@ -33,6 +33,7 @@ frontend/
   src/ui/demos.ts         DEMOS, empty this release
   src/ui/preferences.ts   PreferencesDialog: theme, layout, language, Menus in Window, Home, key map
   src/ui/engine-notice.ts the browser-engine notice with Retry
+  src/ui/browser-menu.ts  hideBrowserMenu, the family's file: no browser menu on a right-click outside text
 ```
 
 ## Contents
@@ -2058,4 +2059,12 @@ FormVis puts a button over each `<select>`. Here selects also lie transparent ov
 - kind: feat
 - logged: v1.58.0 · 2026-12-21
 The settings glyph was sliders. The gear is also the last button of both title bars, with `data-prefs-open` so one function sets `aria-expanded` on every opener. Home's seam takes the arrow keys, Home, End and Enter, a double click resets it to 232 px (it was 248), and hiding the panel by a drag keeps the earlier width.
+
+## formsculpt 1.58.1 · no browser menu on a right-click
+
+### src/ui/browser-menu.ts, src/main.ts, public/splash.html · the browser's menu stays away
+- refers-to: src/ui/browser-menu.ts (new) :: hideBrowserMenu, keepsBrowserMenu; src/main.ts; public/splash.html (script)
+- kind: fix
+- logged: v1.58.1 · 2026-12-23
+`browser-menu.ts` is the family's file, copied whole. The window is a web page, so a right-click on the background, a button or a panel opened the browser's own menu (Back, Refresh, Save as, Print). One listener on `document`, in the bubble phase, prevents that; the app's own menus (viewport, object rows, sculpt cards, toolbars, tool rail) run first and are as they were, and so is the right drag that pans. The menu stays only where text is typed: `closest("input")` alone would also keep it on sliders, checkboxes and colour swatches. The terminal keeps it because xterm moves its text box under the pointer, so the menu there is Cut, Copy, Paste. Android is skipped: a long press selects text there and no browser menu exists. The splash is a page of its own with no module, so it has the one line in its script.
 

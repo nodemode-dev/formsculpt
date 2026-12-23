@@ -9,11 +9,13 @@ import './dock/dock.css';
 import './styles/chat.css';
 import './styles/android.css';
 import { start } from './app';
+import { hideBrowserMenu } from './ui/browser-menu';
 import { startLanguage, startPageTranslator } from './ui/i18n';
 import { startWindowKey } from './io/window-key';
 import { carryPanelSize } from './ui/layout';
 import { bootScale, setScale, syncScale } from './ui/ui-scale';
 
+hideBrowserMenu();
 const carried = carryPanelSize();
 if (carried === null) bootScale();
 const scaled = carried === null ? syncScale() : setScale(carried);
