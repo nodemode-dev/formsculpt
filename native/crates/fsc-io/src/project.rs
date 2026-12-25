@@ -41,6 +41,13 @@ pub fn save(scene: &Scene) -> Result<Vec<u8>, String> {
         if let Some(p) = o.parent {
             entry["parent"] = json!(p);
         }
+        if o.mesh.quads {
+            entry["quads"] = json!(true);
+        }
+        // Only a link that still holds is kept: a copy changed directly has already left its original.
+        if let Some(i) = o.instance.as_ref().filter(|i| i.own_revision == o.revision) {
+            entry["instance"] = json!({"source": i.source, "matrix": i.matrix});
+        }
         if o.material.linear {
             entry["material"]["linear"] = json!(true);
         }
@@ -109,6 +116,20 @@ pub fn save(scene: &Scene) -> Result<Vec<u8>, String> {
                     le["indices"] = json!(w.put(&format!("{ld}/indices.u32"), &u32s(&l.mesh.indices))?);
                     if l.mesh.has_paint() {
                         le["paint"] = json!(w.put(&format!("{ld}/paint.f32"), &l.mesh.paint_bytes())?);
+                    }
+                    if !l.mesh.uvs.is_empty() {
+                        let flat: Vec<f32> = l.mesh.uvs.iter().flatten().copied().collect();
+                        le["uvs"] = json!(w.put(&format!("{ld}/uvs.f32"), &f32s(&flat))?);
+                    }
+                    if l.mesh.has_groups() {
+                        le["groups"] = json!(w.put(&format!("{ld}/groups.u32"), &l.mesh.groups_bytes())?);
+                    }
+                    if l.mesh.has_hidden() {
+                        le["hidden"] = json!(w.put(&format!("{ld}/hidden.u8"), &l.mesh.hidden_bytes())?);
+                    }
+                    if l.mesh.has_creases() {
+                        let flat: Vec<u32> = l.mesh.creases.iter().flat_map(|&(a, b)| [a, b]).collect();
+                        le["creases"] = json!(w.put(&format!("{ld}/creases.u32"), &u32s(&flat))?);
                     }
                 }
                 if !l.evens.is_empty() {
@@ -363,6 +384,7 @@ pub fn open(bytes: Vec<u8>) -> Result<Scene, String> {
             }
             mesh.creases = flat.as_chunks::<2>().0.iter().map(|c| (c[0].min(c[1]), c[0].max(c[1]))).collect();
         }
+        mesh.quads = e["quads"].as_bool().unwrap_or(false) && mesh.indices.len().is_multiple_of(6);
         let maps = match e.get("maps").filter(|m| m.is_object()) {
             Some(m) => Some(fsc_core::Maps {
                 size: m["size"].as_u64().unwrap_or(0) as usize,
@@ -436,6 +458,29 @@ pub fn open(bytes: Vec<u8>) -> Result<Scene, String> {
                 if k != current {
                     level.mesh = checked(r.vec3(&le["positions"])?, r.u32(&le["indices"])?)?;
                     level.mesh.paint = r.paint(&le["paint"], level.mesh.vertex_count())?;
+                    // A level's extras that do not fit its mesh are left out; they never stop the project opening.
+                    let (vertices, triangles) = (level.mesh.vertex_count() as u32, level.mesh.triangle_count());
+                    if le["uvs"].is_string() {
+                        let flat = r.f32(&le["uvs"])?;
+                        if flat.len() == level.mesh.indices.len() * 2 {
+                            level.mesh.uvs = flat.as_chunks::<2>().0.to_vec();
+                        }
+                    }
+                    if le["groups"].is_string() {
+                        level.mesh.groups = Some(r.u32(&le["groups"])?).filter(|g| g.len() == triangles).unwrap_or_default();
+                    }
+                    if le["hidden"].is_string() {
+                        let hidden = r.raw(&le["hidden"])?;
+                        if hidden.len() == triangles {
+                            level.mesh.hidden = hidden.into_iter().map(|b| b != 0).collect();
+                        }
+                    }
+                    if le["creases"].is_string() {
+                        let flat = r.u32(&le["creases"])?;
+                        if flat.len() % 2 == 0 && flat.iter().all(|&v| v < vertices) {
+                            level.mesh.creases = flat.as_chunks::<2>().0.iter().map(|c| (c[0].min(c[1]), c[0].max(c[1]))).collect();
+                        }
+                    }
                 }
                 if le["evens"].is_string() {
                     level.evens = r.u32(&le["evens"])?;
@@ -551,6 +596,18 @@ pub fn open(bytes: Vec<u8>) -> Result<Scene, String> {
         }
         let at = scene.objects.len();
         scene.insert(at, o);
+    }
+    // Links are read once every object is in, since a copy may come before its original.
+    for e in manifest["objects"].as_array().into_iter().flatten() {
+        let link = &e["instance"];
+        let (Some(id), Some(source)) = (e["id"].as_u64(), link["source"].as_u64()) else { continue };
+        let (id, source) = (id as u32, source as u32);
+        let matrix: Vec<f32> = link["matrix"].as_array().into_iter().flatten().filter_map(|x| x.as_f64().map(|x| x as f32)).filter(|x| x.is_finite()).collect();
+        let Ok(matrix) = <[f32; 16]>::try_from(matrix) else { continue };
+        let Some(source_revision) = scene.get(source).filter(|_| source != id).map(|s| s.revision) else { continue };
+        if let Some(o) = scene.get_mut(id) {
+            o.instance = Some(fsc_core::Instance { source, matrix, source_revision, own_revision: o.revision });
+        }
     }
     scene.active = manifest["active"].as_u64().map(|a| a as u32).filter(|a| scene.get(*a).is_some());
     scene.mm_per_unit = manifest["mm_per_unit"].as_f64().filter(|m| m.is_finite() && *m > 0.0).map(|m| m as f32);

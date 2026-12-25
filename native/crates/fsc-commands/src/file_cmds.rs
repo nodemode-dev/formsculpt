@@ -62,6 +62,10 @@ pub fn open_data(s: &mut Session, bytes: Vec<u8>) -> Result<Value, CommandError>
     s.loads += 1;
     for o in scene.objects.iter_mut() {
         o.revision = (s.loads << 20) | (o.revision & 0xF_FFFF);
+        if let Some(i) = o.instance.as_mut() {
+            i.own_revision = o.revision;
+            i.source_revision = (s.loads << 20) | (i.source_revision & 0xF_FFFF);
+        }
     }
     scene.reserve(s.scene.high_water());
     s.stroke = None;
