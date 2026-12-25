@@ -1,7 +1,7 @@
 # Branching and releases
 
 - `main` is always releasable. Work happens on `feat/[topic]`, `fix/[topic]`, `docs/[topic]` or `chore/[topic]` and merges back.
-- Commits follow Conventional Commits with the version in the summary, for example `feat(engine): dyntopo (0.4.0)`, authored as `nodemode-ai <mackin@nodemode.ai>`.
+- Commits follow Conventional Commits with the version in the summary, for example `feat(engine): dyntopo (0.4.0)`. nodemode-ai's own work is authored as `nodemode-ai <mackin@nodemode.ai>`; a contributor, and any chat or agent working for one, commits under the contributor's own name and GitHub email, and nobody else's commits are re-authored, re-signed, squashed or rebased.
 - Versions are `v*.*.*` with dots, bumped together in: `frontend/package.json`, `frontend/package-lock.json` (two fields), `frontend/src/version.ts`, `backend/app/__init__.py`, `native/Cargo.toml` (`[workspace.package] version`) and `native/Cargo.lock`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/tauri.conf.json`, `backend/requirements_android.txt` (the engine module's pin), `integrations/blender/formsculpt_link/blender_manifest.toml`, the skill's tool reference (written by `./formsculpt agents sync`), the README version badge and status badge (`Live - vX.Y.Z`), and a new `CHANGELOG.md` section. The bump commit is the last commit of a release.
 - Pull requests merge into `main` with a merge commit, through the owner's `fpush` or `formpr`. Never squash and never rebase-merge.
 - Tags read `v` and three numbers with dots (`v1.42.1`) and belong to `main` only; formcompiler sets them at the commit it built.
