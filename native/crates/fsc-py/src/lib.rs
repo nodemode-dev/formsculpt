@@ -53,28 +53,35 @@ impl Engine {
     }
 
     #[pyo3(signature = (file_name, data, name=None, scale=1.0, up_axis="y", merge=false))]
-    fn import_bytes(&self, file_name: &str, data: &[u8], name: Option<&str>, scale: f32, up_axis: &str, merge: bool) -> PyResult<String> {
+    fn import_bytes(&self, py: Python<'_>, file_name: &str, data: &[u8], name: Option<&str>, scale: f32, up_axis: &str, merge: bool) -> PyResult<String> {
         let ex = exchange(scale, up_axis, false, merge)?;
-        let mut session = self.session.lock().map_err(|_| PyValueError::new_err("engine session poisoned"))?;
-        Ok(reply(fsc_commands::import_data_with(&mut session, file_name, data, name, &ex)))
+        py.detach(|| {
+            let mut session = self.session.lock().map_err(|_| PyValueError::new_err("engine session poisoned"))?;
+            Ok(reply(fsc_commands::import_data_with(&mut session, file_name, data, name, &ex)))
+        })
     }
 
     #[pyo3(signature = (file_name, ids=None, scale=1.0, up_axis="y", triangulate=false))]
     fn export_bytes<'py>(&self, py: Python<'py>, file_name: &str, ids: Option<Vec<u32>>, scale: f32, up_axis: &str, triangulate: bool) -> PyResult<Bound<'py, PyBytes>> {
         let ex = exchange(scale, up_axis, triangulate, false)?;
-        let session = self.session.lock().map_err(|_| PyValueError::new_err("engine session poisoned"))?;
-        let ids = ids.unwrap_or_else(|| session.scene.objects.iter().filter(|o| o.visible).map(|o| o.id).collect());
-        if let Some(missing) = ids.iter().find(|&&id| session.scene.get(id).is_none()) {
-            return Err(PyKeyError::new_err(format!("no object {missing}")));
-        }
-        let bytes = fsc_commands::export_data_with(&session, file_name, &ids, &ex).map_err(|e| PyValueError::new_err(e.message))?;
+        let bytes = py.detach(|| {
+            let session = self.session.lock().map_err(|_| PyValueError::new_err("engine session poisoned"))?;
+            let ids = ids.unwrap_or_else(|| session.scene.objects.iter().filter(|o| o.visible).map(|o| o.id).collect());
+            if let Some(missing) = ids.iter().find(|&&id| session.scene.get(id).is_none()) {
+                return Err(PyKeyError::new_err(format!("no object {missing}")));
+            }
+            fsc_commands::export_data_with(&session, file_name, &ids, &ex).map_err(|e| PyValueError::new_err(e.message))
+        })?;
         Ok(PyBytes::new(py, &bytes))
     }
 
     fn maps<'py>(&self, py: Python<'py>, id: u32) -> PyResult<Option<MapFiles<'py>>> {
-        let session = self.session.lock().map_err(|_| PyValueError::new_err("engine session poisoned"))?;
-        let object = session.scene.get(id).ok_or_else(|| PyKeyError::new_err(format!("no object {id}")))?;
-        Ok(object.maps.as_ref().map(|m| {
+        let found = py.detach(|| {
+            let session = self.session.lock().map_err(|_| PyValueError::new_err("engine session poisoned"))?;
+            let object = session.scene.get(id).ok_or_else(|| PyKeyError::new_err(format!("no object {id}")))?;
+            Ok::<_, PyErr>(object.maps.as_ref().map(|m| (object.name.clone(), m.clone())))
+        })?;
+        Ok(found.map(|(name, m)| {
             let mut files = vec![
                 ("color.png".to_string(), PyBytes::new(py, &m.color_png)),
                 ("roughness_metal.png".to_string(), PyBytes::new(py, &m.mr_png)),
@@ -84,50 +91,56 @@ impl Engine {
             if !m.emissive_png.is_empty() {
                 files.push(("emissive.png".to_string(), PyBytes::new(py, &m.emissive_png)));
             }
-            (object.name.clone(), files)
+            (name, files)
         }))
     }
 
     /// Face groups (u32 per triangle) and the hidden flags drawn by (u8 per triangle); each empty when there are none.
     fn faces<'py>(&self, py: Python<'py>, id: u32) -> PyResult<(Bound<'py, PyBytes>, Bound<'py, PyBytes>)> {
-        let session = self.session.lock().map_err(|_| PyValueError::new_err("engine session poisoned"))?;
-        let object = session.scene.get(id).ok_or_else(|| PyKeyError::new_err(format!("no object {id}")))?;
-        Ok((PyBytes::new(py, &object.mesh.groups_bytes()), PyBytes::new(py, &fsc_commands::live::hidden_bytes(object))))
+        let (groups, hidden) = py.detach(|| {
+            let session = self.session.lock().map_err(|_| PyValueError::new_err("engine session poisoned"))?;
+            let object = session.scene.get(id).ok_or_else(|| PyKeyError::new_err(format!("no object {id}")))?;
+            Ok::<_, PyErr>((object.mesh.groups_bytes(), fsc_commands::live::hidden_bytes(object)))
+        })?;
+        Ok((PyBytes::new(py, &groups), PyBytes::new(py, &hidden)))
     }
 
     fn mesh<'py>(&self, py: Python<'py>, id: u32) -> PyResult<MeshBuffers<'py>> {
-        let session = self.session.lock().map_err(|_| PyValueError::new_err("engine session poisoned"))?;
-        let object = session.scene.get(id).ok_or_else(|| PyKeyError::new_err(format!("no object {id}")))?;
-        Ok((
-            PyBytes::new(py, &object.mesh.positions_bytes()),
-            PyBytes::new(py, &object.mesh.normals_bytes()),
-            PyBytes::new(py, &object.mesh.indices_bytes()),
-            PyBytes::new(py, &object.mask_bytes()),
-            object.revision,
-            PyBytes::new(py, &object.mesh.paint_bytes()),
-        ))
+        let (positions, normals, indices, mask, revision, paint) = py.detach(|| {
+            let session = self.session.lock().map_err(|_| PyValueError::new_err("engine session poisoned"))?;
+            let object = session.scene.get(id).ok_or_else(|| PyKeyError::new_err(format!("no object {id}")))?;
+            Ok::<_, PyErr>((object.mesh.positions_bytes(), object.mesh.normals_bytes(), object.mesh.indices_bytes(), object.mask_bytes(), object.revision, object.mesh.paint_bytes()))
+        })?;
+        Ok((PyBytes::new(py, &positions), PyBytes::new(py, &normals), PyBytes::new(py, &indices), PyBytes::new(py, &mask), revision, PyBytes::new(py, &paint)))
     }
 
     /// Dynamic subdivision: the object's mesh Loop-subdivided `levels` times (1 to 3) for display only, the sculpted mesh
     /// unchanged (fsc_topo::smooth_preview). Returns positions, normals, indices, revision and paint (empty if none).
     fn mesh_smooth<'py>(&self, py: Python<'py>, id: u32, levels: u32) -> PyResult<SmoothBuffers<'py>> {
-        let session = self.session.lock().map_err(|_| PyValueError::new_err("engine session poisoned"))?;
-        let object = session.scene.get(id).ok_or_else(|| PyKeyError::new_err(format!("no object {id}")))?;
-        let mesh = fsc_topo::smooth_preview(&object.mesh, levels);
-        Ok((PyBytes::new(py, &mesh.positions_bytes()), PyBytes::new(py, &mesh.normals_bytes()), PyBytes::new(py, &mesh.indices_bytes()), object.revision, PyBytes::new(py, &mesh.paint_bytes())))
+        let (positions, normals, indices, revision, paint) = py.detach(|| {
+            let session = self.session.lock().map_err(|_| PyValueError::new_err("engine session poisoned"))?;
+            let object = session.scene.get(id).ok_or_else(|| PyKeyError::new_err(format!("no object {id}")))?;
+            let mesh = fsc_topo::smooth_preview(&object.mesh, levels);
+            Ok::<_, PyErr>((mesh.positions_bytes(), mesh.normals_bytes(), mesh.indices_bytes(), object.revision, mesh.paint_bytes()))
+        })?;
+        Ok((PyBytes::new(py, &positions), PyBytes::new(py, &normals), PyBytes::new(py, &indices), revision, PyBytes::new(py, &paint)))
     }
 
     /// The live boolean preview of two objects as an FSCM payload (fsc_commands::live::boolean_payload).
     fn boolean_preview<'py>(&self, py: Python<'py>, a: u32, b: u32, op: &str) -> PyResult<Bound<'py, PyBytes>> {
-        let session = self.session.lock().map_err(|_| PyValueError::new_err("engine session poisoned"))?;
-        let bytes = fsc_commands::live::boolean_payload(&session, a, b, op).map_err(|e| if e.code == "not_found" { PyKeyError::new_err(e.message) } else { PyValueError::new_err(e.message) })?;
+        let bytes = py.detach(|| {
+            let session = self.session.lock().map_err(|_| PyValueError::new_err("engine session poisoned"))?;
+            fsc_commands::live::boolean_payload(&session, a, b, op).map_err(|e| if e.code == "not_found" { PyKeyError::new_err(e.message) } else { PyValueError::new_err(e.message) })
+        })?;
         Ok(PyBytes::new(py, &bytes))
     }
 
     /// A triplanar's solid as its masks stand, as an FSCM payload (fsc_commands::live::triplanar_payload).
     fn triplanar_preview<'py>(&self, py: Python<'py>, id: u32, resolution: u32) -> PyResult<Bound<'py, PyBytes>> {
-        let session = self.session.lock().map_err(|_| PyValueError::new_err("engine session poisoned"))?;
-        let bytes = fsc_commands::live::triplanar_payload(&session, id, resolution).map_err(|e| if e.code == "not_found" { PyKeyError::new_err(e.message) } else { PyValueError::new_err(e.message) })?;
+        let bytes = py.detach(|| {
+            let session = self.session.lock().map_err(|_| PyValueError::new_err("engine session poisoned"))?;
+            fsc_commands::live::triplanar_payload(&session, id, resolution).map_err(|e| if e.code == "not_found" { PyKeyError::new_err(e.message) } else { PyValueError::new_err(e.message) })
+        })?;
         Ok(PyBytes::new(py, &bytes))
     }
 
