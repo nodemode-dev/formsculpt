@@ -7,7 +7,7 @@ use crate::scene_cmds::summary;
 use crate::sculpt_cmds::target;
 use crate::{CommandError, Session};
 
-const MAX_TRIANGLES: usize = 8_000_000;
+pub(crate) const MAX_TRIANGLES: usize = 8_000_000;
 
 fn bad(msg: impl Into<String>) -> CommandError {
     CommandError::new("bad_arguments", msg)

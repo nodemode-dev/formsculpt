@@ -308,6 +308,20 @@ fn primitive_mesh(args: &Value) -> Result<(fsc_core::Mesh, String), CommandError
         "head" | "triplanar" => Primitive::Icosahedron { radius: size, subdivisions: 0, project: true },
         other => return Err(CommandError::new("bad_arguments", format!("unknown kind {other}; use one of {}", Primitive::KINDS.join(", ")))),
     };
+    // The other kinds stay under the limit at their highest detail.
+    let grid = match primitive {
+        Primitive::Cube { divisions, .. } | Primitive::QuadSphere { divisions, .. } => Some((12, divisions as usize)),
+        Primitive::Plane { divisions, .. } => Some((2, divisions as usize)),
+        _ => None,
+    };
+    if let Some((each, divisions)) = grid {
+        let limit = crate::topo_cmds::MAX_TRIANGLES;
+        let projected = each * divisions * divisions;
+        if projected > limit {
+            let fits = (limit / each).isqrt();
+            return Err(CommandError::new("bad_arguments", format!("that would make {projected} triangles; the limit is {limit}. Use a detail of {fits} or less")));
+        }
+    }
     Ok((primitive.build(), kind.to_string()))
 }
 
