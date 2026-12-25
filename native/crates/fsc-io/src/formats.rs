@@ -1,6 +1,8 @@
+use std::collections::{HashMap, HashSet};
 use std::io::{Cursor, Read, Write};
 
 use fsc_core::Mesh;
+use glam::Mat4;
 
 use crate::bin::{compacted, welded};
 
@@ -369,18 +371,80 @@ fn attr(tag: &str, name: &str) -> Option<String> {
     Some(tag[at..end].to_string())
 }
 
-pub fn read_3mf(bytes: &[u8]) -> Result<Vec<Named>, String> {
-    let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).map_err(|e| format!("the 3MF is not a readable zip: {e}"))?;
-    let name = (0..zip.len()).filter_map(|i| zip.by_index(i).ok().map(|f| f.name().to_string())).find(|n| n.to_lowercase().ends_with(".model")).ok_or("the 3MF has no model part")?;
+type Package<'a> = zip::ZipArchive<Cursor<&'a [u8]>>;
+
+/// The most triangles and placed objects a 3MF is built into: a few components can repeat one mesh without end.
+const BUILT_TRIANGLES: usize = 1 << 26;
+const BUILT_OBJECTS: usize = 100_000;
+
+/// Where an object of a 3MF goes: an item of its build, or a component of another object. `part` names the model part
+/// holding the object when it is not the one that places it (the production extension's path).
+#[derive(Clone)]
+struct Placed {
+    part: Option<String>,
+    id: String,
+    at: Mat4,
+}
+
+struct Solid {
+    name: Option<String>,
+    positions: Vec<[f32; 3]>,
+    faces: Vec<u32>,
+    components: Vec<Placed>,
+}
+
+/// One model part of a 3MF, in millimetres.
+struct Model {
+    solids: HashMap<String, Solid>,
+    order: Vec<String>,
+    items: Vec<Placed>,
+}
+
+fn placed(tag: &str, mm: f32) -> Result<Placed, String> {
+    let tag = &tag[..tag.find('>').unwrap_or(tag.len())];
+    let at = match attr(tag, "transform") {
+        None => Mat4::IDENTITY,
+        Some(t) => {
+            let m: Vec<f32> = t.split_whitespace().filter_map(|x| x.parse().ok()).filter(|x: &f32| x.is_finite()).collect();
+            let [a, b, c, d, e, f, g, h, i, x, y, z] = <[f32; 12]>::try_from(m).map_err(|_| "a 3MF transform is not twelve numbers")?;
+            Mat4::from_cols_array(&[a, b, c, 0.0, d, e, f, 0.0, g, h, i, 0.0, x * mm, y * mm, z * mm, 1.0])
+        }
+    };
+    let id = attr(tag, "objectid").ok_or("a 3MF build item or component names no object")?;
+    Ok(Placed { part: attr(tag, "p:path").or_else(|| attr(tag, "path")), id, at })
+}
+
+/// The part a 3MF package says it starts from.
+fn start_part(zip: &mut Package) -> Option<String> {
+    let mut rels = String::new();
+    zip.by_name("_rels/.rels").ok()?.take(1 << 20).read_to_string(&mut rels).ok()?;
+    rels.split("<Relationship").map(|t| &t[..t.find('>').unwrap_or(t.len())]).find(|t| attr(t, "Type").is_some_and(|k| k.ends_with("/3dmodel"))).and_then(|t| attr(t, "Target"))
+}
+
+/// Reads one model part, taking its size from what may still be read (`left`).
+fn read_model(zip: &mut Package, name: &str, left: &mut u64) -> Result<Model, String> {
     let mut xml = String::new();
-    zip.by_name(&name).map_err(|e| e.to_string())?.take(crate::project::ENTRY_MAX + 1).read_to_string(&mut xml).map_err(|e| e.to_string())?;
-    if xml.len() as u64 > crate::project::ENTRY_MAX {
-        return Err("the 3MF model part is too large to read".into());
+    zip.by_name(name).map_err(|e| e.to_string())?.take(*left + 1).read_to_string(&mut xml).map_err(|e| e.to_string())?;
+    *left = left.checked_sub(xml.len() as u64).ok_or("the 3MF model part is too large to read")?;
+    let head = xml.find("<model").map_or("", |at| &xml[at..]);
+    let mm = match attr(&head[..head.find('>').unwrap_or(0)].replace(char::is_whitespace, " "), "unit").as_deref() {
+        Some("micron") => 0.001,
+        Some("centimeter") => 10.0,
+        Some("inch") => 25.4,
+        Some("foot") => 304.8,
+        Some("meter") => 1000.0,
+        _ => 1.0,
+    };
+    let mut model = Model { solids: HashMap::new(), order: Vec::new(), items: Vec::new() };
+    for item in xml.find("<build").map_or("", |at| &xml[at..]).split("<item").skip(1).filter(|t| t.starts_with(char::is_whitespace)) {
+        model.items.push(placed(item, mm)?);
     }
-    let mut out = Vec::new();
     for chunk in xml.split("<object").skip(1) {
         let head = &chunk[..chunk.find('>').unwrap_or(0)];
-        let obj_name = attr(head, "name").unwrap_or_else(|| format!("Object {}", attr(head, "id").unwrap_or_default()));
+        let mut components = Vec::new();
+        for c in chunk.split("<component").skip(1).filter(|t| t.starts_with(char::is_whitespace)) {
+            components.push(placed(c, mm)?);
+        }
         let mut positions = Vec::new();
         let mut faces = Vec::new();
         for v in chunk.split("<vertex").skip(1) {
@@ -389,7 +453,7 @@ pub fn read_3mf(bytes: &[u8]) -> Result<Vec<Named>, String> {
             }
             let tag = &v[..v.find('>').unwrap_or(v.len())];
             let g = |k: &str| attr(tag, k).and_then(|s| s.parse::<f32>().ok()).ok_or_else(|| "a 3MF vertex has a bad coordinate".to_string());
-            positions.push([g("x")?, g("y")?, g("z")?]);
+            positions.push([g("x")? * mm, g("y")? * mm, g("z")? * mm]);
         }
         for t in chunk.split("<triangle").skip(1) {
             if !t.starts_with(char::is_whitespace) {
@@ -402,12 +466,57 @@ pub fn read_3mf(bytes: &[u8]) -> Result<Vec<Named>, String> {
         if faces.iter().any(|&i| i as usize >= positions.len()) {
             return Err("a 3MF triangle points past its vertices".into());
         }
-        if !faces.is_empty() {
-            out.push((obj_name, Mesh::new(positions, faces)));
+        let id = attr(head, "id").unwrap_or_default();
+        if model.solids.insert(id.clone(), Solid { name: attr(head, "name"), positions, faces, components }).is_none() {
+            model.order.push(id);
         }
         if chunk.contains("</resources>") {
             break;
         }
+    }
+    Ok(model)
+}
+
+/// Reads a 3MF in millimetres: every mesh its build places, through components and the model parts they name, each
+/// under its transforms. An object nothing places is read where it was modelled.
+pub fn read_3mf(bytes: &[u8]) -> Result<Vec<Named>, String> {
+    let mut zip = Package::new(Cursor::new(bytes)).map_err(|e| format!("the 3MF is not a readable zip: {e}"))?;
+    let names: Vec<String> = (0..zip.len()).filter_map(|i| zip.by_index(i).ok().map(|f| f.name().to_string())).collect();
+    let find = |want: &str| names.iter().find(|n| n.trim_start_matches('/').eq_ignore_ascii_case(want.trim_start_matches('/'))).cloned();
+    let root = start_part(&mut zip).and_then(|t| find(&t)).or_else(|| names.iter().find(|n| n.to_lowercase().ends_with(".model")).cloned()).ok_or("the 3MF has no model part")?;
+    let mut left = crate::project::ENTRY_MAX;
+    let first = read_model(&mut zip, &root, &mut left)?;
+    let used: HashSet<&str> = first.items.iter().chain(first.solids.values().flat_map(|s| &s.components)).filter(|p| p.part.as_deref().is_none_or(|x| find(x).as_ref() == Some(&root))).map(|p| p.id.as_str()).collect();
+    let loose = first.order.iter().filter(|id| !used.contains(id.as_str())).map(|id| Placed { part: None, id: id.clone(), at: Mat4::IDENTITY });
+    let mut todo: Vec<(String, Placed, Option<String>)> = first.items.iter().cloned().chain(loose).map(|p| (root.clone(), p, None)).collect();
+    todo.reverse();
+    let mut models = HashMap::from([(root, first)]);
+    let mut out = Vec::new();
+    let (mut objects, mut triangles) = (0, 0);
+    while let Some((part, p, name)) = todo.pop() {
+        let part = match &p.part {
+            Some(x) => find(x).ok_or_else(|| format!("the 3MF is missing its part {x}"))?,
+            None => part,
+        };
+        if !models.contains_key(&part) {
+            models.insert(part.clone(), read_model(&mut zip, &part, &mut left)?);
+        }
+        let solid = models[&part].solids.get(&p.id).ok_or_else(|| format!("the 3MF places object {}, which it does not hold", p.id))?;
+        objects += 1;
+        triangles += solid.faces.len() / 3;
+        if objects + todo.len() + solid.components.len() > BUILT_OBJECTS || triangles > BUILT_TRIANGLES {
+            return Err("the 3MF repeats its objects too many times to read".into());
+        }
+        let name = solid.name.clone().or(name);
+        if !solid.faces.is_empty() {
+            let positions = solid.positions.iter().map(|&q| p.at.transform_point3(q.into()).to_array()).collect();
+            let mut faces = solid.faces.clone();
+            if p.at.determinant() < 0.0 {
+                faces.as_chunks_mut::<3>().0.iter_mut().for_each(|t| t.swap(1, 2));
+            }
+            out.push((name.clone().unwrap_or_else(|| format!("Object {}", p.id)), Mesh::new(positions, faces)));
+        }
+        todo.extend(solid.components.iter().rev().map(|c| (part.clone(), Placed { at: p.at * c.at, ..c.clone() }, name.clone())));
     }
     if out.is_empty() {
         return Err("the 3MF has no mesh objects".into());
