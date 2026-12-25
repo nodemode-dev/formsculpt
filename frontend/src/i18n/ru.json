@@ -1421,6 +1421,7 @@
  "File scale": "Масштаб файла",
  "File up axis": "Вертикальная ось файла",
  "Import as one object": "Импорт одним объектом",
+ "Opened {name} without its rig; a file turned upright or joined into one object loses it": "Файл {name} открыт без рига; файл, повёрнутый вертикально или объединённый в один объект, его теряет",
  "Y up (formsculpt, glTF)": "Y вверх (formsculpt, glTF)",
  "Z up (Blender)": "Z вверх (Blender)",
  "Focal Shift": "Сдвиг фокуса",

@@ -1421,6 +1421,7 @@
  "File scale": "檔案縮放",
  "File up axis": "檔案向上軸",
  "Import as one object": "匯入為一個物件",
+ "Opened {name} without its rig; a file turned upright or joined into one object loses it": "已開啟 {name}，但不含綁定；轉為直立或合併為一個物件的檔案會失去綁定",
  "Y up (formsculpt, glTF)": "Y 軸向上 (formsculpt, glTF)",
  "Z up (Blender)": "Z 軸向上 (Blender)",
  "Focal Shift": "焦點偏移",

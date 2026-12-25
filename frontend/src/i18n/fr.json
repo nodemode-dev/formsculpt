@@ -1421,6 +1421,7 @@
  "File scale": "Échelle du fichier",
  "File up axis": "Axe vertical du fichier",
  "Import as one object": "Importer en un seul objet",
+ "Opened {name} without its rig; a file turned upright or joined into one object loses it": "{name} a été ouvert sans son rig ; un fichier redressé ou réuni en un seul objet le perd",
  "Y up (formsculpt, glTF)": "Y vers le haut (formsculpt, glTF)",
  "Z up (Blender)": "Z vers le haut (Blender)",
  "Focal Shift": "Décalage focal",

@@ -1421,6 +1421,7 @@
  "File scale": "파일 배율",
  "File up axis": "파일 위쪽 축",
  "Import as one object": "하나의 오브젝트로 가져오기",
+ "Opened {name} without its rig; a file turned upright or joined into one object loses it": "{name} 파일을 리그 없이 열었습니다. 위쪽 축을 돌리거나 하나의 오브젝트로 합친 파일은 리그를 잃습니다",
  "Y up (formsculpt, glTF)": "Y 위쪽 (formsculpt, glTF)",
  "Z up (Blender)": "Z 위쪽 (Blender)",
  "Focal Shift": "포컬 시프트",

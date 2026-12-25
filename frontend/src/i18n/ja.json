@@ -1421,6 +1421,7 @@
  "File scale": "ファイルのスケール",
  "File up axis": "ファイルの上方向軸",
  "Import as one object": "1 つのオブジェクトとして読み込み",
+ "Opened {name} without its rig; a file turned upright or joined into one object loses it": "{name} をリグなしで開きました。上方向軸を変えたファイルや 1 つのオブジェクトにまとめたファイルではリグが失われます",
  "Y up (formsculpt, glTF)": "Y が上 (formsculpt, glTF)",
  "Z up (Blender)": "Z が上 (Blender)",
  "Focal Shift": "フォーカルシフト",

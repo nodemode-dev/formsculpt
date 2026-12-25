@@ -1421,6 +1421,7 @@
  "File scale": "Skala file",
  "File up axis": "Sumbu atas file",
  "Import as one object": "Impor sebagai satu objek",
+ "Opened {name} without its rig; a file turned upright or joined into one object loses it": "{name} dibuka tanpa rignya; file yang ditegakkan atau digabung menjadi satu objek akan kehilangan rig",
  "Y up (formsculpt, glTF)": "Y ke atas (formsculpt, glTF)",
  "Z up (Blender)": "Z ke atas (Blender)",
  "Focal Shift": "Pergeseran fokus",

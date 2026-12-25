@@ -6384,7 +6384,7 @@ class SceneView {
     setText(this.shell.statTris, active ? active.triangles.toLocaleString('en-US') : '0');
     const leveled = active !== undefined && active.levels > 1;
     setText(this.shell.statLevel, leveled ? `${active.level} of ${active.levels - 1}` : 'none');
-    const fixed = leveled || (active !== undefined && active.layers.length > 0);
+    const fixed = leveled || (active !== undefined && (active.layers.length > 0 || (active.paint_layers?.length ?? 0) > 0 || !!active.character));
     if (this.shell.dyntopo.disabled !== fixed) this.shell.dyntopo.disabled = fixed;
     this.patchLayers(active);
     this.patchPaintLayers(active);
@@ -6588,6 +6588,7 @@ class SceneView {
       note: (text) => this.note(text),
       importFile: async (file) => {
         const reply = await uploadFile<unknown>(file, file.name, { scale: this.exchangeScale(), up_axis: this.shell.fileUp.value === 'z' ? 'z' : 'y' });
+        if (reply.ok) this.note(this.openedNote(file.name, reply.result));
         if (reply.ok && file.name.toLowerCase().endsWith('.fsc')) this.forgetScene();
         await this.refresh();
         if (reply.ok) this.frameActive();
@@ -6742,10 +6743,15 @@ class SceneView {
     this.shell.fileInput.value = '';
     if (!file || (file.name.toLowerCase().endsWith('.fsc') && !(await askUnsaved()))) return;
     const reply = await uploadFile<unknown>(file, file.name, { scale: this.exchangeScale(), up_axis: this.shell.fileUp.value === 'z' ? 'z' : 'y', merge: this.shell.importMerge.checked });
-    this.note(reply.ok ? `Opened ${file.name}` : reply.error.message);
+    this.note(reply.ok ? this.openedNote(file.name, reply.result) : reply.error.message);
     if (reply.ok && file.name.toLowerCase().endsWith('.fsc')) this.forgetScene();
     await this.refresh();
     if (reply.ok) this.frameActive();
+  }
+
+  private openedNote(name: string, result: unknown): string {
+    const dropped = (result as { rigs_dropped?: number } | null)?.rigs_dropped ?? 0;
+    return dropped > 0 ? t('Opened {name} without its rig; a file turned upright or joined into one object loses it').replace('{name}', name) : `Opened ${name}`;
   }
 
   /** Files the system handed the desktop app (a double-clicked project, a second launch): a project opens, a mesh imports. */
@@ -6757,7 +6763,7 @@ class SceneView {
       const reply = project
         ? await dispatch<unknown>('open_project', { path })
         : await dispatch<unknown>('import_mesh', { path, scale: this.exchangeScale(), up_axis: this.shell.fileUp.value === 'z' ? 'z' : 'y', merge: this.shell.importMerge.checked });
-      this.note(reply.ok ? `Opened ${name}` : reply.error.message);
+      this.note(reply.ok ? this.openedNote(name, reply.result) : reply.error.message);
       if (reply.ok && project) this.forgetScene();
       await this.refresh();
       if (reply.ok) this.frameActive();
@@ -6890,9 +6896,17 @@ class SceneView {
     await this.refresh();
   }
 
+  private bridgeProblems = '[]';
+
   private async bridgeSync(): Promise<void> {
     const reply = await dispatch<{ updated: { name: string }[]; problems: { message: string }[]; bridges: unknown[] }>('bridge_sync', {});
     if (!reply.ok) return;
+    // Every sync lists a problem until it clears; each is shown once.
+    const problems = JSON.stringify(reply.result.problems);
+    if (problems !== this.bridgeProblems) {
+      this.bridgeProblems = problems;
+      if (reply.result.problems.length) this.note(reply.result.problems.map((p) => p.message).join(' · '));
+    }
     if (reply.result.updated.length) {
       this.note(`${reply.result.updated.map((o) => o.name).join(', ')} came back from the other app`);
       await this.refresh();

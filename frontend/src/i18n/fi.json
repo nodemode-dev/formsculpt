@@ -1421,6 +1421,7 @@
  "File scale": "Tiedoston mittakaava",
  "File up axis": "Tiedoston pystyakseli",
  "Import as one object": "Tuo yhtenä objektina",
+ "Opened {name} without its rig; a file turned upright or joined into one object loses it": "{name} avattiin ilman rigiä; pystyyn käännetty tai yhdeksi objektiksi yhdistetty tiedosto menettää sen",
  "Y up (formsculpt, glTF)": "Y ylös (formsculpt, glTF)",
  "Z up (Blender)": "Z ylös (Blender)",
  "Focal Shift": "Polttopisteen siirto",

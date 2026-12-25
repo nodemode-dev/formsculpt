@@ -116,6 +116,9 @@ pub struct Session {
     /// Objects sent out through bridge_send or gof_send: the object, the file, the file's modification time when last
     /// seen, and the scale the file was written at (an edit read back is divided by it).
     pub bridges: Vec<(fsc_core::ObjectId, String, std::time::SystemTime, f32)>,
+    /// Bridged files whose last save was refused: the save's time and the object's vertex count then, so the file is
+    /// read again only once one of them changes or the refusal no longer holds.
+    pub(crate) bridge_refused: std::collections::HashMap<String, (std::time::SystemTime, usize)>,
     /// The channel last copied with channel_copy.
     pub(crate) clipboard: Option<selection_cmds::Clip>,
     /// The images held on the Spotlight with their placement over the view; not in the undo history or projects.

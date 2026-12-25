@@ -1421,6 +1421,7 @@
  "File scale": "Filskala",
  "File up axis": "Filens opadakse",
  "Import as one object": "Importér som ét objekt",
+ "Opened {name} without its rig; a file turned upright or joined into one object loses it": "Åbnede {name} uden dens rig; en fil, der rejses op eller samles til ét objekt, mister den",
  "Y up (formsculpt, glTF)": "Y op (formsculpt, glTF)",
  "Z up (Blender)": "Z op (Blender)",
  "Focal Shift": "Fokusforskydning",
