@@ -80,6 +80,35 @@ pub(crate) fn move_positions(s: &mut Session, id: ObjectId, label: &str, positio
     (json!({"object": after, "vertices_moved": moved}), step)
 }
 
+/// As `move_positions` for a step that mirrors: each triangle that moved with it (`mask` holds the rest) is reversed
+/// too, so the surface still faces out.
+fn mirror_positions(s: &mut Session, id: ObjectId, label: &str, positions: Vec<[f32; 3]>, mask: &[f32]) -> (Value, Option<Edit>) {
+    let object = s.scene.get_mut(id).expect("checked");
+    let moved = object.mesh.positions.iter().zip(&positions).filter(|(a, b)| a != b).count();
+    let mut mesh = object.mesh.clone();
+    mesh.positions = positions;
+    let corners = mesh.uvs.len() == mesh.indices.len();
+    let mut turned = 0;
+    for t in 0..mesh.triangle_count() {
+        if mesh.triangle(t).iter().map(|&v| mask[v as usize]).sum::<f32>() < 1.5 {
+            mesh.indices.swap(3 * t + 1, 3 * t + 2);
+            if corners {
+                mesh.uvs.swap(3 * t + 1, 3 * t + 2);
+            }
+            turned += 1;
+        }
+    }
+    if moved + turned == 0 {
+        return (json!({"object": summary(object), "vertices_moved": 0}), None);
+    }
+    mesh.recompute_normals();
+    let mask = object.mask.clone();
+    let (old_mesh, old_mask, texture) = crate::history::replace_mesh(object, mesh, mask);
+    let after = summary(object);
+    let step = Edit::Topology { label: label.into(), object: id, mesh: old_mesh, mask: old_mask }.with_texture(id, texture);
+    (json!({"object": after, "vertices_moved": moved}), Some(step))
+}
+
 pub(crate) fn transform_schema() -> Value {
     json!({
         "type": "object",
@@ -106,6 +135,14 @@ pub(crate) fn transform(s: &mut Session, args: &Value) -> Result<Value, CommandE
     let movers: Vec<ObjectId> = if group.is_some() { s.scene.descendants(id) } else { std::iter::once(id).chain(s.scene.descendants(id)).collect() };
     if movers.is_empty() {
         return Err(CommandError::new("empty_group", format!("group {id} has no objects under it to move")));
+    }
+    let mirrors = scale.x * scale.y * scale.z < 0.0;
+    // The detail of the levels above is kept along the surface's normals, which a mirror turns over.
+    if let Some((m, top)) = movers.iter().filter(|_| mirrors).find_map(|&m| {
+        let (level, levels) = s.scene.get(m).expect("listed").levels();
+        (level + 1 < levels).then_some((m, levels - 1))
+    }) {
+        return Err(CommandError::new("bad_level", format!("step object {m} up to its highest level ({top}) before mirroring it")));
     }
     // Every part turns and scales about one point: the pivot given, else the object's bounds centre, or for a group
     // the centre of everything under it.
@@ -140,8 +177,9 @@ pub(crate) fn transform(s: &mut Session, args: &Value) -> Result<Value, CommandE
         if !held || object.mask.iter().all(|&w| w <= 0.0) {
             whole.insert(m);
         }
-        let positions = if held { fsc_topo::deform(&object.mesh, &object.mask, d) } else { fsc_topo::deform(&object.mesh, &vec![0.0; object.mask.len()], d) };
-        let (r, edit) = move_positions(s, m, "Transform", positions);
+        let mask = if held { object.mask.clone() } else { vec![0.0; object.mask.len()] };
+        let positions = fsc_topo::deform(&object.mesh, &mask, d);
+        let (r, edit) = if mirrors { mirror_positions(s, m, "Transform", positions, &mask) } else { move_positions(s, m, "Transform", positions) };
         moved += r["vertices_moved"].as_u64().unwrap_or(0);
         if m == id || reply.is_null() {
             reply = r;
@@ -594,6 +632,12 @@ pub(crate) fn boolean(s: &mut Session, args: &Value) -> Result<Value, CommandErr
     let method = args.get("method").and_then(Value::as_str).unwrap_or("exact");
     if method != "exact" && method != "voxel" {
         return Err(bad(format!("method must be exact or voxel, not {method}")));
+    }
+    if !keep {
+        for id in [a, b] {
+            let name = &s.scene.get(id).expect("checked").name;
+            crate::multires_cmds::paint_guard(s, id, &format!("A Boolean on {name}"))?;
+        }
     }
     let (oa, ob): (&Object, &Object) = (s.scene.get(a).expect("checked"), s.scene.get(b).expect("checked"));
     // Exact unless a blend asks for the voxel fillet; input that is not closed falls back to voxel with the reason.
