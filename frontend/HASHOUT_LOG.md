@@ -2068,3 +2068,19 @@ The settings glyph was sliders. The gear is also the last button of both title b
 - logged: v1.58.1 · 2026-12-23
 `browser-menu.ts` is the family's file, copied whole. The window is a web page, so a right-click on the background, a button or a panel opened the browser's own menu (Back, Refresh, Save as, Print). One listener on `document`, in the bubble phase, prevents that; the app's own menus (viewport, object rows, sculpt cards, toolbars, tool rail) run first and are as they were, and so is the right drag that pans. The menu stays only where text is typed: `closest("input")` alone would also keep it on sliders, checkboxes and colour swatches. The terminal keeps it because xterm moves its text box under the pointer, so the menu there is Cut, Copy, Paste. Android is skipped: a long press selects text there and no browser menu exists. The splash is a page of its own with no module, so it has the one line in its script.
 
+## formsculpt 1.58.2 · nothing is replaced or left out without a word
+
+### src/app.ts · questions and reasons
+- refers-to: src/app.ts :: fileAction (recover), zb.projects.open, openedNote, bridgeSync, bridgeProblems, apply (dyntopo)
+- kind: fix
+- logged: v1.58.2 · 2026-12-25
+1. Recover Autosave and LightCube's Project shelf replaced the scene and cleared its history at once. Both ask `askUnsaved()` first, as File, Open does. A cancelled project gives the shelf an empty text, since null there means opened.
+2. Every sync lists a bridge's problem until it clears, so the list is shown only when it changes. The engine adds the file's time to each problem, so a second save with the same reason is shown again.
+3. Dyntopo is greyed out with paint layers and on a Character too, where the engine ignores it.
+
+### src/ui/history-replay.ts DEFAULT_HISTORY · undo has a memory limit from the start
+- refers-to: src/ui/history-replay.ts :: DEFAULT_HISTORY
+- kind: fix
+- logged: v1.58.2 · 2026-12-25
+2048 MB, where 0 (no limit) was the default. Steps that change the object list keep a copy of every object, so a session of booleans on a heavy scene could take all the memory. The engine drops the oldest steps and always keeps the newest. The settings are stored together the first time one of them is changed, so whoever has changed one keeps the 0 stored then, and everybody else gets the new limit.
+

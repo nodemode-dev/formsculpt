@@ -1476,3 +1476,59 @@ A blend keeps each donor's slider values as they were when it was taken (with it
 - logged: v1.57.0 · 2026-12-22
 1. Fixes only. S-formsculpt-006: more fat no longer makes the chest smaller at one point of the slider. S-formsculpt-020: freckles gather on the nose and cheeks and leave the scalp clear; the rule needs a chin and a forehead anchor, which the look already sends for every base with face marks.
 2. 0.17.2 changes motion clips and imported materials, neither of which this app takes from form3d. It is pinned so that every app of the family links the same release.
+
+## formsculpt 1.58.2 · nothing lost on the way to a file and back
+
+### fsc-io project.rs · quads, links and what every level holds
+- refers-to: native/crates/fsc-io/src/project.rs :: save, open; native/crates/fsc-commands/src/file_cmds.rs :: open_data; native/crates/fsc-commands/src/place_cmds.rs :: transformed
+- kind: fix
+- logged: v1.58.2 · 2026-12-25
+1. `quads`, `instance` (the source and the matrix) and, for each level not shown, `quads`, `uvs`, `groups`, `hidden` and `creases` are optional keys, so the format's version stays 1. An older project opens as before, and 1.58.1 opens a new one without them.
+2. An instance's two revisions are not saved. A link is written only while it holds, and `open` takes both revisions from the objects it has just read. `open_data` moves every revision into the new load's range, and the links' with them, or the first command after opening would unlink every copy.
+3. A level's buffer that does not fit its mesh is left out, where one of the shown mesh stops the file from opening: what a level carries can be made again, so it must not cost the person the sculpt.
+
+### fsc-commands multires_cmds.rs paint_guard · paint layers are kept by a refusal
+- refers-to: native/crates/fsc-commands/src/multires_cmds.rs :: paint_guard, guard, divide_at, level_at; native/crates/fsc-commands/src/base_cmds.rs :: set_level; native/crates/fsc-commands/src/object_cmds.rs :: boolean; native/crates/fsc-commands/src/sculpt_cmds.rs :: sculpt_stroke; native/crates/fsc-commands/src/live.rs :: stroke_begin
+- kind: fix
+- logged: v1.58.2 · 2026-12-25
+1. The entry on paint layers says that a stack which no longer fits the mesh is ignored, so that an undo brings it back. That held only until the next paint layer command or save, which dropped it for good without a word. Commands that change the vertex count now refuse with `has_paint_layers`, as they do for sculpt layers. `check_paint_layers` stays for a stack that arrives not fitting.
+2. Divide and changing level refuse too: the stack belongs to one level's vertices. Carrying it through the stencils would be the fuller answer.
+3. A Boolean refuses only when it replaces its inputs. A live stroke runs without dynamic topology instead of refusing, as on levels and sculpt layers.
+
+### fsc-commands object_cmds.rs mirror_positions · a mirror turns the triangles round
+- refers-to: native/crates/fsc-commands/src/object_cmds.rs :: transform, mirror_positions; native/crates/fsc-commands/src/parts_cmds.rs :: objects_of; native/crates/fsc-commands/src/eye_cmds.rs :: objects_of, move_eye
+- kind: fix
+- logged: v1.58.2 · 2026-12-25
+1. A vertex step cannot hold a change of indices, so a negative scale is an `Edit::Topology` that keeps the mask. The second and third corner of each triangle swap, with their UVs; under a mask, only where less than half of the triangle is held.
+2. Below the highest level a mirror is refused. The detail above is kept along the surface's normals, which a mirror turns over, so stepping up would put it inward.
+3. A Character and its eyes, mouth, brows, lashes and hair are refused. Their next step (`move_eye`, `hold`, `follow`) writes positions over the triangles the object has, so after a mirror those would face inward.
+
+### fsc-io formats.rs read_3mf, fsc-commands file_cmds.rs · sizes across files and bridges
+- refers-to: native/crates/fsc-io/src/formats.rs :: read_3mf, read_model, placed, start_part, BUILT_TRIANGLES, BUILT_OBJECTS; native/crates/fsc-commands/src/file_cmds.rs :: import_resolved, written_scale, bridge_write
+- kind: fix
+- logged: v1.58.2 · 2026-12-25
+1. `read_3mf` gives millimetres. It takes the model's unit and walks the build's items through components and the model parts they name, each under its transform; an object nothing places is read where it was modelled. The two limits bound what a few components can repeat.
+2. A 3MF is divided by `mm_per_unit` on the way in, as `written_scale` multiplies on the way out. STL names no unit and is read as it was.
+3. A bridge keeps the scale the file was really written at. It is kept per file, so changing the real size while a file is out does not matter.
+
+### fsc-commands file_cmds.rs bridge_sync · a refused edit is remembered
+- refers-to: native/crates/fsc-commands/src/file_cmds.rs :: bridge_sync, unescaped, import_resolved; native/crates/fsc-commands/src/lib.rs :: Session.bridge_refused
+- kind: fix
+- logged: v1.58.2 · 2026-12-25
+1. A refusal is kept with the file's time and the object's vertex count, and repeated without reading the file while both stand and the object still refuses. The bridge's own time does not move, so the edit comes in by itself once the levels or layers are gone. A half-written file is still tried again each time.
+2. A .gltf's buffer names are decoded whole, as the service decodes them when it asks the person, and before `inside_folder`: a decoder after that check would let a name lead out of the folder.
+3. `rigs_dropped` counts the rigs an import leaves out. Turning a rig upright with its mesh is not done here.
+
+### fsc-io gltf.rs · colours in linear light
+- refers-to: native/crates/fsc-io/src/gltf.rs :: GltfObject.linear_paint, light, document, read_gltf_rigged
+- kind: fix
+- logged: v1.58.2 · 2026-12-25
+1. glTF's vertex colours, glow and base colour are linear, and an ordinary object's paint is not. They are converted on the way out and back on the way in; a Character's paint is linear already and goes out as it is. PLY, OBJ and FBX hold display colours by convention and are unchanged.
+2. `asset.extras.vertexColors` is `linear` in our files. Earlier versions wrote display colours under the same generator name, so a file with our name and no mark is read as it was. A file from another app is read as the format says, so its colours come in lighter than they did.
+
+### fsc-py lib.rs, scene_cmds.rs primitive_mesh · the lock and the limit
+- refers-to: native/crates/fsc-py/src/lib.rs :: import_bytes, export_bytes, maps, faces, mesh, mesh_smooth, boolean_preview, triplanar_preview; native/crates/fsc-commands/src/scene_cmds.rs :: primitive_mesh
+- kind: fix
+- logged: v1.58.2 · 2026-12-25
+1. Eight methods did their work holding Python's interpreter lock, which stops the event loop as well as the other threads. They work inside `detach` now and make their `bytes` afterwards.
+2. A cube, plane or quad sphere is counted before it is built and refused over `MAX_TRIANGLES`, naming the detail that fits. The other kinds stay under it at their highest detail.

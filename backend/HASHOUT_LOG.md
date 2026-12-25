@@ -895,3 +895,17 @@ The engine knows the bodies record and where it reads the pack but has no networ
 - kind: fix
 - logged: v1.58.0 · 2026-12-21
 Listing the providers read every key from the keychain, which on a Mac with an unsigned engine is a password prompt. `keys.json` in the data folder names the saved keys with their last four characters, never a key; the store itself (`form_secrets.py`) and the saved keys stay as they are. Keys saved before this release are listed once, by name only: the first time in a run that `summary()` is asked, so a saved key is never reported missing after an update, and again from `GET /api/providers?settings=true`, sent when Preferences opens, if the keychain refused. The step is marked as done in the file (`.adopted`), so a key used first does not hide the older ones.
+
+## formsculpt 1.58.2 · FormSurface's key and one rule for names
+
+### app/routers/gof.py _key, _hand · the hand-over is let in
+- refers-to: app/routers/gof.py :: _key, _call, _hand
+- kind: fix
+- logged: v1.58.2 · 2026-12-25
+FormSurface asks other programs for the key its running service writes to `agent/outside-agent.key` in its data folder, and the hand-over sent none. The folder is the one its health answer names, then FORMSURFACE_DATA, then ~/FormSurface. The key goes with the `/api/agent` call only and is in no message. Without a readable key the file is copied as before and the answer says to open it from the meshes folder. FormSurface still asks its own person before it loads the mesh.
+
+### app/routers/lightbox.py save · Home's name rule
+- refers-to: app/routers/lightbox.py :: save; app/services/library.py :: checked, RESERVED
+- kind: fix
+- logged: v1.58.2 · 2026-12-25
+Both screens write into LightBox/Project, so a save here follows `library.checked`, which refuses the names Windows keeps for devices. Opening keeps the older check, so a project saved under such a name on another system still opens.
