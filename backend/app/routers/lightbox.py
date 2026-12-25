@@ -76,7 +76,11 @@ def _save(name: str) -> dict:
 async def save(name: str) -> dict:
     """Saves the scene as a LightBox project (replacing one of the same name) with its picture."""
     _guard()
-    return await run_in_threadpool(_save, _checked(name))
+    try:
+        name = library.checked(name)
+    except library.LibraryError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.detail) from exc
+    return await run_in_threadpool(_save, name)
 
 
 @router.post("/lightbox/projects/{name}/open")
