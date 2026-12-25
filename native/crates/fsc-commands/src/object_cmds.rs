@@ -144,6 +144,14 @@ pub(crate) fn transform(s: &mut Session, args: &Value) -> Result<Value, CommandE
     }) {
         return Err(CommandError::new("bad_level", format!("step object {m} up to its highest level ({top}) before mirroring it")));
     }
+    // A Character's next step places its skin, eyes and parts again over the triangles they have, which a mirror reverses.
+    let bound = |m: ObjectId| {
+        let of = |c: &fsc_core::Character| crate::eye_cmds::objects_of(c).contains(&m) || crate::parts_cmds::objects_of(c).contains(&m);
+        s.scene.objects.iter().find(|o| o.character.as_deref().is_some_and(|c| o.id == m || of(c))).map(|o| o.id)
+    };
+    if let Some(character) = movers.iter().filter(|_| mirrors).find_map(|&m| bound(m)) {
+        return Err(crate::character_cmds::locked(character, "Mirroring"));
+    }
     // Every part turns and scales about one point: the pivot given, else the object's bounds centre, or for a group
     // the centre of everything under it.
     let centre = match args.get("pivot").filter(|v| !v.is_null()) {
