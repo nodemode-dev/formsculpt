@@ -109,14 +109,19 @@ fn import_resolved(s: &mut Session, file_name: &str, bytes: &[u8], name: Option<
     let format = Format::parse(file_name).ok_or_else(|| bad(format!("unknown file type; formsculpt reads {}", Format::NAMES.join(", "))))?;
     let mut meshes = fsc_io::import_rigged(format, bytes, resolve).map_err(|e| CommandError::new("bad_file", e))?;
     let turned = exchange::turns_in(format);
+    // A 3MF names its unit, so it keeps its size in a scene with a real-world scale, as an export of it does.
+    let scale = match (s.scene.mm_per_unit, format) {
+        (Some(mm), Format::ThreeMf) => ex.scale / mm,
+        _ => ex.scale,
+    };
     let mut rigs_dropped = meshes.iter().filter(|(_, _, rig)| rig.is_some()).count();
     for (_, mesh, rig) in meshes.iter_mut() {
-        exchange::inward_mesh(mesh, ex.scale, ex.z_up && turned);
+        exchange::inward_mesh(mesh, scale, ex.z_up && turned);
         if let Some(r) = rig.as_mut() {
             if ex.z_up && turned {
                 *rig = None;
             } else {
-                scale_rig(r, ex.scale);
+                scale_rig(r, scale);
             }
         }
     }
@@ -386,7 +391,8 @@ pub(crate) fn bridge_write(s: &mut Session, id: ObjectId, path: &str, scale: f32
     std::fs::write(path, &bytes).map_err(|e| io(format!("could not write {path}: {e}")))?;
     let seen = modified(path).ok_or_else(|| io(format!("could not read back {path}")))?;
     s.bridges.retain(|(i, p, _, _)| p != path && !(exclusive && *i == id));
-    s.bridges.push((id, path.to_string(), seen, scale));
+    let written = Format::parse(path).map_or(scale, |f| written_scale(s, f, &ex));
+    s.bridges.push((id, path.to_string(), seen, written));
     Ok(bytes.len())
 }
 
