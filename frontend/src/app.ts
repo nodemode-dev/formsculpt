@@ -2863,6 +2863,7 @@ class SceneView {
       list: lightboxProjects,
       save: lightboxSave,
       open: async (name) => {
+        if (!(await askUnsaved())) return '';
         const problem = await lightboxOpen(name);
         if (problem) return problem;
         this.forgetScene();
@@ -6612,6 +6613,7 @@ class SceneView {
       if (this.shell.exportTriangles.checked) q.set('triangulate', 'true');
       await this.download(`/api/engine/export?${q}`, `formsculpt.${format}`);
     } else if (action === 'recover') {
+      if (!(await askUnsaved())) return;
       const reply = await postJson<unknown>('/api/engine/autosave/recover');
       this.note(reply.ok ? 'Recovered the last autosave' : reply.error.message);
       if (reply.ok) this.forgetScene();
