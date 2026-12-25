@@ -117,6 +117,9 @@ pub fn save(scene: &Scene) -> Result<Vec<u8>, String> {
                     if l.mesh.has_paint() {
                         le["paint"] = json!(w.put(&format!("{ld}/paint.f32"), &l.mesh.paint_bytes())?);
                     }
+                    if l.mesh.quads {
+                        le["quads"] = json!(true);
+                    }
                     if !l.mesh.uvs.is_empty() {
                         let flat: Vec<f32> = l.mesh.uvs.iter().flatten().copied().collect();
                         le["uvs"] = json!(w.put(&format!("{ld}/uvs.f32"), &f32s(&flat))?);
@@ -458,6 +461,7 @@ pub fn open(bytes: Vec<u8>) -> Result<Scene, String> {
                 if k != current {
                     level.mesh = checked(r.vec3(&le["positions"])?, r.u32(&le["indices"])?)?;
                     level.mesh.paint = r.paint(&le["paint"], level.mesh.vertex_count())?;
+                    level.mesh.quads = le["quads"].as_bool().unwrap_or(false) && level.mesh.indices.len().is_multiple_of(6);
                     // A level's extras that do not fit its mesh are left out; they never stop the project opening.
                     let (vertices, triangles) = (level.mesh.vertex_count() as u32, level.mesh.triangle_count());
                     if le["uvs"].is_string() {
