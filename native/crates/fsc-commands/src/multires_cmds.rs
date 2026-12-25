@@ -12,7 +12,7 @@ fn failed(msg: String) -> CommandError {
     CommandError::new("bad_level", msg)
 }
 
-fn paint_guard(s: &Session, id: u32, label: &str) -> Result<(), CommandError> {
+pub(crate) fn paint_guard(s: &Session, id: u32, label: &str) -> Result<(), CommandError> {
     let object = s.scene.get(id).expect("checked");
     if object.layered() {
         return Err(CommandError::new(
@@ -109,6 +109,7 @@ pub(crate) fn set_level(s: &mut Session, args: &Value) -> Result<Value, CommandE
 
 fn level_at(s: &mut Session, id: u32, args: &Value) -> Result<Value, CommandError> {
     layer_guard(s, id, "Changing level")?;
+    paint_guard(s, id, "Changing level")?;
     let object = s.scene.get_mut(id).expect("checked");
     let (cur, n) = object.levels();
     if n == 1 {
