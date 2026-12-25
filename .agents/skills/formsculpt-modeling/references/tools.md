@@ -1,6 +1,6 @@
 # formsculpt tools
 
-Generated from the engine's command registry (formsculpt 1.58.1) by `./formsculpt agents sync`; do not edit by hand.
+Generated from the engine's command registry (formsculpt 1.58.2) by `./formsculpt agents sync`; do not edit by hand.
 
 ## Contents
 
@@ -762,7 +762,7 @@ Paint an image onto the surface: from a view like a slide projector (only onto s
 
 ## paint_layer_add
 
-Add a paint layer above the active one and paint into it from now on: the paint brush, paint_fill and smudge go to the active paint layer (invert erases it), paint_clear empties it. Each layer has a blend (normal, multiply, screen, overlay, add, darken, lighten, color_dodge, color_burn, linear_burn, linear_light, vivid_light, pin_light, hard_light, soft_light, difference, exclusion, subtract, divide, hue, saturation, color, luminosity; the last four act on colour only) and an opacity, and optionally channel_blend (a blend per channel: color, roughness, metalness, opacity, emissive), and is composited over the base and the layers below, so a pattern, dirt or tint can be changed or removed later without touching the rest. The first layer turns the existing paint into the base. A change of topology (remesh, dyntopo, subdivide) flattens the stack.
+Add a paint layer above the active one and paint into it from now on: the paint brush, paint_fill and smudge go to the active paint layer (invert erases it), paint_clear empties it. Each layer has a blend (normal, multiply, screen, overlay, add, darken, lighten, color_dodge, color_burn, linear_burn, linear_light, vivid_light, pin_light, hard_light, soft_light, difference, exclusion, subtract, divide, hue, saturation, color, luminosity; the last four act on colour only) and an opacity, and optionally channel_blend (a blend per channel: color, roughness, metalness, opacity, emissive), and is composited over the base and the layers below, so a pattern, dirt or tint can be changed or removed later without touching the rest. The first layer turns the existing paint into the base. While an object has paint layers, topology changes, dyntopo and level changes refuse with has_paint_layers; paint_layer_flatten first.
 
 - `blend`: string (normal | multiply | screen | overlay | add | darken | lighten | color_dodge | color_burn | linear_burn | linear_light | vivid_light | pin_light | hard_light | soft_light | difference | exclusion | subtract | divide | hue | saturation | color | luminosity); default "normal"; How the layer mixes with what lies below. hue, saturation, color and luminosity work on the colour only; on roughness, metalness, opacity and emissive they act as normal.
 - `channel_blend`: ['object', 'null']; Blend per paint channel (color, roughness, metalness, opacity, emissive), replacing the layer's earlier overrides. A named channel uses its mode; color falls back to blend and the rest to normal. null or {} clears the overrides.
@@ -1156,7 +1156,7 @@ Make a Character a plain mesh as it stands now, keeping its rig, so topology too
 
 ## set_character_level
 
-Put a Character made from a base mesh at another of its subdivision levels (0 the authored cage, up to the finest get_character gives as levels), its sculpt, paint, mask, rig and pose carried: up spreads each move onto the vertices between, down keeps the vertices both levels share. Refuses with has_layers while it has sculpt layers. One undo step.
+Put a Character made from a base mesh at another of its subdivision levels (0 the authored cage, up to the finest get_character gives as levels), its sculpt, paint, mask, rig and pose carried: up spreads each move onto the vertices between, down keeps the vertices both levels share. Refuses with has_layers while it has sculpt layers and with has_paint_layers while it has paint layers. One undo step.
 
 - `id`: integer; range 1 to inf; Character object id; the active object when omitted.
 - `level`: integer; required; range 0 to 5; 0 the authored cage, higher ones finer, up to the finest the base has (get_character gives it as levels).
@@ -2159,7 +2159,7 @@ Give an object a new name.
 
 ## transform_object
 
-Move, rotate (degrees about x, y, z) and scale an object's vertices around its bounds centre. Masked vertices stay put in proportion to the mask, so a mask works as topology masking. One undo step.
+Move, rotate (degrees about x, y, z) and scale an object's vertices around its bounds centre. Masked vertices stay put in proportion to the mask, so a mask works as topology masking. A negative scale mirrors, the faces still facing out; an object with levels must stand at its highest one, and a Character must be detached first. One undo step.
 
 - `id`: integer; range 1 to inf; Object or group id; the active object when omitted. Everything under it in the hierarchy moves with it, whole; a group turns and scales about the centre of what is under it.
 - `pivot`: array of number; Turn and scale about this world point instead of the bounds centre (the transform gizmo's picked pivot or the world origin).
@@ -2422,7 +2422,7 @@ Note: removes or replaces (undoable); in the window: Mod+O.
 
 ## import_mesh
 
-Add the meshes in an OBJ, STL, PLY, glTF/GLB, FBX (binary 7.x), USD (text .usda) or 3MF file as new objects (one per OBJ object, glTF node, FBX model, USD Mesh prim or 3MF object), placed by their transforms (USD prim transforms are not applied) with vertex colours as paint. A .gltf's .bin is read from beside it. Options: scale multiplies the size; up_axis z stands a file from a z-up app such as Blender upright (not used for glTF, which is y up); merge joins every part into one object. The reply's options say what was applied. One undo step.
+Add the meshes in an OBJ, STL, PLY, glTF/GLB, FBX (binary 7.x), USD (text .usda) or 3MF file as new objects (one per OBJ object, glTF node, FBX model, USD Mesh prim or 3MF object), placed by their transforms (USD prim transforms are not applied) with vertex colours as paint. A .gltf's .bin is read from beside it. A 3MF comes in at the size its unit gives: one scene unit is a millimetre, or the real size when the scene has one (set_real_size). Options: scale multiplies the size; up_axis z stands a file from a z-up app such as Blender upright (not used for glTF, which is y up); merge joins every part into one object. The reply's options say what was applied, and rigs_dropped counts rigs left out because the file was turned upright or joined. One undo step.
 
 - `merge`: boolean; default false; Join every part of the file into one object.
 - `name`: string; Name for the new object; the file name when omitted.
@@ -2432,7 +2432,7 @@ Add the meshes in an OBJ, STL, PLY, glTF/GLB, FBX (binary 7.x), USD (text .usda)
 
 ## export_mesh
 
-Write objects to OBJ, STL, PLY, GLB, glTF, FBX, USD (.usda: one Mesh prim per object with displayColor, displayOpacity and st) or 3MF, chosen by the path's extension, overwriting it. GLB, glTF and FBX keep sculpt layers as morph targets (blend shapes in FBX) at their strengths, paint as vertex colours and a material, and baked maps as textures; a .gltf is written with its buffer as a .bin of the same name beside it. STL and PLY join the objects into one mesh. Options: scale multiplies the size (with a real-world scale set, STL and 3MF are in millimetres times it); up_axis z writes OBJ, STL, PLY and 3MF z up for z-up apps such as Blender (GLB and glTF stay y up by their specification, FBX and USD declare y up); triangulate writes triangles where quads would be kept. The reply's options say what was applied.
+Write objects to OBJ, STL, PLY, GLB, glTF, FBX, USD (.usda: one Mesh prim per object with displayColor, displayOpacity and st) or 3MF, chosen by the path's extension, overwriting it. GLB, glTF and FBX keep sculpt layers as morph targets (blend shapes in FBX) at their strengths, paint as vertex colours (linear in GLB and glTF, as the format asks) and a material, and baked maps as textures; a .gltf is written with its buffer as a .bin of the same name beside it. STL and PLY join the objects into one mesh. Options: scale multiplies the size (with a real-world scale set, STL and 3MF are in millimetres times it); up_axis z writes OBJ, STL, PLY and 3MF z up for z-up apps such as Blender (GLB and glTF stay y up by their specification, FBX and USD declare y up); triangulate writes triangles where quads would be kept. The reply's options say what was applied.
 
 - `ids`: array of integer; Objects to write; every visible object when omitted. STL and PLY join them into one mesh.
 - `path`: string; required; A file path on this computer.
