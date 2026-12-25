@@ -12,8 +12,20 @@ fn failed(msg: String) -> CommandError {
     CommandError::new("bad_level", msg)
 }
 
+fn paint_guard(s: &Session, id: u32, label: &str) -> Result<(), CommandError> {
+    let object = s.scene.get(id).expect("checked");
+    if object.layered() {
+        return Err(CommandError::new(
+            "has_paint_layers",
+            format!("{label} would change the vertex count under the object's {} paint layers; paint_layer_flatten them first", object.paint_layers.list.len()),
+        ));
+    }
+    Ok(())
+}
+
 pub(crate) fn guard(s: &Session, id: u32, label: &str) -> Result<(), CommandError> {
     layer_guard(s, id, label)?;
+    paint_guard(s, id, label)?;
     let object = s.scene.get(id).expect("checked");
     if object.character.is_some() {
         return Err(crate::character_cmds::locked(id, label));
@@ -48,6 +60,7 @@ pub(crate) fn divide(s: &mut Session, args: &Value) -> Result<Value, CommandErro
 
 fn divide_at(s: &mut Session, id: u32, args: &Value) -> Result<Value, CommandError> {
     layer_guard(s, id, "Divide")?;
+    paint_guard(s, id, "Divide")?;
     let count = args.get("count").and_then(Value::as_u64).unwrap_or(1);
     if !(1..=4).contains(&count) {
         return Err(CommandError::new("bad_arguments", "count must be 1 to 4"));

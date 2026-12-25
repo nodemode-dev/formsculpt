@@ -127,6 +127,8 @@ fn paint_layer_commands_after_a_topology_change_are_refused() {
         let mut s = Session::default();
         add(&mut s, "sphere", json!({"detail": 2}));
         call(&mut s, "paint_layer_add", json!({}));
+        assert_eq!(fails(&mut s, "remesh_voxel", json!({"resolution": 16})), "has_paint_layers");
+        call(&mut s, "paint_layer_flatten", json!({}));
         call(&mut s, "remesh_voxel", json!({"resolution": 16}));
         let before = snapshot(&s);
         let code = fails(&mut s, name, args);
