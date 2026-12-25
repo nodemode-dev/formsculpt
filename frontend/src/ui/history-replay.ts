@@ -16,7 +16,7 @@ export interface HistoryPrefs {
   replayRate: number;
 }
 
-export const DEFAULT_HISTORY: HistoryPrefs = { maxSteps: 200, maxMemoryMb: 0, cameraPerStep: true, replayRate: 2 };
+export const DEFAULT_HISTORY: HistoryPrefs = { maxSteps: 200, maxMemoryMb: 2048, cameraPerStep: true, replayRate: 2 };
 
 export const REPLAY_RATES: [string, string][] = [['1', 'Slow'], ['2', 'Normal'], ['4', 'Fast'], ['8', 'Very fast']];
 
