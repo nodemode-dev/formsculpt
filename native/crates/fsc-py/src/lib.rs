@@ -52,6 +52,7 @@ impl Engine {
         })
     }
 
+    #[allow(clippy::too_many_arguments)]
     #[pyo3(signature = (file_name, data, name=None, scale=1.0, up_axis="y", merge=false))]
     fn import_bytes(&self, py: Python<'_>, file_name: &str, data: &[u8], name: Option<&str>, scale: f32, up_axis: &str, merge: bool) -> PyResult<String> {
         let ex = exchange(scale, up_axis, false, merge)?;
