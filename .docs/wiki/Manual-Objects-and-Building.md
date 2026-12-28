@@ -4,7 +4,7 @@ Making objects, combining them and arranging a scene. The descriptions follow th
 
 ## Adding (Add menu)
 
-- **Primitives**: Add Sphere, Add Quad Sphere, Add UV Sphere, Add Icosahedron, Add Head, Add Triplanar, Add Cube, Add Cylinder, Add Cone, Add Torus, Add Plane. **Apply to Primitive** changes a primitive's size and detail after you made it, as long as nothing else has changed it since.
+- **Primitives**: Add Sphere, Add Quad Sphere, Add UV Sphere, Add Icosahedron, Add Female Toon (a cartoon woman's head in even quads), Add Triplanar, Add Cube, Add Cylinder, Add Cone, Add Torus, Add Plane. **Apply to Primitive** changes a primitive's size and detail after you made it, as long as nothing else has changed it since.
 - **Build**: **Skeleton Mesh** (a base mesh from spheres joined by tapered limbs), **Lathe** (spin an outline around the vertical axis: vases, bottles, columns), **3D Text**, **Shadow Box** (a solid from two or three outlines seen from the front, side and top), **Clear Outlines**, **Extrude Outline** (a solid from flat outlines), **Capture VDM**.
 - **Array**: **Array in Line**, **Array Radial**, **Mirror Copy**, **Array on Curve**.
 - **Tools**: **Tube** (sweep a cross-section along a curve: hair strands, horns, cables), **Insert** (place a primitive or a copy of another object on a surface), **Insert brush** (string copies along a stroke), **VDM stamp**.

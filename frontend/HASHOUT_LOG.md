@@ -2084,3 +2084,24 @@ The settings glyph was sliders. The gear is also the last button of both title b
 - logged: v1.58.2 · 2026-12-25
 2048 MB, where 0 (no limit) was the default. Steps that change the object list keep a copy of every object, so a session of booleans on a heavy scene could take all the memory. The engine drops the oldest steps and always keeps the newest. The settings are stored together the first time one of them is changed, so whoever has changed one keeps the 0 stored then, and everybody else gets the new limit.
 
+## formsculpt 1.59.0 · Patina materials, and Add Female Toon
+
+### src/patina, src/ui/patina.ts, src/app.ts · the family's window and what its buttons do here
+- refers-to: src/patina/patina-window.ts (new) :: PatinaWindow; src/ui/patina.ts (new) :: patinaWindow; src/app.ts :: openPatina, useAlpha; src/ui/command-map.ts :: patina.apply; src/ui/menus.ts
+- kind: feat
+- logged: v1.59.0 · 2026-12-28
+`src/patina/` is the same bytes in four apps and knows no app: `patina.ts` gives it the overlay, a request function, `t`, the two number fields and the actions. Rows, pictures and texts are patched in place, pictures are decoded before they are shown, and places that come and go keep their room. Repeats becomes `tile` from the object's diagonal, as `surface_material` measures it. `useAlpha` was cut out of the alpha file handler so that a material's height can become the brush alpha the same way. Both commands are off in the browser engine, which has no service.
+
+### src/app.ts, src/ui/command-map.ts, src/ui/menus.ts, src/ui/home.ts · Add Head is Add Female Toon
+- refers-to: src/app.ts :: PRIMITIVES, the detail's start; src/ui/command-map.ts :: add.female_toon; src/ui/home.ts :: LOCAL_TEMPLATES
+- kind: change
+- logged: v1.59.0 · 2026-12-28
+Removed: `['head', 'Head'],` from PRIMITIVES, `head: c('add.head', 'Add Head', { icon: 'cube' }),` from the command map, `'add.head'` from the Add menu and `['head', 'Head', 'Sculpting bases', {}]` from the templates. The word "Head" stays in the tables, since the Character panel and the retopology patches use it; "Add Head" is no longer asked for.
+
+### src/i18n/more, src/ui/i18n.ts, ../setup/i18n.py · a second table per language
+- refers-to: src/i18n/more/*.json (new); src/ui/i18n.ts :: FILES; ../setup/i18n.py :: PATINA, check
+- kind: change
+- logged: v1.59.0 · 2026-12-28
+The main tables are one long file per language, so the new words sit in `more/`, read after the main table; `check` reads both. The translations are ours; no native speaker has read them. es-MX and fr-CA carry their own copies.
+Looked at in Chrome at normal speed, with the German window too. Not run: CPU and network throttling, the installed app.
+

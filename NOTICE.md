@@ -78,10 +78,22 @@ The brow, lash and hairstyle library is downloaded the same way when the person 
 | GNM Head v4.0, Copyright 2026 Google LLC, converted by NodeAgentc, Inc. | Apache-2.0 | `gnm/*.f3gnm` of form3d-gnm 0.1.1: the GNM Head base. The change list is in the pack's `NOTICE.md`, the licence in its `licences/GNM-LICENSE.txt` |
 | The tongue of the GNM Head, adapted by Google from tongue animation meshes, Copyright (c) 2022 Salvador Medina | MIT | in the same files; the full text is in the pack's `licences/Medina-tongue-MIT.txt` |
 
+## Patina, downloaded only when asked
+
+Nothing here is in the app or its installers. When the person presses Download Patina, `backend/app/services/form_patina.py` fetches these from their own publishers into the Form apps' shared cache folder and runs Patina as a separate program. Remove Patina deletes them. formsculpt's own code for it copies nothing from Patina.
+
+| What | License | Where from, and how it is checked |
+| --- | --- | --- |
+| Patina 1.1.0 by Kim2091 (https://github.com/Kim2091/patina-toolset, commit 57d4a62) | Apache-2.0, with shape formulas by Inigo Quilez under MIT | its source, with its LICENSE, NOTICE and THIRD_PARTY_NOTICES.md, from GitHub, compared with a pinned SHA-256 over the files kept. Its Blender worker (GPL-3.0-or-later) and its game-engine asset files are left out and never written to disk |
+| uv 0.11.32 by Astral | Apache-2.0 OR MIT | its release file from GitHub, compared with the pinned SHA-256; sets up Patina's own Python |
+| CPython 3.13 (python-build-standalone) | PSF-2.0 | fetched and checked by uv |
+| Patina's Python packages: numpy, scipy, pillow, wgpu (with wgpu-native), rendercanvas, xatlas, pydantic, pydantic-core, annotated-types, typing-extensions, typing-inspection, cffi, pycparser | BSD-3-Clause (numpy, scipy, pycparser), MIT-CMU (pillow), BSD-2-Clause (wgpu, rendercanvas), PSF-2.0 (typing-extensions), MIT-0 (cffi), MIT (the others); each package's licence file is installed with it | PyPI, checked by uv against the hashes in Patina's `uv.lock` |
+
 ## Distributed with the app
 
 | Package | License | Notes |
 | --- | --- | --- |
+| The Female Toon head: `head-generic` of Human Base Meshes 1.4.1 by Blender Studio (author Paul Kotelevets), in its `female_toon` shape, from form3d-basemeshes 0.1.1 | CC0-1.0 | `native/crates/fsc-core/assets/female_toon.bin`, 25 KB compiled into the engine: its first level, 1,266 points and 1,264 quads, scaled to two units tall and centred. The one mesh of a pack that is in the app; credited although CC0 asks for nothing |
 | Inter, JetBrains Mono (fontsource) | OFL-1.1 | bundled fonts |
 | Tauri 2 crates and plugins | MIT or Apache-2.0 | desktop shell |
 | regex, serde, serde_json | MIT or Apache-2.0 | shell and engine |

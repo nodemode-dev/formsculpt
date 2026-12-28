@@ -12,7 +12,7 @@ Undo (Ctrl+Z) · Redo (Shift+Ctrl+Z) · Replay History · Cut (Ctrl+X) · Copy (
 
 ## Add
 
-Add Sphere · Add Quad Sphere · Add UV Sphere · Add Icosahedron · Add Head · Add Triplanar · Add Cube · Add Cylinder · Add Cone · Add Torus · Add Plane · Apply to Primitive · **Build** (Skeleton Mesh, Lathe, 3D Text, Shadow Box, Clear Outlines, Extrude Outline, Capture VDM) · **Array** (Array in Line, Array Radial, Mirror Copy, Array on Curve) · Tube · Insert · Insert brush · VDM stamp
+Add Sphere · Add Quad Sphere · Add UV Sphere · Add Icosahedron · Add Female Toon · Add Triplanar · Add Cube · Add Cylinder · Add Cone · Add Torus · Add Plane · Apply to Primitive · Patina Shapes · **Build** (Skeleton Mesh, Lathe, 3D Text, Shadow Box, Clear Outlines, Extrude Outline, Capture VDM) · **Array** (Array in Line, Array Radial, Mirror Copy, Array on Curve) · Tube · Insert · Insert brush · VDM stamp
 
 ## Sculpt
 
@@ -28,11 +28,11 @@ Subdivide · Voxel Remesh (Ctrl+R) · Decimate · Fill Holes · Quad Remesh · F
 
 ## Object
 
-Duplicate · Instance · Un-instance · Sync Instances · Split Parts · Merge · Rename · Validate Triplanar · Boolean Union · Boolean Subtract · Boolean Intersect · Align Objects · Distribute Objects · Folder · Isolate Folder · Drape Cloth · Pose · Grow Fibers · Pose joint · Comb fibers · Cut fibers · **Layers** (Add Layer, Apply Layer, Delete Layer, Surface Noise) · Hide Object · Isolate Object · Show All Objects · Delete Object
+Duplicate · Instance · Un-instance · Sync Instances · Split Parts · Merge · Rename · Validate Triplanar · Boolean Union · Boolean Subtract · Boolean Intersect · Align Objects · Distribute Objects · Folder · Isolate Folder · Drape Cloth · Pose · Grow Fibers · Pose joint · Comb fibers · Cut fibers · **Layers** (Add Layer, Apply Layer, Delete Layer, Surface Noise, Patina Materials) · Hide Object · Isolate Object · Show All Objects · Delete Object
 
 ## Paint
 
-Paint · Fill Paint · Clear Paint · Unwrap UVs · Pack UVs · Unwrap · Turn UV Island 90 · Scale UV Island Up · Scale UV Island Down · Redraw UV View · Relax UVs · Even UV Density · Show UV Density · Sew UV Island to a Neighbour · Cut UV Seam Along Path · Straighten UV Path · Clear UV Pins and Path · Bake Maps · Download Maps · Project Image · Tile Image · **Paint Layers** (Add, Delete, Merge Down, Flatten, Move Up, Move Down)
+Paint · Fill Paint · Clear Paint · Unwrap UVs · Pack UVs · Unwrap · Turn UV Island 90 · Scale UV Island Up · Scale UV Island Down · Redraw UV View · Relax UVs · Even UV Density · Show UV Density · Sew UV Island to a Neighbour · Cut UV Seam Along Path · Straighten UV Path · Clear UV Pins and Path · Bake Maps · Download Maps · Project Image · Tile Image · Patina Materials · **Paint Layers** (Add, Delete, Merge Down, Flatten, Move Up, Move Down)
 
 ## View
 

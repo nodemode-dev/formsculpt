@@ -27,6 +27,7 @@ formsculpt for Android runs on Android 14 or later, arm64, and needs WebGL2 (Ope
 - **Opening files.** `.fsc` projects and GLB, glTF, OBJ, STL, 3MF, PLY and USDA meshes open from other apps (Open with or Share), up to 1 GiB.
 - **Saving.** Save and every export are written in the app's data folder and handed to Android's save sheet (ACTION_CREATE_DOCUMENT), where you pick the folder and name.
 - **Agents.** The dock has the Assistant, Ollama by its address, and Termux agents. Shell tabs and the desktop agent programs are not on Android.
+- **Patina.** Patina Materials and Patina Shapes say that they are not on Android, which does not let an app run a program it downloads.
 
 ## Touch and pens
 
