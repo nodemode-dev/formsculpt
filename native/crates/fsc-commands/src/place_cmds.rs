@@ -35,6 +35,7 @@ pub(crate) fn transformed(mesh: &Mesh, m: Mat4) -> Mesh {
         }
     }
     let mut out = Mesh::new(positions, indices);
+    out.quads = mesh.quads;
     out.paint = mesh.paint.clone();
     if mesh.has_groups() {
         out.groups = mesh.groups.clone();

@@ -460,6 +460,12 @@ pub(crate) fn strand_objects(c: &Character) -> Vec<ObjectId> {
     (3..6).map(|slot| object_of(&p, slot)).filter(|i| *i > 0).collect()
 }
 
+/// Every object a character's mouth, brows, lashes and hair are.
+pub(crate) fn objects_of(c: &Character) -> Vec<ObjectId> {
+    let p = parts_of(c);
+    (0..NAMES.len()).map(|slot| object_of(&p, slot)).filter(|i| *i > 0).collect()
+}
+
 pub(crate) fn parts_of(c: &Character) -> Parts {
     if c.parts.is_empty() {
         return Parts::default();

@@ -33,9 +33,12 @@ def _folder() -> Path:
     return Path(os.environ["FORMSCULPT_GOF"])
 
 
-def _call(method: str, path: str, body: dict | None = None, timeout: float = 10) -> dict:
+def _call(method: str, path: str, body: dict | None = None, timeout: float = 10, key: str | None = None) -> dict:
     data = None if body is None else json.dumps(body).encode()
-    request = urllib.request.Request(_service() + path, data=data, method=method, headers={"Content-Type": "application/json"})
+    headers = {"Content-Type": "application/json"}
+    if key:
+        headers["x-formsurface-agent-key"] = key
+    request = urllib.request.Request(_service() + path, data=data, method=method, headers=headers)
     with _OPENER.open(request, timeout=timeout) as reply:
         return json.loads(reply.read().decode() or "{}")
 
@@ -45,6 +48,20 @@ def _health() -> dict | None:
         return _call("GET", "/api/health", timeout=3)
     except (urllib.error.URLError, OSError, ValueError):
         return None
+
+
+def _key(data: str) -> str | None:
+    """The key FormSurface's running service writes in its data folder for outside agents."""
+    for folder in (data, os.environ.get("FORMSURFACE_DATA"), "~/FormSurface"):
+        if not folder:
+            continue
+        try:
+            key = (Path(folder).expanduser() / "agent" / "outside-agent.key").read_text(encoding="utf-8").strip()
+        except (OSError, ValueError, RuntimeError):
+            continue
+        if key.isascii() and key.isprintable() and key:
+            return key
+    return None
 
 
 class Hand(BaseModel):
@@ -86,9 +103,12 @@ def _hand(file: str) -> dict:
         raise HTTPException(status_code=500, detail=f"could not copy into FormSurface's meshes folder: {error}") from error
     if not health.get("editor_linked"):
         return {"copied": str(meshes / file), "loaded": False, "running": True, "note": "Turn on Agent link in FormSurface to load it there, or open it from its meshes folder"}
+    key = _key(str(health.get("data", "")))
+    if key is None:
+        raise HTTPException(status_code=502, detail=f"its agent key could not be read; open {file} from its meshes folder there")
     try:
         # reproject keeps FormSurface's painting on the surface when a sculpt comes back changed.
-        _call("POST", "/api/agent", {"command": "load_mesh", "args": {"file": file, "reproject": True}, "timeout": 180}, timeout=185)
+        _call("POST", "/api/agent", {"command": "load_mesh", "args": {"file": file, "reproject": True}, "timeout": 180}, timeout=185, key=key)
     except urllib.error.HTTPError as error:
         raise HTTPException(status_code=502, detail=f"FormSurface refused it: {error.read().decode(errors='replace')[:300]}") from error
     except (urllib.error.URLError, OSError) as error:

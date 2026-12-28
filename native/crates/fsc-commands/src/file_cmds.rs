@@ -40,6 +40,27 @@ fn inside_folder(uri: &str) -> bool {
         })
 }
 
+/// A URI with its %XX escapes decoded, as the service decodes it when it asks about the files a glTF names.
+fn unescaped(uri: &str) -> String {
+    let bytes = uri.as_bytes();
+    let hex = |i: usize| bytes.get(i).and_then(|&b| (b as char).to_digit(16));
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        match (bytes[i], hex(i + 1), hex(i + 2)) {
+            (b'%', Some(high), Some(low)) => {
+                out.push((high * 16 + low) as u8);
+                i += 3;
+            }
+            (byte, _, _) => {
+                out.push(byte);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
 fn read_beside(dir: &Path, name: &str) -> std::io::Result<Vec<u8>> {
     let folder = if dir.as_os_str().is_empty() { Path::new(".") } else { dir };
     let found = folder.join(name).canonicalize()?;
@@ -62,6 +83,10 @@ pub fn open_data(s: &mut Session, bytes: Vec<u8>) -> Result<Value, CommandError>
     s.loads += 1;
     for o in scene.objects.iter_mut() {
         o.revision = (s.loads << 20) | (o.revision & 0xF_FFFF);
+        if let Some(i) = o.instance.as_mut() {
+            i.own_revision = o.revision;
+            i.source_revision = (s.loads << 20) | (i.source_revision & 0xF_FFFF);
+        }
     }
     scene.reserve(s.scene.high_water());
     s.stroke = None;
@@ -84,13 +109,19 @@ fn import_resolved(s: &mut Session, file_name: &str, bytes: &[u8], name: Option<
     let format = Format::parse(file_name).ok_or_else(|| bad(format!("unknown file type; formsculpt reads {}", Format::NAMES.join(", "))))?;
     let mut meshes = fsc_io::import_rigged(format, bytes, resolve).map_err(|e| CommandError::new("bad_file", e))?;
     let turned = exchange::turns_in(format);
+    // A 3MF names its unit, so it keeps its size in a scene with a real-world scale, as an export of it does.
+    let scale = match (s.scene.mm_per_unit, format) {
+        (Some(mm), Format::ThreeMf) => ex.scale / mm,
+        _ => ex.scale,
+    };
+    let mut rigs_dropped = meshes.iter().filter(|(_, _, rig)| rig.is_some()).count();
     for (_, mesh, rig) in meshes.iter_mut() {
-        exchange::inward_mesh(mesh, ex.scale, ex.z_up && turned);
+        exchange::inward_mesh(mesh, scale, ex.z_up && turned);
         if let Some(r) = rig.as_mut() {
             if ex.z_up && turned {
                 *rig = None;
             } else {
-                scale_rig(r, ex.scale);
+                scale_rig(r, scale);
             }
         }
     }
@@ -114,9 +145,10 @@ fn import_resolved(s: &mut Session, file_name: &str, bytes: &[u8], name: Option<
         let id = s.scene.add(unique, mesh);
         let o = s.scene.get_mut(id).expect("added");
         o.rig = rig.filter(|r| r.fits(o.mesh.vertex_count())).map(Box::new);
+        rigs_dropped -= o.rig.is_some() as usize;
         added.push(summary(o));
     }
-    Ok(json!({"objects": added}))
+    Ok(json!({"objects": added, "rigs_dropped": rigs_dropped}))
 }
 
 /// A rig imported at a scale: joint offsets and the inverse binds' translations scale with the mesh, so the skin
@@ -194,7 +226,7 @@ fn objects<'a>(s: &'a Session, ids: &[ObjectId], prepared: &'a Prepared, texture
             };
             let targets = o.layers.list.iter().enumerate().map(|(j, l)| Target { name: &l.name, weight: l.shape_scale(), delta: deltas.map(|d| d[j].as_slice()).unwrap_or(&l.delta) }).collect();
             let skin = rigs[k].as_ref().filter(|_| prepared[k].is_none()).map(|r| (r, fsc_core::MAX_INFLUENCES));
-            GltfObject { name: &o.name, mesh, targets, maps: textured[k].as_ref().or(o.maps.as_ref()), tiles: crate::udim_cmds::tile_split(o), skin }
+            GltfObject { name: &o.name, mesh, targets, maps: textured[k].as_ref().or(o.maps.as_ref()), tiles: crate::udim_cmds::tile_split(o), skin, linear_paint: o.material.linear }
         })
         .collect()
 }
@@ -300,7 +332,7 @@ pub(crate) fn import(s: &mut Session, args: &Value) -> Result<Value, CommandErro
     // A .gltf's buffers may be files beside it, named relative to it.
     let dir = Path::new(path).parent().map(Path::to_path_buf).unwrap_or_default();
     let beside = move |uri: &str| -> Result<Vec<u8>, String> {
-        let decoded = uri.replace("%20", " ");
+        let decoded = unescaped(uri).replace('\\', "/");
         if !inside_folder(&decoded) {
             return Err(format!("the glTF points at {uri}, which is not a file beside it"));
         }
@@ -359,7 +391,8 @@ pub(crate) fn bridge_write(s: &mut Session, id: ObjectId, path: &str, scale: f32
     std::fs::write(path, &bytes).map_err(|e| io(format!("could not write {path}: {e}")))?;
     let seen = modified(path).ok_or_else(|| io(format!("could not read back {path}")))?;
     s.bridges.retain(|(i, p, _, _)| p != path && !(exclusive && *i == id));
-    s.bridges.push((id, path.to_string(), seen, scale));
+    let written = Format::parse(path).map_or(scale, |f| written_scale(s, f, &ex));
+    s.bridges.push((id, path.to_string(), seen, written));
     Ok(bytes.len())
 }
 
@@ -374,6 +407,15 @@ pub(crate) fn bridge_sync(s: &mut Session, _: &Value) -> Result<Value, CommandEr
         if now <= seen {
             keep.push((id, path, seen, scale));
             continue;
+        }
+        let save = (now, s.scene.get(id).expect("checked").mesh.vertex_count());
+        let saved = now.duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
+        if s.bridge_refused.get(&path) == Some(&save) {
+            if let Err(refused) = guard(s, id, "The edit from the bridged file") {
+                problems.push(json!({"path": path, "message": refused.message, "saved": saved}));
+                keep.push((id, path, seen, scale));
+                continue;
+            }
         }
         let read = std::fs::read(&path).map_err(|e| e.to_string()).and_then(|bytes| {
             let format = Format::parse(&path).ok_or("unknown file type")?;
@@ -391,9 +433,18 @@ pub(crate) fn bridge_sync(s: &mut Session, _: &Value) -> Result<Value, CommandEr
                     }
                 }
                 let object = s.scene.get(id).expect("checked");
+                // A GLB's colours are read as display ones; this object may keep its paint in linear light.
+                if matches!(Format::parse(&path), Some(Format::Glb)) {
+                    for p in &mut mesh.paint {
+                        [p[0], p[1], p[2]] = object.material.paint_color([p[0], p[1], p[2]]);
+                    }
+                }
                 let reshaped = mesh.vertex_count() != object.mesh.vertex_count() || mesh.indices != object.mesh.indices;
                 match guard(s, id, "The edit from the bridged file").err().filter(|_| reshaped) {
-                    Some(refused) => problems.push(json!({"path": path, "message": refused.message})),
+                    Some(refused) => {
+                        s.bridge_refused.insert(path.clone(), save);
+                        problems.push(json!({"path": path, "message": refused.message, "saved": saved}));
+                    }
                     None => {
                         let object = s.scene.get_mut(id).expect("checked");
                         let mask = vec![0.0; mesh.vertex_count()];

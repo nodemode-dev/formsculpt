@@ -6,7 +6,7 @@ Colour and material on the surface, UV layouts and baked maps, and pictures and 
 
 - The **Paint** brush paints colour, roughness, metalness, opacity and emissive, per vertex by default (the Paint section of the panel picks the channels). **Paint strength** is in the brush settings. The **Eyedropper** picks the paint at a point.
 - **Fill Paint** paints a whole object (masked areas are protected); **Clear Paint** resets it to the clay colour.
-- **Paint Layers** (Paint menu): **Add Paint Layer**, **Delete Paint Layer**, **Merge Paint Layer Down**, **Flatten Paint Layers**, **Move Paint Layer Up** and **Down**. A layer has its own blend mode (23 of them) and opacity.
+- **Paint Layers** (Paint menu): **Add Paint Layer**, **Delete Paint Layer**, **Merge Paint Layer Down**, **Flatten Paint Layers**, **Move Paint Layer Up** and **Down**. A layer has its own blend mode (23 of them) and opacity. While an object has paint layers, remeshing, dividing, changing level and Dyntopo are refused; Flatten Paint Layers first.
 - **Project Image** paints an image onto the surface from the view, like a slide projector; **Tile Image** repeats it.
 - **Spotlight** holds images on a dial over the view for projection painting and sculpting.
 - A texture keeps paint per texel in UV space instead of per vertex, once the object has UVs.

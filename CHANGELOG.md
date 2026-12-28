@@ -2,6 +2,32 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.58.2 · 2026-12-25
+
+Your sculpt survives saving, reopening and leaving for another app with everything it had.
+
+### Fixed
+
+- Recover Autosave and LightCube's projects ask about unsaved work before they replace the scene. Both used to replace it at once, with no way back.
+- A reopened project is still a quad mesh where it was one, on every subdivision level, so ZModeler works on it and OBJ writes quads. Linked copies still follow their original.
+- UVs, face groups, hidden faces and creases of the subdivision levels you are not looking at are saved with the project. They were lost before.
+- Paint layers are no longer lost to a remesh, a decimate, a divide, a level change or a Boolean. FormSculpt now asks you to flatten them first, as it does for sculpt layers, and Dyntopo is greyed out while an object has them.
+- Mirroring with a negative scale no longer turns an object inside out. An object with subdivision levels has to stand at its highest level, and a Character has to be detached first.
+- A 3MF comes in at the size its unit gives, inches and metres included, and with every part of a slicer's plate in its place. A scene with a real size keeps that size.
+- With a real size set, an STL or 3MF that comes back over Bridge to App has the size it left with.
+- Send with GoF for FormSurface loads the object there. FormSurface refused it every time before.
+- The app keeps answering while a live Boolean, a smooth preview or a large import or export runs.
+- When the edit in a bridged file cannot be taken, because the object has levels or layers by now, the window says why once for each save. It used to read the file again every three seconds and say nothing.
+- An import that leaves a rig out, because the file was turned upright or joined into one object, says so.
+- A .gltf opens when the name of its buffer file holds any escaped character, not only a space.
+- LightCube refuses project names that Windows keeps for devices, such as con and aux, as Home does.
+- A cube, plane or quad sphere of more than 8 million triangles is refused with the highest detail that fits, instead of filling the memory.
+
+### Changed
+
+- GLB and glTF files hold colours in linear light, as the format asks, so a painted object no longer looks washed out in Blender and other apps. Files from earlier versions of FormSculpt open with the colours they had. Vertex colours in files from other apps come in lighter than before.
+- Undo keeps at most 2 GB of steps and drops the oldest first; the newest step always stays. It had no limit before and could fill the memory on a heavy scene. The Memory limit field changes it and 0 means no limit. If you have changed an undo setting before, yours stay as they are.
+
 ## 1.58.1 · 2026-12-23
 
 ### Fixed

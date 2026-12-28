@@ -9,7 +9,7 @@ How changes are made in formsculpt and what CI checks. The branch model is in `.
 - **Skills first.** Code work routes through `.claude/skills/formsculpt-harness/SKILL.md`.
 - **Surgical edits.** An existing file is changed one region at a time by hand: no patches, `sed`, codemods or scripted rewrites. New files are written whole.
 - **Versions** are written with dots, `v1.42.1`; dates and times in the CHANGELOG and logs are US Eastern.
-- **Commits** follow Conventional Commits with the version in the summary, by `nodemode-ai <mackin@nodemode.ai>`, with no attribution trailers and no "Generated with" line.
+- **Commits** follow Conventional Commits with the version in the summary, with no attribution trailers and no "Generated with" line. nodemode-ai's own work is committed as `nodemode-ai <mackin@nodemode.ai>`; a contributor, and any chat or agent working for one, commits under the contributor's own name and GitHub email, and nobody else's commits are re-authored, re-signed, squashed or rebased.
 - **Text.** No emoji and no em dash in tracked text; CI checks it.
 - **Tests** are the engine suites (`native/crates/fsc-commands/tests/`), the service suite (`backend/tests/`) and the window smoke (`frontend/tests/window/`, `frontend/e2e/`). New tests are written only when the owner's test plan names them.
 

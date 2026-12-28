@@ -438,6 +438,7 @@ pub(crate) fn set_level(s: &mut Session, args: &Value) -> Result<Value, CommandE
     if level == c.level {
         return Ok(json!({"object": summary(s.scene.get(id).expect("checked")), "level": level, "levels": part.levels}));
     }
+    crate::multires_cmds::paint_guard(s, id, "Changing level")?;
     let k = units(s);
     let o = s.scene.get(id).expect("checked");
     let rest = rest_of(o);

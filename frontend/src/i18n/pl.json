@@ -1421,6 +1421,7 @@
  "File scale": "Skala pliku",
  "File up axis": "Oś pionowa pliku",
  "Import as one object": "Importuj jako jeden obiekt",
+ "Opened {name} without its rig; a file turned upright or joined into one object loses it": "Otwarto {name} bez rigu; plik obrócony do pionu lub połączony w jeden obiekt go traci",
  "Y up (formsculpt, glTF)": "Y w górę (formsculpt, glTF)",
  "Z up (Blender)": "Z w górę (Blender)",
  "Focal Shift": "Przesunięcie ogniska",

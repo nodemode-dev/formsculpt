@@ -1421,6 +1421,7 @@
  "File scale": "มาตราส่วนไฟล์",
  "File up axis": "แกนขึ้นของไฟล์",
  "Import as one object": "นำเข้าเป็นวัตถุเดียว",
+ "Opened {name} without its rig; a file turned upright or joined into one object loses it": "เปิด {name} โดยไม่มีริก ไฟล์ที่ถูกหมุนให้ตั้งขึ้นหรือรวมเป็นวัตถุเดียวจะเสียริกไป",
  "Y up (formsculpt, glTF)": "Y ขึ้น (formsculpt, glTF)",
  "Z up (Blender)": "Z ขึ้น (Blender)",
  "Focal Shift": "การเลื่อนโฟกัส",

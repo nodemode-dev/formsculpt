@@ -1421,6 +1421,7 @@
  "File scale": "Dosya ölçeği",
  "File up axis": "Dosyanın yukarı ekseni",
  "Import as one object": "Tek nesne olarak içe aktar",
+ "Opened {name} without its rig; a file turned upright or joined into one object loses it": "{name} rig olmadan açıldı; dik konuma çevrilen veya tek nesnede birleştirilen dosya rigini kaybeder",
  "Y up (formsculpt, glTF)": "Y yukarı (formsculpt, glTF)",
  "Z up (Blender)": "Z yukarı (Blender)",
  "Focal Shift": "Odak kaydırma",

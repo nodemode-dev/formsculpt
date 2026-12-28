@@ -1421,6 +1421,7 @@
  "File scale": "Bestandsschaal",
  "File up axis": "Verticale as van bestand",
  "Import as one object": "Importeren als één object",
+ "Opened {name} without its rig; a file turned upright or joined into one object loses it": "{name} is geopend zonder de rig; een bestand dat rechtop wordt gezet of tot één object wordt samengevoegd, verliest die",
  "Y up (formsculpt, glTF)": "Y omhoog (formsculpt, glTF)",
  "Z up (Blender)": "Z omhoog (Blender)",
  "Focal Shift": "Focusverschuiving",

@@ -1,4 +1,5 @@
 use base64::Engine;
+use fsc_core::scene::{to_display, to_linear};
 use fsc_core::Mesh;
 use glam::{Mat4, Quat, Vec3};
 use serde_json::{json, Value};
@@ -26,6 +27,18 @@ pub struct GltfObject<'a> {
     pub tiles: Option<TileSplit<'a>>,
     /// The object's rig, written as a glTF skin with at most this many joints a vertex (4 or 8), when it fits the mesh.
     pub skin: Option<(&'a fsc_core::Rig, usize)>,
+    /// Whether the mesh's paint is kept in linear light (`Material::linear`); glTF's colours always are.
+    pub linear_paint: bool,
+}
+
+impl GltfObject<'_> {
+    fn light(&self, c: [f32; 3]) -> [f32; 3] {
+        if self.linear_paint {
+            c
+        } else {
+            c.map(to_linear)
+        }
+    }
 }
 
 struct Prim<'a> {
@@ -183,11 +196,12 @@ fn document(objects: &[GltfObject]) -> (Value, Vec<u8>) {
                 .collect();
             // Vertex colours carry opacity as alpha when any of it is see-through.
             let color = (m.has_paint() && maps.is_none()).then(|| {
+                let light = |v: usize| o.light([m.paint[v][0], m.paint[v][1], m.paint[v][2]]);
                 if m.paint.iter().any(|p| p[5] < 0.999) {
-                    let rgba: Vec<f32> = src.iter().flat_map(|&v| [m.paint[v][0], m.paint[v][1], m.paint[v][2], m.paint[v][5]]).collect();
+                    let rgba: Vec<f32> = src.iter().flat_map(|&v| light(v).into_iter().chain([m.paint[v][5]])).collect();
                     add(&mut bin, &rgba, 4, false)
                 } else {
-                    let rgb: Vec<f32> = src.iter().flat_map(|&v| [m.paint[v][0], m.paint[v][1], m.paint[v][2]]).collect();
+                    let rgb: Vec<f32> = src.iter().flat_map(|&v| light(v)).collect();
                     add(&mut bin, &rgb, 3, false)
                 }
             });
@@ -232,7 +246,8 @@ fn document(objects: &[GltfObject]) -> (Value, Vec<u8>) {
         } else {
             (fsc_core::DEFAULT_PAINT[3], fsc_core::DEFAULT_PAINT[4])
         };
-        let tint = if color.is_some() { [1.0, 1.0, 1.0, 1.0] } else { [0.8, 0.8, 0.8, 1.0] };
+        let grey = to_linear(0.8);
+        let tint = if color.is_some() { [1.0, 1.0, 1.0, 1.0] } else { [grey, grey, grey, 1.0] };
         let label = match tile {
             Some(t) => format!("{}_{t}", o.name),
             None => o.name.to_string(),
@@ -260,7 +275,7 @@ fn document(objects: &[GltfObject]) -> (Value, Vec<u8>) {
             }
         } else if o.mesh.has_paint() {
             // Without baked maps glow cannot vary across the surface in glTF: the mean glow colour is the factor.
-            let glow = o.mesh.paint.iter().fold([0.0f32; 3], |a, p| [a[0] + p[0] * p[6], a[1] + p[1] * p[6], a[2] + p[2] * p[6]]).map(|x| x / n);
+            let glow = o.mesh.paint.iter().map(|p| (o.light([p[0], p[1], p[2]]), p[6])).fold([0.0f32; 3], |a, (c, e)| [a[0] + c[0] * e, a[1] + c[1] * e, a[2] + c[2] * e]).map(|x| x / n);
             if glow.iter().any(|&g| g > 1e-3) {
                 material["emissiveFactor"] = json!(glow);
             }
@@ -345,7 +360,7 @@ fn document(objects: &[GltfObject]) -> (Value, Vec<u8>) {
     }
     pad(&mut bin, 0);
     let mut doc = json!({
-        "asset": {"version": "2.0", "generator": format!("formsculpt {}", fsc_core::engine_version())},
+        "asset": {"version": "2.0", "generator": format!("formsculpt {}", fsc_core::engine_version()), "extras": {"vertexColors": "linear"}},
         "scene": 0,
         "scenes": [{"nodes": roots}],
         "nodes": nodes,
@@ -568,6 +583,9 @@ fn accessor_mat4(doc: &Value, buffers: &[Vec<u8>], i: usize) -> Result<Vec<f64>,
 pub fn read_gltf_rigged(bytes: &[u8], resolve: Resolve) -> Result<Vec<(String, Mesh, Option<fsc_core::Rig>)>, String> {
     let (doc, bin) = split_glb(bytes)?;
     let buffers = buffer_bytes(&doc, bin, resolve)?;
+    // formsculpt's own exports from before they carried this mark hold display colours.
+    let display = doc["asset"]["generator"].as_str().is_some_and(|g| g.starts_with("formsculpt ")) && doc["asset"]["extras"]["vertexColors"] != "linear";
+    let shown = |x: f64| if display { x as f32 } else { to_display(x as f32) };
     let scene = doc["scene"].as_u64().unwrap_or(0) as usize;
     let roots: Vec<usize> = doc["scenes"][scene]["nodes"].as_array().map(|a| a.iter().filter_map(|x| x.as_u64().map(|v| v as usize)).collect()).unwrap_or_else(|| {
         let nodes = doc["nodes"].as_array().map_or(&[][..], |a| a.as_slice());
@@ -640,7 +658,7 @@ pub fn read_gltf_rigged(bytes: &[u8], resolve: Resolve) -> Result<Vec<(String, M
                         _ => 1.0,
                     };
                     let vals = accessor(&doc, &buffers, ca as usize)?;
-                    colors.extend(vals.chunks_exact(comps).map(|c| [(c[0] / scale) as f32, (c[1] / scale) as f32, (c[2] / scale) as f32, if comps == 4 { (c[3] / scale) as f32 } else { 1.0 }]));
+                    colors.extend(vals.chunks_exact(comps).map(|c| [shown(c[0] / scale), shown(c[1] / scale), shown(c[2] / scale), if comps == 4 { (c[3] / scale) as f32 } else { 1.0 }]));
                     any_color = true;
                 }
                 None => colors.extend(std::iter::repeat_n([0.8f32, 0.8, 0.8, 1.0], p.len() / 3)),

@@ -1316,6 +1316,7 @@
  "Open the window in this layout from now on",
  "opened in Termux",
  "Opened {name}",
+ "Opened {name} without its rig; a file turned upright or joined into one object loses it",
  "Opens a new shell tab in the terminal dock.",
  "Opens as a new sculpt in your library.",
  "Opens the Assistant tab, where the model chosen in Preferences, Providers changes the scene through formsculpt's own commands.",

@@ -733,6 +733,9 @@ pub(crate) fn sculpt_stroke(s: &mut Session, args: &Value) -> Result<Value, Comm
     if settings.dyntopo.is_some() && !object.layers.list.is_empty() {
         return Err(CommandError::new("has_layers", "dynamic topology cannot run on an object with sculpt layers; sculpt without dyntopo, or layer_apply or layer_delete them first"));
     }
+    if settings.dyntopo.is_some() && object.layered() {
+        return Err(CommandError::new("has_paint_layers", "dynamic topology cannot run on an object with paint layers; sculpt without dyntopo, or paint_layer_flatten them first"));
+    }
     let mut stroke = Stroke::new(settings);
     stroke.set_alpha(alpha);
     if settings.kind.drags() {

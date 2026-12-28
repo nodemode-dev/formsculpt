@@ -1421,6 +1421,7 @@
  "File scale": "Tỉ lệ tệp",
  "File up axis": "Trục hướng lên của tệp",
  "Import as one object": "Nhập thành một đối tượng",
+ "Opened {name} without its rig; a file turned upright or joined into one object loses it": "Đã mở {name} mà không có rig; tệp được xoay đứng hoặc gộp thành một đối tượng sẽ mất rig",
  "Y up (formsculpt, glTF)": "Y hướng lên (formsculpt, glTF)",
  "Z up (Blender)": "Z hướng lên (Blender)",
  "Focal Shift": "Dịch tiêu điểm",
