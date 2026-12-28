@@ -61,7 +61,7 @@ const SESSION_KEY = 'formsculpt.home.current';
 const RECENT_SLOTS = 10;
 const NO_LIBRARY = { description: 'The library needs the engine service; this window is running the browser engine.' }.description;
 const LOCAL_TEMPLATES: Array<[string, string, string, Record<string, unknown>]> = [
-  ['sphere', 'Sphere', 'Sculpting bases', {}], ['quad_sphere', 'Quad Sphere', 'Sculpting bases', { detail: 32 }], ['head', 'Head', 'Sculpting bases', {}],
+  ['sphere', 'Sphere', 'Sculpting bases', {}], ['quad_sphere', 'Quad Sphere', 'Sculpting bases', { detail: 32 }], ['female_toon', 'Female Toon', 'Sculpting bases', {}],
   ['cube', 'Cube', 'Primitives', {}], ['cylinder', 'Cylinder', 'Primitives', {}], ['cone', 'Cone', 'Primitives', {}], ['torus', 'Torus', 'Primitives', {}],
   ['plane', 'Plane', 'Primitives', { detail: 64 }], ['uv_sphere', 'UV Sphere', 'Primitives', {}], ['icosahedron', 'Icosahedron', 'Primitives', {}],
 ];

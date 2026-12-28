@@ -700,7 +700,7 @@ const PRIMITIVES: [string, string][] = [
   ['quad_sphere', 'Quad Sphere'],
   ['uv_sphere', 'UV Sphere'],
   ['icosahedron', 'Icosahedron'],
-  ['head', 'Head'],
+  ['female_toon', 'Female Toon'],
   ['triplanar', 'Triplanar'],
 ];
 
@@ -7071,7 +7071,7 @@ class SceneView {
     };
     const kind = String(p.kind);
     set(s.primSize, p.size, 1);
-    set(s.primDetail, p.detail, kind === 'sphere' ? 5 : kind === 'cube' || kind === 'plane' ? 16 : 64);
+    set(s.primDetail, p.detail, kind === 'sphere' ? 5 : kind === 'female_toon' ? 2 : kind === 'cube' || kind === 'plane' ? 16 : 64);
     set(s.primHeight, p.height, 2);
     const tall = kind === 'cylinder' || kind === 'cone';
     if (s.primHeight.disabled === tall) s.primHeight.disabled = !tall;
