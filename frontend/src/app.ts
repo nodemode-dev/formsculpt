@@ -57,6 +57,7 @@ import { language, languages, onLanguage, setLanguage, t } from './ui/i18n';
 import { isLang } from './ui/i18n/langs';
 import { registerDock } from './dock-adapter';
 import { Gizmo, shows as gizmoShows, type GizmoDrag, type GizmoMode } from './ui/gizmo';
+import { patinaWindow } from './ui/patina';
 import { SpotlightDial, type SpotlightMode } from './ui/spotlight';
 import { PanelLayout } from './ui/layout';
 import { CharacterPanel } from './ui/character-panel';
@@ -646,6 +647,7 @@ const LAYER_ACTIONS: [string, string][] = [
   ['layer_apply', 'Apply'],
   ['layer_delete', 'Delete'],
   ['surface_noise', 'Noise layer'],
+  ['patina', 'Patina material'],
   ['layer_offset', 'Offset layer'],
   ['layer_bake', 'Bake layer'],
   ['layer_extract', 'Extract layer'],
@@ -4989,13 +4991,7 @@ class SceneView {
       this.note(reply.error.message);
       return;
     }
-    const select = this.shell.alpha;
-    if (![...select.options].some((o) => o.value === reply.result.name)) {
-      const option = el('option', '', reply.result.name);
-      option.value = reply.result.name;
-      select.append(option);
-    }
-    select.value = reply.result.name;
+    this.useAlpha(reply.result.name);
     this.note(`Alpha loaded: ${reply.result.name}`);
   }
 
@@ -5142,6 +5138,7 @@ class SceneView {
     };
     const layers = (): boolean => (this.activeObject()?.paint_layers?.length ?? 0) > 0;
     const special: Record<string, () => boolean> = {
+      'patina.apply': () => !browserEngine(),
       'paint.layer_delete': layers,
       'paint.layer_merge': layers,
       'paint.layer_flatten': layers,
@@ -5155,6 +5152,7 @@ class SceneView {
         list.push({ id: spec.id, label: spec.label, keys: spec.keys, icon: spec.icon, run: () => this.handlers.get(spec.id)?.(), enabled: special[spec.id] });
       }
     }
+    list.push({ id: 'patina.shape', label: 'Patina Shapes...', icon: 'cube', run: () => this.openPatina('shapes'), enabled: () => !browserEngine() });
     list.push({ id: 'add.apply_primitive', label: 'Apply to Primitive', run: () => this.handlers.get('add.apply_primitive')?.(), enabled: special['add.apply_primitive'] });
     for (const [kind, label] of BRUSHES) {
       list.push({ id: `tool.brush.${kind}`, label, icon: 'brush', run: () => this.handlers.get(`tool.brush.${kind}`)?.(), checked: () => this.brush === kind });
@@ -7111,7 +7109,27 @@ class SceneView {
     return args;
   }
 
+  private useAlpha(name: string): void {
+    const select = this.shell.alpha;
+    if (![...select.options].some((o) => o.value === name)) {
+      const option = el('option', '', name);
+      option.value = name;
+      select.append(option);
+    }
+    select.value = name;
+  }
+
+  private readonly openPatina = patinaWindow({
+    active: () => {
+      const o = this.activeObject();
+      return o ? { id: o.id, size: Math.hypot(...o.bounds.max.map((v, i) => v - o.bounds.min[i])) || 1 } : null;
+    },
+    changed: () => this.refresh(),
+    alpha: (name) => this.useAlpha(name),
+  });
+
   private layerAction(action: string): void {
+    if (action === 'patina') { this.openPatina('materials'); return; }
     const o = this.scene.objects.find((x) => x.id === this.scene.active);
     if (!o) return;
     if (action === 'layer_add') void this.run(action, { id: o.id });

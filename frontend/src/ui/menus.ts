@@ -78,14 +78,14 @@ const OBJECT: MenuItem[] = [
   'object.union', 'object.difference', 'object.intersection', '-',
   'object.align', 'object.distribute', 'object.folder', 'object.isolate_folder', '-',
   'object.cloth_drape', 'object.pose', 'object.fibers', ...tool('pose_joint', 'groom_comb', 'groom_cut'), '-',
-  { label: 'Layers', items: ['layer.add', 'layer.apply', 'layer.delete', 'layer.surface_noise'] }, '-',
+  { label: 'Layers', items: ['layer.add', 'layer.apply', 'layer.delete', 'layer.surface_noise', 'patina.apply'] }, '-',
   'object.hide', 'object.isolate', 'object.show_all', '-', 'object.delete',
 ];
 
 const PAINT: MenuItem[] = [
   ...tool('paint', 'weight'), 'paint.fill', 'paint.clear', '-',
   'paint.unwrap', 'paint.uv_pack', 'uv.unwrap', 'uv.rotate', 'uv.scale_up', 'uv.scale_down', 'uv.redraw', 'uv.relax_view', 'uv.equalize_view', 'uv.density_view', 'uv.sew_view', 'uv.cut_path', 'uv.straighten_path', 'uv.clear_marks', '-',
-  'paint.bake', 'paint.download_maps', 'paint.project', 'paint.project_tile', '-',
+  'paint.bake', 'paint.download_maps', 'paint.project', 'paint.project_tile', 'patina.apply', '-',
   { label: 'Paint Layers', items: ['paint.layer_add', 'paint.layer_delete', 'paint.layer_merge', 'paint.layer_flatten', 'paint.layer_up', 'paint.layer_down'] },
 ];
 
