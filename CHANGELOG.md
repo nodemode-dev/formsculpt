@@ -2,6 +2,24 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.59.0 · 2026-12-28
+
+Patina materials: brick, boards, cloth, stone, rust and more, as real relief and paint. And a new head to start from.
+
+### Added
+
+- Patina Materials, in the Paint menu and in Object > Layers. Patina, by Kim2091 under the Apache License 2.0, draws seamless materials from short recipes. FormSculpt downloads it when you press its button, about 170 MB once for every Form app on the computer.
+- Put a material on the active object: its height becomes real relief in a sculpt layer you can fade, and its colour, roughness and metalness go into a paint layer. Masked areas are left out, and one undo takes both away.
+- Add a material's height as a brush alpha instead, and press it in by hand.
+- Change a recipe, check it, draw it and keep it among your own; or start one from a photo or an old texture.
+- Add > Patina Shapes builds one of four detailed models, new or worn.
+- Female Toon, in the Add menu and Home's templates: a cartoon woman's head in even quads, from Blender Studio's Human Base Meshes (CC0). It needs no download.
+- Agents: `surface_material` covers an object with any tiled material from PNG maps, and `patina_info`, `patina_preview`, `patina_apply` and `patina_shape` reach Patina. An agent can write a recipe; only you can download Patina.
+
+### Removed
+
+- The plain Head, in the Add menu, Home's templates and `add_primitive`, with its Feminine layer. Female Toon takes its place. Sculpts you started from the old head open as they were.
+
 ## 1.58.2 · 2026-12-25
 
 Your sculpt survives saving, reopening and leaving for another app with everything it had.
