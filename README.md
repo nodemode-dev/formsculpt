@@ -11,12 +11,12 @@
 </p>
 
 <p align="center">
-  <img alt="version 1.59.0" src="https://img.shields.io/badge/version-1.59.0-eef0f4?style=flat-square">
+  <img alt="version 1.61.0" src="https://img.shields.io/badge/version-1.61.0-eef0f4?style=flat-square">
   <img alt="Rust" src="https://img.shields.io/badge/rust-1.99.1-f97316?style=flat-square&logo=rust&logoColor=white">
   <img alt="TypeScript" src="https://img.shields.io/badge/typescript-vite-3178c6?style=flat-square">
   <img alt="macOS, Windows, Linux" src="https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-native-2f7bf5?style=flat-square">
   <img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache--2.0-3a3a3a?style=flat-square">
-  <img alt="Status: Live - v1.59.0" src="https://img.shields.io/badge/status-Live%20--%20v1.59.0-2ea043?style=flat-square">
+  <img alt="Status: Live - v1.61.0" src="https://img.shields.io/badge/status-Live%20--%20v1.61.0-2ea043?style=flat-square">
 </p>
 
 <p align="center">
@@ -93,7 +93,7 @@
       <h4>Character</h4>
       Blender Studio's realistic and stylized adult bodies, the Momentum Human Rig, MakeHuman, Google's GNM head or Ellie as a start · 25 base meshes to sculpt from · Poses with an amount and mirroring · 30 body sliders · Sculpted detail kept through re-shaping · 14 tape measures with pins held while you shape · Fat adjustment · Measurements as CSV · Body layers that survive posing · Body blend on a triangle pad · Face markers to drag, precision handles and face fairing · 18 expressions and 72 face controls · Jaw edits · Eyes with a procedural iris, an iris palette, gaze and eye motion · Teeth, gums and tongue that ride the jaw · Painted lips · Brows and lashes from 12 and 8 styles · 24 hairstyles drawn strand by strand, and grooming tools kept as editable steps · Hair dynamics with head and body contact, wind and a shake test · Hair to Alembic and .fgroom · Face fitted to a photo on your own computer · Face muscles on a real skull · Body tissue that settles under gravity · A stylised head · Bring your own MetaHuman: DNA files you choose, in and out, behind a warning you accept each time · Skin from a spectral pigment model with regional flush, sun and freckles · Eleven kinds of makeup · The look record for FormShot · Body rig ready to pose · Rigged GLB to FormFabric through GoF
       <h4>Surface and render</h4>
-      UV unwrap · UDIM tiles · Map baking · Vertex paint · Paint layers · <a href="https://github.com/Kim2091/patina-toolset">Patina</a> materials as real relief and paint (by Kim2091, downloaded on request) · Spotlight · Path render · Lights and HDRIs
+      UV unwrap · UDIM tiles · Map baking · Vertex paint · Paint layers · FormMaterials: 3,000 material presets as real relief and paint, and a maker for your own (its drawing program is downloaded on request) · Spotlight · Path render · Lights and HDRIs
     </td>
     <td width="33%" valign="top">
       <h4>Formats</h4>

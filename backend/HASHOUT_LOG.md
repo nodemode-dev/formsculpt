@@ -927,3 +927,23 @@ A drawing ends when nobody waits for it: the child holds the reading end of a pi
 `dispatch` hands the `patina_*` names to `patina.run` before the engine, so the window, the Assistant, scripts and MCP reach them the same way, with the same consent. `cover` turns Patina's depth into `surface_material`'s share of the tile's width and gives the real width in millimetres, which counts only in a scene with a real size. `bring` imports a shape's GLB with a scale for such a scene. The four picture arguments of `surface_material` are files, so an agent's paths go through the folder rules like any read.
 `library.py`: the template `head` is now `female_toon`.
 Run on Linux with a software Vulkan driver: the install from nothing through the window, apply, preview, shape, stop, a client that leaves, the app killed, remove. Not run: Windows, macOS, a graphics card, the frozen engine.
+
+## formsculpt 1.60.0 · FormMaterials, 991 presets and the person's own
+
+### app/services/form_patina.py, form_patina_routes.py, form_presets/, patina.py · the family's files under their new name
+- refers-to: app/services/form_patina.py :: _ours, told, save_recipe, rename_recipe, share_recipe, take_recipe, preview; app/services/form_presets/index.json (new); app/services/patina.py :: COMMANDS; ../setup/freeze_backend; ../build_app.bat; ../formsculpt.bat
+- kind: decision
+- logged: 2026-12-29
+The owner's name for it is FormMaterials, so every text, message, menu and command says that. The program that draws is still Patina by Kim2091 under Apache-2.0, and its licence asks that the credit stays: one line at the bottom of the window, the download page, NOTICE.md and the first lines of a preset made from one of its own (`_credited`). File names, routes, recipe ids (`patina/...`) and the `FORM_PATINA_*` variables keep the old word, because libraries already hold the ids. The commands changed name before any release carried them.
+`form_presets/` holds 991 recipes written for the Form apps, none a copy of Patina's 22; with those the window lists 1,013. A 448 px picture of each comes along (11.7 MB in all), because drawing a thousand on the person's computer would take most of an hour. `told("recipes")` answers ids by shelf above 60 and full lines only for words given in `name`: a thousand lines would fill an agent's context. A shared preset is one JSON file (`.formpreset`); `take_recipe` also reads the plain text of a recipe. `preview` now writes the picture of a saved preset when the drawing was in the cache too.
+Every preset drawn at 512 px, exported and its join compared with the inside of the tile, and every slider drawn at both ends, on a software Vulkan driver: no failures, no seams. Not run: Windows, macOS, a graphics card, the frozen engine.
+
+## formsculpt 1.61.0 · 3,000 presets
+
+### app/services/form_presets/, form_patina.py · 2,978 presets of our own, no two the same drawing
+- refers-to: app/services/form_presets/index.json; app/services/form_patina.py :: _ours, told, INFO_TEXT
+- kind: decision
+- logged: 2026-12-29
+1,987 more presets, so the window lists 3,000 with Patina's 22. A colour is one slider away, so a recolour does not count as a preset: each was compared with all the others by the shape in its picture, at any shift, and by its look. 256 of the first 991 were another one in a different colour or nearly so; each has a build of its own and keeps its id. What the comparison still names are 16 pairs of different things with the same simple ground, such as bamboo poles and striped cotton.
+`index.json` holds shelf, id and line of every preset; `_ours` read 3,000 recipe files each time the window opened to get the same lines. `told("recipes")` answers full lines up to 60 found, ids up to 400, and the shelves with their numbers above that. Every picture is 400 px wide at quality 32, which looked the same as 50 side by side; presets and pictures are 28.4 MB in all.
+Every new and rebuilt preset drawn at 512 px, exported and its join compared with the inside of the tile, and every slider drawn at both ends, on a software Vulkan driver. The join test names 25 where a joint of the pattern lies on the tile's edge; those were looked at and have no seam. The slider ends were drawn without error but mostly not looked at. Not run: Windows, macOS, a graphics card, the frozen engine.

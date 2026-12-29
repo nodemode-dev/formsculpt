@@ -20,6 +20,7 @@ pyinstaller --noconfirm --clean "${form[@]}" --name formsculpt-engine \
   --add-data "$(fs_native_path "$FSC_ROOT/integrations/unreal")${sep}integrations/unreal" \
   --add-data "$(fs_native_path "$FSC_ROOT/integrations/unity")${sep}integrations/unity" \
   --add-data "$(fs_native_path "$FSC_ROOT/plugins")${sep}plugins" \
+  --add-data "$(fs_native_path "$FSC_ROOT/backend/app/services/form_presets")${sep}app/services/form_presets" \
   --add-data "$(fs_native_path "$FSC_ROOT/THIRD-PARTY-NOTICES.txt")${sep}." \
   --add-data "$(fs_native_path "$FSC_ROOT/setup/mcp_stdio.py")${sep}." \
   --collect-submodules app --collect-submodules uvicorn --collect-submodules keyring --collect-all fsc_engine \

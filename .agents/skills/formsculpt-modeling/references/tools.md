@@ -1,6 +1,6 @@
 # formsculpt tools
 
-Generated from the engine's command registry (formsculpt 1.59.0) by `./formsculpt agents sync`; do not edit by hand.
+Generated from the engine's command registry (formsculpt 1.61.0) by `./formsculpt agents sync`; do not edit by hand.
 
 ## Contents
 
@@ -17,7 +17,7 @@ Generated from the engine's command registry (formsculpt 1.59.0) by `./formsculp
 - Characters: `character_pack`, `list_body_controls`, `add_character`, `set_body_shape`, `get_character`, `detach_character`, `set_character_level`, `list_base_meshes`, `add_base_mesh`, `set_head_identity`, `show_garment`, `list_poses`, `apply_pose`, `rest_pose`, `pose_correctives`, `body_measurements`, `pin_measurement`, `adjust_fat`, `export_measurements`, `edit_body_layers`, `blend_bodies`, `list_face_markers`, `drag_face_marker`, `face_precision`, `fair_face`, `set_expression`, `edit_jaw`, `reset_face`, `add_eyes`, `set_eye_material`, `iris_palette`, `set_gaze`, `generate_eye_motion`, `set_mouth`, `set_lips`, `export_lip_maps`, `set_brows`, `set_lashes`, `list_groom_styles`, `set_hairstyle`, `groom_hair`, `simulate_hair`, `export_hair`, `fit_photo`, `set_face_muscles`, `list_face_muscles`, `settle_body_tissue`, `add_stylised_head`, `dna_warning`, `inspect_dna`, `import_dna`, `export_dna`, `set_skin`, `set_makeup`, `export_look`
 - Masking: `mask_invert`, `mask_clear`, `mask_blur`, `mask_sharpen`, `mask_cavity`, `mask_by_color`, `mask_grow`, `mask_topology`, `mask_shape`, `mask_by_group`, `extract_mask`, `extrude_mask`, `inset_mask`
 - Face groups: `group_from_mask`, `group_from_outline`, `group_paint`, `group_auto`, `group_clear`, `hide_faces`, `hide_shape`
-- Layers: `layer_add`, `surface_noise`, `surface_material`, `patina_info`, `patina_preview`, `patina_apply`, `patina_shape`, `layer_select`, `layer_set_strength`, `layer_delete`, `layer_apply`, `layer_set`, `layer_offset`, `layer_bake`, `layer_extract`
+- Layers: `layer_add`, `surface_noise`, `surface_material`, `formmaterials_info`, `formmaterials_preview`, `formmaterials_apply`, `formmaterials_shape`, `layer_select`, `layer_set_strength`, `layer_delete`, `layer_apply`, `layer_set`, `layer_offset`, `layer_bake`, `layer_extract`
 
 ## get_engine_info
 
@@ -2339,7 +2339,7 @@ Cover the object with noise along its normals (skin pores, stone, bark, hammered
 
 ## surface_material
 
-Cover the object with a tiled material read from PNG maps on this computer, from three sides: height becomes relief in a new sculpt layer (layer_set_strength fades it, layer_apply bakes it), and colour, roughness and metalness go into a new paint layer above the active one. Masked areas are left out. The reply says how many vertices one tile gets across (vertices_across_tile) and whether the mesh is coarse for it: subdivide first for sharp relief, because both live in the vertices. patina_apply makes the maps and calls this. One undo step.
+Cover the object with a tiled material read from PNG maps on this computer, from three sides: height becomes relief in a new sculpt layer (layer_set_strength fades it, layer_apply bakes it), and colour, roughness and metalness go into a new paint layer above the active one. Masked areas are left out. The reply says how many vertices one tile gets across (vertices_across_tile) and whether the mesh is coarse for it: subdivide first for sharp relief, because both live in the vertices. formmaterials_apply makes the maps and calls this. One undo step.
 
 - `color`: string; A colour PNG file on the engine's machine. With roughness and metalness it goes into a new paint layer.
 - `height`: string; A gray PNG file on the engine's machine, 8 or 16 bits: white is high. Goes into a new sculpt layer.
@@ -2351,31 +2351,31 @@ Cover the object with a tiled material read from PNG maps on this computer, from
 - `size_mm`: number; range -inf to 10000000; How wide the material is in reality, in millimetres.
 - `tile`: number; range -inf to 100000; How wide one picture is, in world units. When omitted it follows size_mm in a scene with a real size (set_real_size), else it is a third of the object's size.
 
-## patina_info
+## formmaterials_info
 
-Read what Patina knows, the material maker by Kim2091 that the person can download from the window. topic status: whether it is on this computer; recipes: every material, its id and what it is; recipe: one recipe's text (name is its id); guide: how to write a recipe, on one page (name layers, materials or checks for the longer pages); nodes: every tool a recipe can use; node: one of them in full; shapes: the models it can build; kinds: the starting materials the person can measure a picture with. Read-only.
+Read what FormMaterials knows, the material maker that the person can download from the window. topic status: whether it is on this computer; recipes: the shelves and how many presets each has, or with words in name (oak floor, a shelf) the presets that have them; recipe: one recipe's text (name is its id); guide: how to write a recipe, on one page (name layers, materials or checks for the longer pages); nodes: every tool a recipe can use; node: one of them in full; shapes: the models it can build; kinds: the starting materials the person can measure a picture with. Read-only.
 
-- `name`: string; The recipe id, the guide page (layers, materials or checks) or the node.
+- `name`: string; Words to find presets by, the recipe id, the guide page (layers, materials or checks) or the node.
 - `topic`: string (status | recipes | recipe | guide | nodes | node | shapes | kinds); required
 
 Note: read-only.
 
-## patina_preview
+## formmaterials_preview
 
-Draw a Patina material and answer the picture: a lit ball and the surface in low light, or with sheet true every map. Give material (an id from patina_info's recipes) or text, a recipe you wrote or changed. A mistake in the text comes back with its line and a hint. The scene stays as it is. Look at the picture before you use a material. Read-only.
+Draw a FormMaterials preset and answer the picture: a lit ball and the surface in low light, or with sheet true every map. Give material (an id from formmaterials_info's recipes) or text, a recipe you wrote or changed. A mistake in the text comes back with its line and a hint. The scene stays as it is. Look at the picture before you use a material. Read-only.
 
-- `material`: string; Recipe id from patina_info's recipes, such as patina/red_brick_wall or yours/my-wall, or the draft/... that patina_preview answered for your text.
+- `material`: string; Preset id from formmaterials_info's recipes, such as form/oak_plank_oiled, patina/red_brick_wall or yours/my-wall, or the draft/... that formmaterials_preview answered for your text.
 - `sheet`: boolean; default false; Every map beside the lit pictures.
 - `text`: string; A recipe you wrote or changed, in place of the text of material.
 
 Note: read-only.
 
-## patina_apply
+## formmaterials_apply
 
-Make a Patina material's maps and cover the object with them through surface_material: real relief in a new sculpt layer, and colour, roughness and metalness in a new paint layer. Both live in the vertices, so the reply's coarse says when to subdivide first. Masked areas are left out. The first use of a material takes a few seconds on a graphics card and up to a few minutes without one. One undo step.
+Make a FormMaterials preset's maps and cover the object with them through surface_material: real relief in a new sculpt layer, and colour, roughness and metalness in a new paint layer. Both live in the vertices, so the reply's coarse says when to subdivide first. Masked areas are left out. The first use of a material takes a few seconds on a graphics card and up to a few minutes without one. One undo step.
 
 - `id`: integer; range 1 to inf; Object id; the active object when omitted.
-- `material`: string; Recipe id from patina_info's recipes, such as patina/red_brick_wall or yours/my-wall, or the draft/... that patina_preview answered for your text.
+- `material`: string; Preset id from formmaterials_info's recipes, such as form/oak_plank_oiled, patina/red_brick_wall or yours/my-wall, or the draft/... that formmaterials_preview answered for your text.
 - `name`: string; With text or a draft: also keep it under this name among the person's own recipes.
 - `paint`: boolean; default true; Also paint colour, roughness and metalness.
 - `relief`: number; default 1; range -10 to 10; The height against the material's own: 1 as it is in reality, 2 twice as deep, negative inside out, 0 leaves the shape alone.
@@ -2383,11 +2383,11 @@ Make a Patina material's maps and cover the object with them through surface_mat
 - `text`: string; A recipe you wrote or changed, in place of the text of material.
 - `tile`: number; range -inf to 100000; How wide one picture is, in world units; the material's real width in a scene with a real size (set_real_size), else a third of the object's size.
 
-## patina_shape
+## formmaterials_shape
 
-Build one of Patina's own models (patina_info with topic shapes lists them) and add it to the scene as one object without its colours, a scene unit a metre unless the scene has a real size. wear ages it. The first build takes from one to several minutes. One undo step.
+Build one of the models of FormMaterials (formmaterials_info with topic shapes lists them) and add it to the scene as one object without its colours, a scene unit a metre unless the scene has a real size. wear ages it. The first build takes from one to several minutes. One undo step.
 
-- `shape`: string; required; A shape id from patina_info's shapes.
+- `shape`: string; required; A shape id from formmaterials_info's shapes.
 - `wear`: number; default 0; range 0 to 1; 0 is new, 1 a wreck.
 
 ## layer_select

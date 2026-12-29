@@ -647,10 +647,10 @@ const LAYER_ACTIONS: [string, string][] = [
   ['layer_apply', 'Apply'],
   ['layer_delete', 'Delete'],
   ['surface_noise', 'Noise layer'],
-  ['patina', 'Patina material'],
   ['layer_offset', 'Offset layer'],
   ['layer_bake', 'Bake layer'],
   ['layer_extract', 'Extract layer'],
+  ['patina', 'FormMaterials'],
 ];
 
 const ACTIONS: [string, string][] = [
@@ -5138,7 +5138,7 @@ class SceneView {
     };
     const layers = (): boolean => (this.activeObject()?.paint_layers?.length ?? 0) > 0;
     const special: Record<string, () => boolean> = {
-      'patina.apply': () => !browserEngine(),
+      'formmaterials.apply': () => !browserEngine(),
       'paint.layer_delete': layers,
       'paint.layer_merge': layers,
       'paint.layer_flatten': layers,
@@ -5152,7 +5152,7 @@ class SceneView {
         list.push({ id: spec.id, label: spec.label, keys: spec.keys, icon: spec.icon, run: () => this.handlers.get(spec.id)?.(), enabled: special[spec.id] });
       }
     }
-    list.push({ id: 'patina.shape', label: 'Patina Shapes...', icon: 'cube', run: () => this.openPatina('shapes'), enabled: () => !browserEngine() });
+    list.push({ id: 'formmaterials.shape', label: 'FormMaterials Shapes...', icon: 'cube', run: () => this.openPatina('shapes'), enabled: () => !browserEngine() });
     list.push({ id: 'add.apply_primitive', label: 'Apply to Primitive', run: () => this.handlers.get('add.apply_primitive')?.(), enabled: special['add.apply_primitive'] });
     for (const [kind, label] of BRUSHES) {
       list.push({ id: `tool.brush.${kind}`, label, icon: 'brush', run: () => this.handlers.get(`tool.brush.${kind}`)?.(), checked: () => this.brush === kind });

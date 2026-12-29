@@ -1563,3 +1563,19 @@ Removed: `head.rs` whole (197 lines: a signed distance field per form, rays from
     }
 ```
 Checked through the service: closed, every edge between two faces, mirrored in x within 0.000003 units, `edit_primitive` with detail 0 and size 2, multires divide and undo, a Patina material on it.
+
+## formsculpt 1.60.0 · formmaterials commands
+
+### lib.rs, patina_cmds.rs · four commands under a new name
+- refers-to: crates/fsc-commands/src/lib.rs :: REGISTRY; crates/fsc-commands/src/patina_cmds.rs :: service, recipe, info_schema, shape_schema
+- kind: change
+- logged: 2026-12-29
+`patina.info`, `patina.preview`, `patina.apply` and `patina.shape` are `formmaterials.*` (`formmaterials_*` for agents), the name people read in the window. No released version carried the old ones, so there are no aliases. The module keeps its file name.
+
+## formsculpt 1.61.0 · what formmaterials.info says of itself
+
+### lib.rs · the catalogue line
+- refers-to: crates/fsc-commands/src/lib.rs :: REGISTRY
+- kind: change
+- logged: 2026-12-29
+The line of `formmaterials.info` tells an agent that `recipes` answers shelves with numbers, and materials for words in `name`, as the service does since 3,000 presets.

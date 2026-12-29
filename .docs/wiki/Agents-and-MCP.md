@@ -31,9 +31,9 @@ Agents sculpt in formsculpt through the same command registry the window uses: e
 - A dock tab gets a token made for that tab, ending when the tab closes.
 - The Outside agents setting in the dock decides whether a change from an outside agent asks the person first: Deny, Allow once or Always allow.
 
-## Patina
+## FormMaterials
 
-`patina_info`, `patina_preview`, `patina_apply` and `patina_shape` are in the engine's registry like every command, but the service runs them (`backend/app/services/patina.py`), because they start a separate program; `patina_apply` and `patina_shape` end in `surface_material` and `import_mesh`, which are the engine's. An agent may write a recipe of its own and preview it. Only the person can download Patina, from the window; until then the tools say so. `surface_material` works without Patina, from any PNG maps.
+`formmaterials_info`, `formmaterials_preview`, `formmaterials_apply` and `formmaterials_shape` are in the engine's registry like every command, but the service runs them (`backend/app/services/patina.py`), because they start a separate program; `formmaterials_apply` and `formmaterials_shape` end in `surface_material` and `import_mesh`, which are the engine's. An agent finds one of the 3,000 presets by words, may change its text or write a recipe of its own, and previews it. Only the person can download FormMaterials, from the window; until then the tools say so. `surface_material` works without FormMaterials, from any PNG maps.
 
 ## Keeping it in step
 

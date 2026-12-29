@@ -78,9 +78,9 @@ The brow, lash and hairstyle library is downloaded the same way when the person 
 | GNM Head v4.0, Copyright 2026 Google LLC, converted by NodeAgentc, Inc. | Apache-2.0 | `gnm/*.f3gnm` of form3d-gnm 0.1.1: the GNM Head base. The change list is in the pack's `NOTICE.md`, the licence in its `licences/GNM-LICENSE.txt` |
 | The tongue of the GNM Head, adapted by Google from tongue animation meshes, Copyright (c) 2022 Salvador Medina | MIT | in the same files; the full text is in the pack's `licences/Medina-tongue-MIT.txt` |
 
-## Patina, downloaded only when asked
+## FormMaterials draws with Patina, downloaded only when asked
 
-Nothing here is in the app or its installers. When the person presses Download Patina, `backend/app/services/form_patina.py` fetches these from their own publishers into the Form apps' shared cache folder and runs Patina as a separate program. Remove Patina deletes them. formsculpt's own code for it copies nothing from Patina.
+Nothing here is in the app or its installers. When the person presses Download FormMaterials, `backend/app/services/form_patina.py` fetches these from their own publishers into the Form apps' shared cache folder and runs Patina as a separate program. Remove FormMaterials deletes them. formsculpt's own code for it, and the 2,978 presets in `backend/app/services/form_presets/`, copy nothing from Patina: the presets are recipes written for the Form apps (Apache-2.0) in Patina's recipe language. A preset a person makes from one of Patina's own 22 names it and its licence in its first lines.
 
 | What | License | Where from, and how it is checked |
 | --- | --- | --- |
