@@ -6,6 +6,8 @@ import threading
 import zipfile
 from pathlib import Path
 
+from app.services import patina
+
 try:
     import fsc_engine
 except ImportError:
@@ -126,6 +128,8 @@ def _remove_pack(library: str = "bodies") -> dict:
 def dispatch(name: str, args: dict | None) -> dict:
     if _engine is None:
         raise EngineUnavailable("the engine module is not built; run ./formsculpt engine build")
+    if name in patina.COMMANDS:
+        return patina.run(name, args or {}, dispatch)
     if name in PACK_COMMANDS and (args or {}).get("action") == "remove":
         return _remove_pack(str((args or {}).get("library") or "bodies"))
     if name in PACK_COMMANDS and (args or {}).get("action") == "download":

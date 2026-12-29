@@ -35,7 +35,7 @@ export const PANEL_CMDS: Record<string, Record<string, PanelCmd>> = {
     quad_sphere: c('add.quad_sphere', 'Add Quad Sphere', { icon: 'cube' }),
     uv_sphere: c('add.uv_sphere', 'Add UV Sphere', { icon: 'cube' }),
     icosahedron: c('add.icosahedron', 'Add Icosahedron', { icon: 'cube' }),
-    head: c('add.head', 'Add Head', { icon: 'cube' }),
+    female_toon: c('add.female_toon', 'Add Female Toon', { icon: 'cube' }),
     triplanar: c('add.triplanar', 'Add Triplanar', { icon: 'cube' }),
   },
   build: {
@@ -180,6 +180,7 @@ export const PANEL_CMDS: Record<string, Record<string, PanelCmd>> = {
     layer_apply: n('layer.apply', 'Apply Layer'),
     layer_delete: n('layer.delete', 'Delete Layer'),
     surface_noise: n('layer.surface_noise', 'Noise Layer'),
+    patina: c('patina.apply', 'Patina Materials...'),
     layer_offset: n('layer.offset_view', 'Offset Layer'),
     layer_bake: n('layer.bake_view', 'Bake Layer'),
     layer_extract: n('layer.extract_view', 'Extract Layer'),

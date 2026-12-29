@@ -22,6 +22,7 @@ mod layer_cmds;
 mod look_cmds;
 pub mod live;
 mod mask_cmds;
+mod material_cmds;
 mod link_cmds;
 mod model_cmds;
 mod multires_cmds;
@@ -29,6 +30,7 @@ mod object_cmds;
 mod paint_layer_cmds;
 mod parts_cmds;
 mod patch_cmds;
+mod patina_cmds;
 mod place_cmds;
 mod pose_cmds;
 mod repeat_cmds;
@@ -363,7 +365,7 @@ pub static COMMANDS: &[Command] = &[
         mcp: "add_primitive",
         group: Group::Object,
         label: "Add Primitive",
-        description: "Add a primitive mesh centred at the origin and make it active. Kinds: sphere (an icosphere; subdivisions 0 to 9, each level four times the triangles; 6 gives 81,920), uv_sphere, cube (divisions per edge), cylinder, cone, torus, plane, icosahedron (20 flat faces, split by detail, or round with project) and quad_sphere (a cube of quads pushed onto a sphere: no poles, even quads, good for sculpting), and head (a simple base head with neck, facing +z, about 2.4 tall at size 1, on a quad sphere of detail quads a side, default 40; it comes with a sculpt layer named Feminine at strength 0, which blends from a masculine to a feminine head as its strength goes to 1 with layer_set), and triplanar (three crossing planes of detail cells a side, default 64, each with a masked disc; mask shapes on them and triplanar_solid turns them into a solid). Returns the new object's summary.",
+        description: "Add a primitive mesh centred at the origin and make it active. Kinds: sphere (an icosphere; subdivisions 0 to 9, each level four times the triangles; 6 gives 81,920), uv_sphere, cube (divisions per edge), cylinder, cone, torus, plane, icosahedron (20 flat faces, split by detail, or round with project) and quad_sphere (a cube of quads pushed onto a sphere: no poles, even quads, good for sculpting), female_toon (a cartoon woman's head without a neck, Blender Studio's generic head in its female cartoon shape, CC0; facing +z, 2 tall at size 1, all quads; detail 0 to 5 subdivisions, default 2 gives 40,448 triangles), and triplanar (three crossing planes of detail cells a side, default 64, each with a masked disc; mask shapes on them and triplanar_solid turns them into a solid). Returns the new object's summary.",
         keys: &[],
         hints: WRITE,
         schema: scene_cmds::add_primitive_schema,
@@ -2601,6 +2603,61 @@ pub static COMMANDS: &[Command] = &[
         hints: WRITE,
         schema: layer_cmds::noise_schema,
         run: layer_cmds::surface_noise,
+    },
+    Command {
+        id: "layer.surface_material",
+        mcp: "surface_material",
+        group: Group::Layer,
+        label: "Surface Material",
+        description: "Cover the object with a tiled material read from PNG maps on this computer, from three sides: height becomes relief in a new sculpt layer (layer_set_strength fades it, layer_apply bakes it), and colour, roughness and metalness go into a new paint layer above the active one. Masked areas are left out. The reply says how many vertices one tile gets across (vertices_across_tile) and whether the mesh is coarse for it: subdivide first for sharp relief, because both live in the vertices. patina_apply makes the maps and calls this. One undo step.",
+        keys: &[],
+        hints: WRITE,
+        schema: material_cmds::schema,
+        run: material_cmds::surface_material,
+    },
+    Command {
+        id: "patina.info",
+        mcp: "patina_info",
+        group: Group::Layer,
+        label: "Patina Guide",
+        description: "Read what Patina knows, the material maker by Kim2091 that the person can download from the window. topic status: whether it is on this computer; recipes: every material, its id and what it is; recipe: one recipe's text (name is its id); guide: how to write a recipe, on one page (name layers, materials or checks for the longer pages); nodes: every tool a recipe can use; node: one of them in full; shapes: the models it can build; kinds: the starting materials the person can measure a picture with. Read-only.",
+        keys: &[],
+        hints: READ,
+        schema: patina_cmds::info_schema,
+        run: patina_cmds::service,
+    },
+    Command {
+        id: "patina.preview",
+        mcp: "patina_preview",
+        group: Group::Layer,
+        label: "Preview Patina Material",
+        description: "Draw a Patina material and answer the picture: a lit ball and the surface in low light, or with sheet true every map. Give material (an id from patina_info's recipes) or text, a recipe you wrote or changed. A mistake in the text comes back with its line and a hint. The scene stays as it is. Look at the picture before you use a material. Read-only.",
+        keys: &[],
+        hints: READ,
+        schema: patina_cmds::preview_schema,
+        run: patina_cmds::service,
+    },
+    Command {
+        id: "patina.apply",
+        mcp: "patina_apply",
+        group: Group::Layer,
+        label: "Apply Patina Material",
+        description: "Make a Patina material's maps and cover the object with them through surface_material: real relief in a new sculpt layer, and colour, roughness and metalness in a new paint layer. Both live in the vertices, so the reply's coarse says when to subdivide first. Masked areas are left out. The first use of a material takes a few seconds on a graphics card and up to a few minutes without one. One undo step.",
+        keys: &[],
+        hints: WRITE,
+        schema: patina_cmds::apply_schema,
+        run: patina_cmds::service,
+    },
+    Command {
+        id: "patina.shape",
+        mcp: "patina_shape",
+        group: Group::Layer,
+        label: "Add Patina Shape",
+        description: "Build one of Patina's own models (patina_info with topic shapes lists them) and add it to the scene as one object without its colours, a scene unit a metre unless the scene has a real size. wear ages it. The first build takes from one to several minutes. One undo step.",
+        keys: &[],
+        hints: WRITE,
+        schema: patina_cmds::shape_schema,
+        run: patina_cmds::service,
     },
     Command {
         id: "layer.select",

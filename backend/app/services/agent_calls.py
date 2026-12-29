@@ -17,6 +17,7 @@ PATH_ARGS: dict[str, dict[str, str]] = {
     "import_mesh": {"path": "read"},
     "paint_project": {"path": "png"},
     "alpha_load": {"path": "png"},
+    "surface_material": {"height": "read", "color": "read", "roughness": "read", "metalness": "read"},
     "spotlight_add": {"path": "png"},
     "save_project": {"path": "write"},
     "export_mesh": {"path": "write"},

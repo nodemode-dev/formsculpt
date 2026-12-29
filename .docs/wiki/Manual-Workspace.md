@@ -8,7 +8,7 @@ Home opens at launch (Preferences can turn that off) and from File, **Home** (Al
 
 - **Start**: New Scene, Open, and a greeting.
 - **Recent**: your recent sculpts with previews. Right-click one for Open, Rename, Duplicate, Pin to list, Remove from list and Delete.
-- **Templates**: ten starting meshes in two groups, Sculpting bases (Sphere, Quad Sphere, Head and more) and Primitives (Cube, Cylinder, Cone, Torus, Plane, UV Sphere, Icosahedron). **Use template** opens a new sculpt from one.
+- **Templates**: ten starting meshes in two groups, Sculpting bases (Sphere, Quad Sphere, Female Toon) and Primitives (Cube, Cylinder, Cone, Torus, Plane, UV Sphere, Icosahedron). **Use template** opens a new sculpt from one.
 - **Trash**: deleted sculpts, to restore or **Delete permanently**; **Empty Trash** clears it.
 
 Sculpts live in a library on your own disk; see [[Manual-Files-and-Bridges]].

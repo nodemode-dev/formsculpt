@@ -31,7 +31,7 @@ On macOS read Cmd where these pages say Ctrl, and Option where they say Alt. Eve
 
 ## Common tasks
 
-**Sculpt a symmetrical head.** Home, Templates, Head; Mirror X on; Clay strips for forms, Crease for lines, Smooth to blend. See [[Manual-Sculpting]].
+**Sculpt a symmetrical head.** Home, Templates, Female Toon; Mirror X on; Clay strips for forms, Crease for lines, Smooth to blend. See [[Manual-Sculpting]].
 
 **Cut a part away.** Mask it with the Mask brush or Lasso mask, then Mask, **Extract** to make it its own object, or use the Lasso cut tool. See [[Manual-Masks-Groups-and-Topology]].
 

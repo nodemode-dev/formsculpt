@@ -48,6 +48,30 @@ pub fn png_gray(bytes: &[u8]) -> Result<(usize, usize, Vec<u8>), String> {
     Ok((w, h, gray))
 }
 
+/// Decodes a PNG to gray from 0 to 1 at its own depth (16 bits stay 16), for height maps.
+pub fn png_gray_float(bytes: &[u8]) -> Result<(usize, usize, Vec<f32>), String> {
+    let mut dec = png::Decoder::new(std::io::Cursor::new(bytes));
+    dec.set_transformations(png::Transformations::EXPAND);
+    let mut reader = dec.read_info().map_err(|e| format!("not a readable PNG: {e}"))?;
+    if u64::from(reader.info().width) * u64::from(reader.info().height) > 8192 * 8192 {
+        return Err("the image is larger than 8192 by 8192".into());
+    }
+    let mut buf = vec![0; reader.output_buffer_size()];
+    let info = reader.next_frame(&mut buf).map_err(|e| format!("not a readable PNG: {e}"))?;
+    let (w, h) = (info.width as usize, info.height as usize);
+    let channels = info.color_type.samples();
+    let mean = |px: &[f32]| if px.len() < 3 { px[0] } else { (px[0] + px[1] + px[2]) / 3.0 };
+    let data = &buf[..info.buffer_size()];
+    let gray = if info.bit_depth == png::BitDepth::Sixteen {
+        let wide: Vec<f32> = data.as_chunks::<2>().0.iter().map(|&b| f32::from(u16::from_be_bytes(b)) / 65535.0).collect();
+        wide.chunks_exact(channels).map(mean).collect()
+    } else {
+        let wide: Vec<f32> = data.iter().map(|&b| f32::from(b) / 255.0).collect();
+        wide.chunks_exact(channels).map(mean).collect()
+    };
+    Ok((w, h, gray))
+}
+
 /// An animated PNG (APNG) of equal-sized RGBA frames, looping forever at `fps`; browsers play it like a GIF but in
 /// full colour with alpha.
 pub fn apng_rgba(width: usize, height: usize, frames: &[Vec<[u8; 4]>], fps: u16) -> Result<Vec<u8>, String> {

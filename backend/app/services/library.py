@@ -34,7 +34,7 @@ UNTITLED = "Untitled sculpt"
 TEMPLATES: list[dict] = [
     {"id": "sphere", "name": "Sphere", "category": "Sculpting bases", "tags": ["round", "organic", "ball"], "description": "A sphere of even triangles, the usual start for organic forms.", "steps": [["add_primitive", {"kind": "sphere"}]]},
     {"id": "quad_sphere", "name": "Quad Sphere", "category": "Sculpting bases", "tags": ["round", "quads", "subdivision"], "description": "A sphere made of quads, good for multires levels.", "steps": [["add_primitive", {"kind": "quad_sphere", "detail": 32}]]},
-    {"id": "head", "name": "Head", "category": "Sculpting bases", "tags": ["face", "bust", "character"], "description": "A plain head shape to start a portrait or a character from.", "steps": [["add_primitive", {"kind": "head"}]]},
+    {"id": "female_toon", "name": "Female Toon", "category": "Sculpting bases", "tags": ["head", "face", "cartoon", "character"], "description": "A cartoon woman's head in even quads, to start a stylised character from.", "steps": [["add_primitive", {"kind": "female_toon"}]]},
     {"id": "cube", "name": "Cube", "category": "Primitives", "tags": ["box", "hard surface"], "description": "A cube with sixteen divisions a side.", "steps": [["add_primitive", {"kind": "cube"}]]},
     {"id": "cylinder", "name": "Cylinder", "category": "Primitives", "tags": ["tube", "hard surface"], "description": "A capped cylinder two units tall.", "steps": [["add_primitive", {"kind": "cylinder"}]]},
     {"id": "cone", "name": "Cone", "category": "Primitives", "tags": ["spike", "hard surface"], "description": "A cone two units tall.", "steps": [["add_primitive", {"kind": "cone"}]]},

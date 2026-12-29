@@ -11,6 +11,21 @@ Colour and material on the surface, UV layouts and baked maps, and pictures and 
 - **Spotlight** holds images on a dial over the view for projection painting and sculpting.
 - A texture keeps paint per texel in UV space instead of per vertex, once the object has UVs.
 
+## Patina materials
+
+Paint > Patina Materials (also in Object > Layers, and the Patina material button of the Layers panel) opens [Patina](https://github.com/Kim2091/patina-toolset), a material maker by Kim2091 under the Apache License 2.0. It draws bricks, boards, cloth, stone, rust and more from short text recipes.
+
+1. The first time, press **Download Patina** (about 170 MB). It is a separate program that every Form app on the computer shares, and it runs on your graphics card. **Remove Patina** at the bottom of the window takes it away again; your recipes stay.
+2. Choose a material. **Edit recipe** opens its text: Check finds mistakes, Preview draws it, and Save keeps it among your own. **From a picture** measures the colours and the layout of a photo and writes a recipe that starts from them.
+3. **Put on the active object** covers the object from three sides: the relief goes into a new sculpt layer, and colour, roughness and metalness go into a new paint layer. **Repeats** says how often it fits across the object, **Relief** how deep it is (1 as in reality, 0 for paint only, negative for inside out). Masked areas are left out. Fade the sculpt layer with its strength; one undo takes both away.
+4. **Add as a brush alpha** makes the material's height a brush alpha instead, to press it in by hand.
+
+Relief and paint live in the vertices, so a coarse mesh shows a coarse material. The window says so; undo, subdivide and put it on again.
+
+**Add > Patina Shapes** builds one of four detailed models, new or worn, and adds it as one object without its colours. The first build can take a minute or more.
+
+Patina needs macOS, Windows or Linux with the engine service; Windows and Linux need a Vulkan driver. It is not on Android or in the browser without the service.
+
 ## UVs
 
 - **Unwrap UVs** (Paint menu) groups faces into charts and lays each flat; **Pack UVs** packs the islands back into the square.

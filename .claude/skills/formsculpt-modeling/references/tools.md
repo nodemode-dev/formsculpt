@@ -1,6 +1,6 @@
 # formsculpt tools
 
-Generated from the engine's command registry (formsculpt 1.58.2) by `./formsculpt agents sync`; do not edit by hand.
+Generated from the engine's command registry (formsculpt 1.59.0) by `./formsculpt agents sync`; do not edit by hand.
 
 ## Contents
 
@@ -17,7 +17,7 @@ Generated from the engine's command registry (formsculpt 1.58.2) by `./formsculp
 - Characters: `character_pack`, `list_body_controls`, `add_character`, `set_body_shape`, `get_character`, `detach_character`, `set_character_level`, `list_base_meshes`, `add_base_mesh`, `set_head_identity`, `show_garment`, `list_poses`, `apply_pose`, `rest_pose`, `pose_correctives`, `body_measurements`, `pin_measurement`, `adjust_fat`, `export_measurements`, `edit_body_layers`, `blend_bodies`, `list_face_markers`, `drag_face_marker`, `face_precision`, `fair_face`, `set_expression`, `edit_jaw`, `reset_face`, `add_eyes`, `set_eye_material`, `iris_palette`, `set_gaze`, `generate_eye_motion`, `set_mouth`, `set_lips`, `export_lip_maps`, `set_brows`, `set_lashes`, `list_groom_styles`, `set_hairstyle`, `groom_hair`, `simulate_hair`, `export_hair`, `fit_photo`, `set_face_muscles`, `list_face_muscles`, `settle_body_tissue`, `add_stylised_head`, `dna_warning`, `inspect_dna`, `import_dna`, `export_dna`, `set_skin`, `set_makeup`, `export_look`
 - Masking: `mask_invert`, `mask_clear`, `mask_blur`, `mask_sharpen`, `mask_cavity`, `mask_by_color`, `mask_grow`, `mask_topology`, `mask_shape`, `mask_by_group`, `extract_mask`, `extrude_mask`, `inset_mask`
 - Face groups: `group_from_mask`, `group_from_outline`, `group_paint`, `group_auto`, `group_clear`, `hide_faces`, `hide_shape`
-- Layers: `layer_add`, `surface_noise`, `layer_select`, `layer_set_strength`, `layer_delete`, `layer_apply`, `layer_set`, `layer_offset`, `layer_bake`, `layer_extract`
+- Layers: `layer_add`, `surface_noise`, `surface_material`, `patina_info`, `patina_preview`, `patina_apply`, `patina_shape`, `layer_select`, `layer_set_strength`, `layer_delete`, `layer_apply`, `layer_set`, `layer_offset`, `layer_bake`, `layer_extract`
 
 ## get_engine_info
 
@@ -219,14 +219,14 @@ Note: removes or replaces (undoable); in the window: Mod+Alt+N.
 
 ## add_primitive
 
-Add a primitive mesh centred at the origin and make it active. Kinds: sphere (an icosphere; subdivisions 0 to 9, each level four times the triangles; 6 gives 81,920), uv_sphere, cube (divisions per edge), cylinder, cone, torus, plane, icosahedron (20 flat faces, split by detail, or round with project) and quad_sphere (a cube of quads pushed onto a sphere: no poles, even quads, good for sculpting), and head (a simple base head with neck, facing +z, about 2.4 tall at size 1, on a quad sphere of detail quads a side, default 40; it comes with a sculpt layer named Feminine at strength 0, which blends from a masculine to a feminine head as its strength goes to 1 with layer_set), and triplanar (three crossing planes of detail cells a side, default 64, each with a masked disc; mask shapes on them and triplanar_solid turns them into a solid). Returns the new object's summary.
+Add a primitive mesh centred at the origin and make it active. Kinds: sphere (an icosphere; subdivisions 0 to 9, each level four times the triangles; 6 gives 81,920), uv_sphere, cube (divisions per edge), cylinder, cone, torus, plane, icosahedron (20 flat faces, split by detail, or round with project) and quad_sphere (a cube of quads pushed onto a sphere: no poles, even quads, good for sculpting), female_toon (a cartoon woman's head without a neck, Blender Studio's generic head in its female cartoon shape, CC0; facing +z, 2 tall at size 1, all quads; detail 0 to 5 subdivisions, default 2 gives 40,448 triangles), and triplanar (three crossing planes of detail cells a side, default 64, each with a masked disc; mask shapes on them and triplanar_solid turns them into a solid). Returns the new object's summary.
 
-- `detail`: integer; range 0 to 2048; Subdivisions for sphere (0 to 9, default 5) and icosahedron (0 to 9, default 0: the 20 faces), divisions per side for cube, plane and quad_sphere (default 16) and head (default 40), segments for the round kinds (default 64).
+- `detail`: integer; range 0 to 2048; Subdivisions for sphere (0 to 9, default 5), icosahedron (0 to 9, default 0: the 20 faces) and female_toon (0 to 5, default 2), divisions per side for cube, plane and quad_sphere (default 16), segments for the round kinds (default 64).
 - `height`: number; default 2; range -inf to 1000; Cylinder and cone height.
-- `kind`: string (sphere | uv_sphere | cube | cylinder | cone | torus | plane | icosahedron | quad_sphere | head | triplanar); required
+- `kind`: string (sphere | uv_sphere | cube | cylinder | cone | torus | plane | icosahedron | quad_sphere | female_toon | triplanar); required
 - `name`: string
 - `project`: boolean; default false; Icosahedron: push every point out onto the sphere (round, as sphere is) instead of keeping the faces flat.
-- `size`: number; default 1; range -inf to 1000; Radius for sphere, uv_sphere, icosahedron, quad_sphere, cylinder, cone and the torus ring; edge length for cube and plane.
+- `size`: number; default 1; range -inf to 1000; Radius for sphere, uv_sphere, icosahedron, quad_sphere, cylinder, cone and the torus ring; edge length for cube and plane; half the height for female_toon.
 - `thickness`: number; default 0.3; range -inf to 1000; Torus tube radius.
 
 ## set_material
@@ -247,11 +247,11 @@ Set how light passes into and through an object in lit shading: subsurface scatt
 
 Change a primitive's size, detail, height or thickness after making it, as long as nothing else has changed it since (no stroke, transform, remesh or level): get_scene shows primitive with its settings while it is still editable. Use it to settle proportions and resolution before sculpting. One undo step.
 
-- `detail`: integer; range 0 to 2048; Subdivisions for sphere (0 to 9, default 5) and icosahedron (0 to 9, default 0: the 20 faces), divisions per side for cube, plane and quad_sphere (default 16) and head (default 40), segments for the round kinds (default 64).
+- `detail`: integer; range 0 to 2048; Subdivisions for sphere (0 to 9, default 5), icosahedron (0 to 9, default 0: the 20 faces) and female_toon (0 to 5, default 2), divisions per side for cube, plane and quad_sphere (default 16), segments for the round kinds (default 64).
 - `height`: number; default 2; range -inf to 1000; Cylinder and cone height.
 - `id`: integer; range 1 to inf; Object id; the active object when omitted.
 - `project`: boolean; default false; Icosahedron: push every point out onto the sphere (round, as sphere is) instead of keeping the faces flat.
-- `size`: number; default 1; range -inf to 1000; Radius for sphere, uv_sphere, icosahedron, quad_sphere, cylinder, cone and the torus ring; edge length for cube and plane.
+- `size`: number; default 1; range -inf to 1000; Radius for sphere, uv_sphere, icosahedron, quad_sphere, cylinder, cone and the torus ring; edge length for cube and plane; half the height for female_toon.
 - `thickness`: number; default 0.3; range -inf to 1000; Torus tube radius.
 
 ## skeleton_mesh
@@ -2336,6 +2336,59 @@ Cover the object with noise along its normals (skin pores, stone, bark, hammered
 - `scale`: number; range -inf to 10000; Feature size in world units; 2 percent of the object's size when omitted.
 - `seed`: integer; default 0; range 0 to 1000000; Another seed gives another pattern.
 - `stretch`: array of number; Feature size multipliers along x, y and z (stretch wood grain or strata along one axis).
+
+## surface_material
+
+Cover the object with a tiled material read from PNG maps on this computer, from three sides: height becomes relief in a new sculpt layer (layer_set_strength fades it, layer_apply bakes it), and colour, roughness and metalness go into a new paint layer above the active one. Masked areas are left out. The reply says how many vertices one tile gets across (vertices_across_tile) and whether the mesh is coarse for it: subdivide first for sharp relief, because both live in the vertices. patina_apply makes the maps and calls this. One undo step.
+
+- `color`: string; A colour PNG file on the engine's machine. With roughness and metalness it goes into a new paint layer.
+- `height`: string; A gray PNG file on the engine's machine, 8 or 16 bits: white is high. Goes into a new sculpt layer.
+- `id`: integer; range 1 to inf; Object id; the active object when omitted.
+- `metalness`: string; A gray PNG file.
+- `name`: string; default "Material"; The name of the new layers.
+- `relief`: number; default 0.02; range -1 to 1; Height from black to white as a share of the tile's width; negative turns bumps into dents.
+- `roughness`: string; A gray PNG file.
+- `size_mm`: number; range -inf to 10000000; How wide the material is in reality, in millimetres.
+- `tile`: number; range -inf to 100000; How wide one picture is, in world units. When omitted it follows size_mm in a scene with a real size (set_real_size), else it is a third of the object's size.
+
+## patina_info
+
+Read what Patina knows, the material maker by Kim2091 that the person can download from the window. topic status: whether it is on this computer; recipes: every material, its id and what it is; recipe: one recipe's text (name is its id); guide: how to write a recipe, on one page (name layers, materials or checks for the longer pages); nodes: every tool a recipe can use; node: one of them in full; shapes: the models it can build; kinds: the starting materials the person can measure a picture with. Read-only.
+
+- `name`: string; The recipe id, the guide page (layers, materials or checks) or the node.
+- `topic`: string (status | recipes | recipe | guide | nodes | node | shapes | kinds); required
+
+Note: read-only.
+
+## patina_preview
+
+Draw a Patina material and answer the picture: a lit ball and the surface in low light, or with sheet true every map. Give material (an id from patina_info's recipes) or text, a recipe you wrote or changed. A mistake in the text comes back with its line and a hint. The scene stays as it is. Look at the picture before you use a material. Read-only.
+
+- `material`: string; Recipe id from patina_info's recipes, such as patina/red_brick_wall or yours/my-wall, or the draft/... that patina_preview answered for your text.
+- `sheet`: boolean; default false; Every map beside the lit pictures.
+- `text`: string; A recipe you wrote or changed, in place of the text of material.
+
+Note: read-only.
+
+## patina_apply
+
+Make a Patina material's maps and cover the object with them through surface_material: real relief in a new sculpt layer, and colour, roughness and metalness in a new paint layer. Both live in the vertices, so the reply's coarse says when to subdivide first. Masked areas are left out. The first use of a material takes a few seconds on a graphics card and up to a few minutes without one. One undo step.
+
+- `id`: integer; range 1 to inf; Object id; the active object when omitted.
+- `material`: string; Recipe id from patina_info's recipes, such as patina/red_brick_wall or yours/my-wall, or the draft/... that patina_preview answered for your text.
+- `name`: string; With text or a draft: also keep it under this name among the person's own recipes.
+- `paint`: boolean; default true; Also paint colour, roughness and metalness.
+- `relief`: number; default 1; range -10 to 10; The height against the material's own: 1 as it is in reality, 2 twice as deep, negative inside out, 0 leaves the shape alone.
+- `size`: integer (512 | 1024 | 2048 | 4096); default 1024; Width and height of the maps in pixels.
+- `text`: string; A recipe you wrote or changed, in place of the text of material.
+- `tile`: number; range -inf to 100000; How wide one picture is, in world units; the material's real width in a scene with a real size (set_real_size), else a third of the object's size.
+
+## patina_shape
+
+Build one of Patina's own models (patina_info with topic shapes lists them) and add it to the scene as one object without its colours, a scene unit a metre unless the scene has a real size. wear ages it. The first build takes from one to several minutes. One undo step.
+
+- `shape`: string; required; A shape id from patina_info's shapes.
+- `wear`: number; default 0; range 0 to 1; 0 is new, 1 a wreck.
 
 ## layer_select
 

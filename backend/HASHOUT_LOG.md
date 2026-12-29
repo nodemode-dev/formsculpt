@@ -909,3 +909,21 @@ FormSurface asks other programs for the key its running service writes to `agent
 - kind: fix
 - logged: v1.58.2 · 2026-12-25
 Both screens write into LightBox/Project, so a save here follows `library.checked`, which refuses the names Windows keeps for devices. Opening keeps the older check, so a project saved under such a name on another system still opens.
+
+## formsculpt 1.59.0 · Patina, a separate program for materials
+
+### app/services/form_patina.py, app/services/form_patina_routes.py · the family's files
+- refers-to: app/services/form_patina.py (new) :: install, make, preview, build_shape, told, RUNNER, OWNER, cancel; app/services/form_patina_routes.py (new) :: make_router, _long, _gone
+- kind: decision
+- logged: v1.59.0 · 2026-12-28
+The same bytes in four apps. Patina needs its own Python 3.13 with numpy, scipy and wgpu, about 330 MB, so it is fetched when the person asks and never bundled. Only pinned files are taken: uv by SHA-256, Patina's source at commit 57d4a62 by a digest over the files kept, the packages by the hashes in Patina's `uv.lock`; the last step draws a 64 pixel probe. One copy for the family lives in the cache folder, the person's recipes apart from it. Apps of different ages share the copy, so each writes its own runner beside it, named by a digest.
+Patina says it does not support macOS, because it asks wgpu for Vulkan only; the runner asks for Metal there, which has not been run on a Mac. The Blender worker (GPL-3.0-or-later) and the game-engine `.asset` files are never written. `scan(...)` in a recipe is refused, since it reads scanned surfaces from any folder, and only Patina's own four shapes can be built, since a shape file is a Python program.
+A drawing ends when nobody waits for it: the child holds the reading end of a pipe and ends with the app, `_spawn` looks once a second whether the interpreter is closing, and the route stops it when the window goes away.
+
+### app/services/patina.py, app/services/engine.py, app/routers/patina.py · what formsculpt does with it
+- refers-to: app/services/patina.py (new) :: COMMANDS, run, cover, bring; app/services/engine.py :: dispatch; app/routers/patina.py (new); app/services/agent_calls.py (surface_material's paths read)
+- kind: change
+- logged: v1.59.0 · 2026-12-28
+`dispatch` hands the `patina_*` names to `patina.run` before the engine, so the window, the Assistant, scripts and MCP reach them the same way, with the same consent. `cover` turns Patina's depth into `surface_material`'s share of the tile's width and gives the real width in millimetres, which counts only in a scene with a real size. `bring` imports a shape's GLB with a scale for such a scene. The four picture arguments of `surface_material` are files, so an agent's paths go through the folder rules like any read.
+`library.py`: the template `head` is now `female_toon`.
+Run on Linux with a software Vulkan driver: the install from nothing through the window, apply, preview, shape, stop, a client that leaves, the app killed, remove. Not run: Windows, macOS, a graphics card, the frozen engine.

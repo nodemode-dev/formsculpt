@@ -19,10 +19,12 @@ pub enum Primitive {
     Icosahedron { radius: f32, subdivisions: u32, project: bool },
     /// A cube of quads pushed onto a sphere, as Nomad Sculpt's Sphere is: no poles, quads of nearly even size.
     QuadSphere { radius: f32, divisions: u32 },
+    /// A cartoon woman's head in quads, two units tall at size 1.
+    FemaleToon { size: f32, subdivisions: u32 },
 }
 
 impl Primitive {
-    pub const KINDS: [&'static str; 9] = ["sphere", "uv_sphere", "cube", "cylinder", "cone", "torus", "plane", "icosahedron", "quad_sphere"];
+    pub const KINDS: [&'static str; 10] = ["sphere", "uv_sphere", "cube", "cylinder", "cone", "torus", "plane", "icosahedron", "quad_sphere", "female_toon"];
 
     pub fn build(&self) -> Mesh {
         match *self {
@@ -35,6 +37,7 @@ impl Primitive {
             Primitive::Cone { radius, height, segments } => cone(radius, height, segments.clamp(3, 2048)),
             Primitive::Torus { major, minor, segments, sides } => torus(major, minor, segments.clamp(3, 2048), sides.clamp(3, 2048)),
             Primitive::Plane { size, divisions } => plane(size, divisions.clamp(1, 2048)),
+            Primitive::FemaleToon { size, subdivisions } => crate::female_toon::female_toon(size, subdivisions.min(5)),
         }
     }
 }

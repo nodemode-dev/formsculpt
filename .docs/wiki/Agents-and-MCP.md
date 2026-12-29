@@ -9,7 +9,7 @@ Agents sculpt in formsculpt through the same command registry the window uses: e
 | `backend/app/routers/mcp.py` | `POST /mcp` (MCP over HTTP), the window's consent answers, the sculpting strategy text given to agents |
 | `setup/mcp_stdio.py` | `./formsculpt mcp`: MCP over stdio, which starts the engine when none is running |
 | `setup/agents.py` | `./formsculpt agents install`, `sync` and `check` |
-| `agents/manifest.json` | The tools (242), the transports (stdio and HTTP), the command that starts the installed app's MCP server, the skills and the dock's tabs, for other family programs to read |
+| `agents/manifest.json` | The tools (256), the transports (stdio and HTTP), the command that starts the installed app's MCP server, the skills and the dock's tabs, for other family programs to read |
 | `agents/commands.json` | The engine's command list, from which the service answers `tools/list` when the engine module is not built |
 | `.claude/skills/formsculpt-modeling/` | The skill for sculpting through MCP (mirrored to `.agents/skills/`), with its tool reference |
 | `.claude/skills/formsculpt-harness/` | The skill for changing formsculpt's code |
@@ -30,6 +30,10 @@ Agents sculpt in formsculpt through the same command registry the window uses: e
 - `/mcp` needs the agent key; the stdio bridge sends it. Without it the request is refused with a sentence that says how to connect.
 - A dock tab gets a token made for that tab, ending when the tab closes.
 - The Outside agents setting in the dock decides whether a change from an outside agent asks the person first: Deny, Allow once or Always allow.
+
+## Patina
+
+`patina_info`, `patina_preview`, `patina_apply` and `patina_shape` are in the engine's registry like every command, but the service runs them (`backend/app/services/patina.py`), because they start a separate program; `patina_apply` and `patina_shape` end in `surface_material` and `import_mesh`, which are the engine's. An agent may write a recipe of its own and preview it. Only the person can download Patina, from the window; until then the tools say so. `surface_material` works without Patina, from any PNG maps.
 
 ## Keeping it in step
 

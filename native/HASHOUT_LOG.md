@@ -24,7 +24,7 @@ native/
   crates/fsc-paint/src/tone.rs        Tone, Grade, grade, display (AgX, Neutral, ACES, Reinhard, clip) for the path render
   crates/fsc-paint/src/kelvin.rs      kelvin: a light's linear colour from a colour temperature (black-body fit)
   crates/fsc-paint/src/denoise.rs     Guides, denoise: the path render's edge-aware a-trous denoiser
-  crates/fsc-core/src/head.rs         head: the head primitive and its masculine to feminine layer
+  crates/fsc-core/src/female_toon.rs  female_toon: the cartoon head primitive from assets/female_toon.bin and its Catmull and Clark steps
   crates/fsc-core/src/triplanar.rs    planes, divisions: the triplanar primitive's three mask planes
   crates/fsc-io/src/lib.rs            shell
   crates/fsc-commands/src/lib.rs      Command, Group, Hints, COMMANDS, find, dispatch, catalogue
@@ -1532,3 +1532,34 @@ A blend keeps each donor's slider values as they were when it was taken (with it
 - logged: v1.58.2 · 2026-12-25
 1. Eight methods did their work holding Python's interpreter lock, which stops the event loop as well as the other threads. They work inside `detach` now and make their `bytes` afterwards.
 2. A cube, plane or quad sphere is counted before it is built and refused over `MAX_TRIANGLES`, naming the detail that fits. The other kinds stay under it at their highest detail.
+
+## formsculpt 1.59.0 · Patina materials, and Female Toon for the head
+
+### material_cmds.rs, patina_cmds.rs, fsc-paint encode.rs · a tiled material as relief and paint
+- refers-to: crates/fsc-commands/src/material_cmds.rs (new) :: Tile, fineness, surface_material; crates/fsc-commands/src/patina_cmds.rs (new) :: service and the schemas; crates/fsc-commands/src/lib.rs (five commands); crates/fsc-paint/src/encode.rs :: png_gray_float (new)
+- kind: feat
+- logged: v1.59.0 · 2026-12-28
+`surface_material` reads PNG maps and covers the object from three sides. Height goes along the normals into a new sculpt layer, so its strength fades it and `layer_apply` bakes it; colour, roughness and metalness go into one new paint layer above the active one. Both live in the vertices, so the reply counts the vertices one tile gets across and calls the mesh coarse under 96. `png_gray_float` keeps 16 bits: the 8 bit reader terraced a height map. Colours are averaged as light and stored as display colours, which is what the paint channel holds.
+The four `patina_*` commands are declared here so that the catalogue, the skill and the window know them, but `service` refuses: the engine service runs them before they reach the engine (`backend/app/services/patina.py`), since they start a separate program. The browser engine has no service and says so.
+Checked through the service: apply, one undo for both layers, the layer's strength, a coarse mesh, wrong files.
+
+### female_toon.rs, head.rs · Female Toon takes the head's place
+- refers-to: crates/fsc-core/src/female_toon.rs (new), assets/female_toon.bin (new); crates/fsc-core/src/primitives.rs :: Primitive::FemaleToon, KINDS; crates/fsc-commands/src/scene_cmds.rs :: add_primitive, edit_primitive; crates/fsc-core/src/head.rs (removed)
+- kind: change
+- logged: v1.59.0 · 2026-12-28
+The owner asked for the head to go and for the female toon head of formai-binaries in its place. The mesh is `head-generic` of Blender Studio's Human Base Meshes 1.4.1 (Paul Kotelevets, CC0-1.0) with its shape `female_toon` at 1, from form3d-basemeshes 0.1.1. The pack is a 57 MB download, and a primitive has to be there at once, so its first level is baked in: 1,266 points as f32 and 1,264 quads as u16, 25,312 bytes, scaled to two units tall and centred. It is made with form3d's own `frg_basemesh` (`at_level(1, [("female_toon", 1.0)])`), so it is the same head the Base Meshes list gives, without eyes. Finer levels are Catmull and Clark steps in 60 lines: the surface is closed, so the rules for borders are not needed. Detail 2, the start, is 20,226 vertices and 40,448 triangles.
+It is an ordinary `Primitive`, so `edit_primitive` changes its size and detail; the old head was built beside the kinds, with a Feminine layer, and could not be. Kind `head` is refused like any unknown kind. Sculpts store meshes, not kinds, so those made from the old head open as they were. The retopology patch `head`, the GNM Head and the heads in Base Meshes are other things and stay.
+Removed: `head.rs` whole (197 lines: a signed distance field per form, rays from inside, the neck's evening; its rationale is under 0.88.0 and 1.8.0 above and its text is `git show df5324ce:native/crates/fsc-core/src/head.rs`), and from `scene_cmds.rs`:
+```rust
+    let (mesh, feminine) = if kind == "head" {
+        let (m, delta) = fsc_core::head::head(num(args, "size", 1.0, 0.0, 1000.0)?, int(args, "detail", 40, 256)?.max(4));
+        (m, Some(delta))
+    } else {
+        (mesh, None)
+    };
+    if let Some(delta) = feminine {
+        object.layers.list.push(fsc_core::layers::Layer { name: "Feminine".into(), strength: 0.0, delta, ..Default::default() });
+        object.layers.active = None;
+    }
+```
+Checked through the service: closed, every edge between two faces, mirrored in x within 0.000003 units, `edit_primitive` with detail 0 and size 2, multires divide and undo, a Patina material on it.
