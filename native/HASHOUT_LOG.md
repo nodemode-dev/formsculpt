@@ -1571,3 +1571,11 @@ Checked through the service: closed, every edge between two faces, mirrored in x
 - kind: change
 - logged: 2026-12-29
 `patina.info`, `patina.preview`, `patina.apply` and `patina.shape` are `formmaterials.*` (`formmaterials_*` for agents), the name people read in the window. No released version carried the old ones, so there are no aliases. The module keeps its file name.
+
+## formsculpt 1.61.0 · what formmaterials.info says of itself
+
+### lib.rs · the catalogue line
+- refers-to: crates/fsc-commands/src/lib.rs :: REGISTRY
+- kind: change
+- logged: 2026-12-29
+The line of `formmaterials.info` tells an agent that `recipes` answers shelves with numbers, and materials for words in `name`, as the service does since 3,000 presets.

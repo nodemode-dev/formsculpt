@@ -2116,3 +2116,11 @@ The recipe's text stays the one truth: lines such as `rust = 0.3  # how much rus
 The button in the Layers grid is the last one and two columns wide (`src/styles/shell.css`), because the name broke before its last letter in one column.
 In Chrome: search, a preset recoloured and saved, put on a sphere, and the four agent tools with the owner's yes. No layout shift while the controls redraw. Not run: CPU and network throttling, the installed app, macOS, Windows.
 
+## formsculpt 1.61.0 · 3,000 presets in the window
+
+### src/patina/patina-window.ts · shelves with their numbers
+- refers-to: src/patina/patina-window.ts :: load
+- kind: change
+- logged: 2026-12-29
+Each shelf in the select box shows how many presets it has. The list is the same plain one: rows off screen are not laid out, and their pictures are not asked for. In Chrome: 3,000 rows, a search, and a new preset put on a sphere. The same window was measured in FormShot with the CPU slowed four times. Not run: a slowed network, the installed app, macOS, Windows.
+

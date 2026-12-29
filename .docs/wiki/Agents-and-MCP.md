@@ -33,7 +33,7 @@ Agents sculpt in formsculpt through the same command registry the window uses: e
 
 ## FormMaterials
 
-`formmaterials_info`, `formmaterials_preview`, `formmaterials_apply` and `formmaterials_shape` are in the engine's registry like every command, but the service runs them (`backend/app/services/patina.py`), because they start a separate program; `formmaterials_apply` and `formmaterials_shape` end in `surface_material` and `import_mesh`, which are the engine's. An agent finds one of the 1,013 presets by words, may change its text or write a recipe of its own, and previews it. Only the person can download FormMaterials, from the window; until then the tools say so. `surface_material` works without FormMaterials, from any PNG maps.
+`formmaterials_info`, `formmaterials_preview`, `formmaterials_apply` and `formmaterials_shape` are in the engine's registry like every command, but the service runs them (`backend/app/services/patina.py`), because they start a separate program; `formmaterials_apply` and `formmaterials_shape` end in `surface_material` and `import_mesh`, which are the engine's. An agent finds one of the 3,000 presets by words, may change its text or write a recipe of its own, and previews it. Only the person can download FormMaterials, from the window; until then the tools say so. `surface_material` works without FormMaterials, from any PNG maps.
 
 ## Keeping it in step
 

@@ -80,7 +80,7 @@ The brow, lash and hairstyle library is downloaded the same way when the person 
 
 ## FormMaterials draws with Patina, downloaded only when asked
 
-Nothing here is in the app or its installers. When the person presses Download FormMaterials, `backend/app/services/form_patina.py` fetches these from their own publishers into the Form apps' shared cache folder and runs Patina as a separate program. Remove FormMaterials deletes them. formsculpt's own code for it, and the 991 presets in `backend/app/services/form_presets/`, copy nothing from Patina: the presets are recipes written for the Form apps (Apache-2.0) in Patina's recipe language. A preset a person makes from one of Patina's own 22 names it and its licence in its first lines.
+Nothing here is in the app or its installers. When the person presses Download FormMaterials, `backend/app/services/form_patina.py` fetches these from their own publishers into the Form apps' shared cache folder and runs Patina as a separate program. Remove FormMaterials deletes them. formsculpt's own code for it, and the 2,978 presets in `backend/app/services/form_presets/`, copy nothing from Patina: the presets are recipes written for the Form apps (Apache-2.0) in Patina's recipe language. A preset a person makes from one of Patina's own 22 names it and its licence in its first lines.
 
 | What | License | Where from, and how it is checked |
 | --- | --- | --- |

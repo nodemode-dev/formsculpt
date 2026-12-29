@@ -2620,7 +2620,7 @@ pub static COMMANDS: &[Command] = &[
         mcp: "formmaterials_info",
         group: Group::Layer,
         label: "FormMaterials Guide",
-        description: "Read what FormMaterials knows, the material maker that the person can download from the window. topic status: whether it is on this computer; recipes: every preset's id by shelf, or with words in name (oak floor, cloth) only those, each with what it is; recipe: one recipe's text (name is its id); guide: how to write a recipe, on one page (name layers, materials or checks for the longer pages); nodes: every tool a recipe can use; node: one of them in full; shapes: the models it can build; kinds: the starting materials the person can measure a picture with. Read-only.",
+        description: "Read what FormMaterials knows, the material maker that the person can download from the window. topic status: whether it is on this computer; recipes: the shelves and how many presets each has, or with words in name (oak floor, a shelf) the presets that have them; recipe: one recipe's text (name is its id); guide: how to write a recipe, on one page (name layers, materials or checks for the longer pages); nodes: every tool a recipe can use; node: one of them in full; shapes: the models it can build; kinds: the starting materials the person can measure a picture with. Read-only.",
         keys: &[],
         hints: READ,
         schema: patina_cmds::info_schema,

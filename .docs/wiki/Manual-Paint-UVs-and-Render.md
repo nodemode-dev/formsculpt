@@ -13,7 +13,7 @@ Colour and material on the surface, UV layouts and baked maps, and pictures and 
 
 ## FormMaterials
 
-Paint > FormMaterials (also in Object > Layers, and the FormMaterials button of the Layers panel) opens 1,013 seamless material presets on 19 shelves: tiles, stone, wood, brick, plaster, streets, ground, plants, cloth, knitwear, leather, metal, paint, plastic, food, art, sci-fi and more.
+Paint > FormMaterials (also in Object > Layers, and the FormMaterials button of the Layers panel) opens 3,000 seamless material presets on 25 shelves: tiles, stone, minerals, wood, brick, plaster, roofs, streets, ground, planets, plants, animals, cloth, prints, knitwear, basketry, leather, metal, paint, glass, plastic, food, art, sci-fi and more.
 
 1. The first time, press **Download FormMaterials** (about 170 MB). It is a separate program that every Form app on the computer shares, and it runs on your graphics card. **Remove FormMaterials** at the bottom of the window takes it away again; your presets stay.
 2. Choose a shelf or search, then choose a preset. Change it with the controls under the picture: its own sliders, a swatch for every colour, Hue, Colour strength, Lighter or darker, Depth, Width in metres and **Shuffle the pattern**. Give it a name and press **Save as my preset** to keep it on the shelf **My presets**, which every Form app on the computer shares. **Share** saves a preset of yours as a `.formpreset` file and **Add a file** takes one from someone else. **Edit recipe** opens the text behind a preset, and **From a picture** writes one that starts from a photo.
