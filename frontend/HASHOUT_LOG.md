@@ -2105,3 +2105,14 @@ Removed: `['head', 'Head'],` from PRIMITIVES, `head: c('add.head', 'Add Head', {
 The main tables are one long file per language, so the new words sit in `more/`, read after the main table; `check` reads both. The translations are ours; no native speaker has read them. es-MX and fr-CA carry their own copies.
 Looked at in Chrome at normal speed, with the German window too. Not run: CPU and network throttling, the installed app.
 
+## formsculpt 1.60.0 · FormMaterials and own presets
+
+### src/patina, src/ui/patina.ts, src/ui/menus.ts, src/ui/command-map.ts · the window's maker, shelves and name
+- refers-to: src/patina/maker.ts (new) :: knobsOf, coloursOf, applied, Maker; src/patina/patina-window.ts :: tuned, keep, share, take, filter; src/i18n/more2 (new); src/i18n/more (removed); ../setup/i18n.py :: check
+- kind: change
+- logged: 2026-12-29
+The recipe's text stays the one truth: lines such as `rust = 0.3  # how much rust` become sliders, hex colours become swatches, and hue, strength, lightness, depth, width and shuffle are changes to the same text. A control redraws when it is let go, and one drawing waits at most. The list of a thousand has shelves, a search over name, line and shelf, rows of a fixed height with `content-visibility: auto`, and pictures loaded as they come into view.
+`more2/` holds the words that `more/` held, with FormMaterials in place of Patina, and the new ones. The translations are ours; no native speaker has read them. The presets' own names and lines are English.
+The button in the Layers grid is the last one and two columns wide (`src/styles/shell.css`), because the name broke before its last letter in one column.
+In Chrome: search, a preset recoloured and saved, put on a sphere, and the four agent tools with the owner's yes. No layout shift while the controls redraw. Not run: CPU and network throttling, the installed app, macOS, Windows.
+

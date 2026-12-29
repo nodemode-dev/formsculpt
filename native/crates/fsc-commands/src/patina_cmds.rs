@@ -2,14 +2,14 @@ use serde_json::{json, Value};
 
 use crate::{CommandError, Session};
 
-/// Patina is a separate program that the engine service runs (backend/app/services/patina.py answers these commands
+/// FormMaterials draws with Patina, a separate program that the engine service runs (backend/app/services/patina.py answers these commands
 /// before the engine sees them), so the engine alone can only say so.
 pub(crate) fn service(_: &mut Session, _: &Value) -> Result<Value, CommandError> {
-    Err(CommandError::new("needs_service", "the engine service runs Patina; start formsculpt's service"))
+    Err(CommandError::new("needs_service", "the engine service runs FormMaterials; start formsculpt's service"))
 }
 
 fn recipe() -> Value {
-    json!({"type": "string", "maxLength": 120, "description": "Recipe id from patina_info's recipes, such as patina/red_brick_wall or yours/my-wall, or the draft/... that patina_preview answered for your text."})
+    json!({"type": "string", "maxLength": 120, "description": "Preset id from formmaterials_info's recipes, such as form/oak_plank_oiled, patina/red_brick_wall or yours/my-wall, or the draft/... that formmaterials_preview answered for your text."})
 }
 
 fn text() -> Value {
@@ -19,7 +19,7 @@ fn text() -> Value {
 pub(crate) fn info_schema() -> Value {
     json!({"type": "object", "properties": {
         "topic": {"type": "string", "enum": ["status", "recipes", "recipe", "guide", "nodes", "node", "shapes", "kinds"]},
-        "name": {"type": "string", "maxLength": 120, "description": "The recipe id, the guide page (layers, materials or checks) or the node."}
+        "name": {"type": "string", "maxLength": 120, "description": "Words to find presets by, the recipe id, the guide page (layers, materials or checks) or the node."}
     }, "required": ["topic"], "additionalProperties": false})
 }
 
@@ -44,7 +44,7 @@ pub(crate) fn apply_schema() -> Value {
 
 pub(crate) fn shape_schema() -> Value {
     json!({"type": "object", "properties": {
-        "shape": {"type": "string", "maxLength": 60, "description": "A shape id from patina_info's shapes."},
+        "shape": {"type": "string", "maxLength": 60, "description": "A shape id from formmaterials_info's shapes."},
         "wear": {"type": "number", "minimum": 0, "maximum": 1, "default": 0, "description": "0 is new, 1 a wreck."}
     }, "required": ["shape"], "additionalProperties": false})
 }

@@ -2,6 +2,28 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.60.0 · 2026-12-29
+
+FormMaterials: 1,013 material presets as real relief and paint, and a maker for your own.
+
+### Added
+
+- 991 new presets, for 1,013 in all, on 19 shelves: tiles, stone, wood, roofs, brick, plaster, streets, ground, plants, cloth, knitwear, leather, metal, paint, art, plastic, food, sci-fi and the 22 classics. Each has its real size and repeats without a seam. Find one by shelf or by a few words.
+- Make your own. Every preset has sliders for what it is made of (rust, moss, depth of the joints), a swatch for each colour, hue, colour strength, lightness, depth and width, and Shuffle the pattern. Save it under a name, and it is in every Form app on the computer. Rename, delete or share yours: Share saves one file, and Add a file takes one from someone else.
+
+### Changed
+
+- Patina Materials is now FormMaterials, in the menus, the window, the messages and the manual. The program that draws is still Patina by Kim2091 (Apache License 2.0), as the line at the bottom of the window says.
+- The four agent tools are `formmaterials_info`, `formmaterials_preview`, `formmaterials_apply` and `formmaterials_shape`. The first finds presets by words.
+
+### Fixed
+
+- A preset you saved after its last preview now has its picture in the list.
+
+### Checked
+
+- Every preset drawn, its edges compared and every slider tried at both ends, on Linux with a software Vulkan driver. In Chrome: a preset changed, saved and put on an object. Not run: macOS, Windows, a graphics card, the installed app. No native speaker has read the new texts; the names of the presets are in English.
+
 ## 1.59.0 · 2026-12-28
 
 Patina materials: brick, boards, cloth, stone, rust and more, as real relief and paint. And a new head to start from.

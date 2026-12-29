@@ -5,12 +5,12 @@ from typing import Callable
 from app.core import config
 from app.services import form_patina
 
-COMMANDS = {f"patina{mark}{name}" for mark in "._" for name in ("info", "preview", "apply", "shape")}
+COMMANDS = {f"formmaterials{mark}{name}" for mark in "._" for name in ("info", "preview", "apply", "shape")}
 Dispatch = Callable[[str, dict], dict]
 
 
 def unavailable() -> str:
-    return "Patina cannot be downloaded on Android." if config.is_android() else ""
+    return "FormMaterials cannot be downloaded on Android." if config.is_android() else ""
 
 
 def _info(args: dict, _: Dispatch) -> dict:
@@ -24,7 +24,7 @@ def _preview(args: dict, _: Dispatch) -> dict:
 
 
 def cover(made: dict, args: dict, dispatch: Dispatch) -> dict:
-    """Puts maps that Patina made on an object. A picture that is not square keeps its width as the tile."""
+    """Puts maps that FormMaterials made on an object. A picture that is not square keeps its width as the tile."""
     wide = made["size_m"][0] if isinstance(made["size_m"], (list, tuple)) else made["size_m"]
     maps, folder = made["maps"], Path(made["folder"])
     call: dict = {"name": made["title"]}
@@ -71,7 +71,7 @@ def run(name: str, args: dict, dispatch: Dispatch) -> dict:
     if why:
         return {"ok": False, "error": {"code": "unavailable", "message": why}}
     try:
-        return ANSWERS[name.replace(".", "_").removeprefix("patina_")](args, dispatch)
+        return ANSWERS[name.replace(".", "_").removeprefix("formmaterials_")](args, dispatch)
     except form_patina.PatinaError as error:
         hint = next((d["hint"] for d in error.diagnostics if d["severity"] == "error" and d.get("hint")), "")
-        return {"ok": False, "error": {"code": "patina", "message": f"{error} {hint}".strip()}}
+        return {"ok": False, "error": {"code": "formmaterials", "message": f"{error} {hint}".strip()}}

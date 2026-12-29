@@ -25,7 +25,7 @@ export function patinaWindow(deps: PatinaDeps): (tab: 'materials' | 'shapes') =>
   const cover = async (made: PatinaMaps, numbers: Record<string, number>): Promise<string> => {
     const on = deps.active();
     if (!on) throw new Error(t('Choose an object first.'));
-    const done = await ask<{ coarse: boolean }>('patina_apply', {
+    const done = await ask<{ coarse: boolean }>('formmaterials_apply', {
       id: on.id, material: made.id, size: made.pixels, relief: numbers.relief ?? 1, ...(numbers.repeats ? { tile: on.size / numbers.repeats } : {}),
     });
     await deps.changed();
@@ -40,7 +40,7 @@ export function patinaWindow(deps: PatinaDeps): (tab: 'materials' | 'shapes') =>
   };
 
   const bring = async (made: PatinaShape): Promise<string> => {
-    await ask('patina_shape', { shape: made.file.replace(/\.glb$/, ''), wear: made.wear });
+    await ask('formmaterials_shape', { shape: made.file.replace(/\.glb$/, ''), wear: made.wear });
     await deps.changed();
     return said(t('{name} is in the scene.'), { name: made.title });
   };

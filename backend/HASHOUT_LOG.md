@@ -927,3 +927,13 @@ A drawing ends when nobody waits for it: the child holds the reading end of a pi
 `dispatch` hands the `patina_*` names to `patina.run` before the engine, so the window, the Assistant, scripts and MCP reach them the same way, with the same consent. `cover` turns Patina's depth into `surface_material`'s share of the tile's width and gives the real width in millimetres, which counts only in a scene with a real size. `bring` imports a shape's GLB with a scale for such a scene. The four picture arguments of `surface_material` are files, so an agent's paths go through the folder rules like any read.
 `library.py`: the template `head` is now `female_toon`.
 Run on Linux with a software Vulkan driver: the install from nothing through the window, apply, preview, shape, stop, a client that leaves, the app killed, remove. Not run: Windows, macOS, a graphics card, the frozen engine.
+
+## formsculpt 1.60.0 · FormMaterials, 991 presets and the person's own
+
+### app/services/form_patina.py, form_patina_routes.py, form_presets/, patina.py · the family's files under their new name
+- refers-to: app/services/form_patina.py :: _ours, told, save_recipe, rename_recipe, share_recipe, take_recipe, preview; app/services/form_presets/index.json (new); app/services/patina.py :: COMMANDS; ../setup/freeze_backend; ../build_app.bat; ../formsculpt.bat
+- kind: decision
+- logged: 2026-12-29
+The owner's name for it is FormMaterials, so every text, message, menu and command says that. The program that draws is still Patina by Kim2091 under Apache-2.0, and its licence asks that the credit stays: one line at the bottom of the window, the download page, NOTICE.md and the first lines of a preset made from one of its own (`_credited`). File names, routes, recipe ids (`patina/...`) and the `FORM_PATINA_*` variables keep the old word, because libraries already hold the ids. The commands changed name before any release carried them.
+`form_presets/` holds 991 recipes written for the Form apps, none a copy of Patina's 22; with those the window lists 1,013. A 448 px picture of each comes along (11.7 MB in all), because drawing a thousand on the person's computer would take most of an hour. `told("recipes")` answers ids by shelf above 60 and full lines only for words given in `name`: a thousand lines would fill an agent's context. A shared preset is one JSON file (`.formpreset`); `take_recipe` also reads the plain text of a recipe. `preview` now writes the picture of a saved preset when the drawing was in the cache too.
+Every preset drawn at 512 px, exported and its join compared with the inside of the tile, and every slider drawn at both ends, on a software Vulkan driver: no failures, no seams. Not run: Windows, macOS, a graphics card, the frozen engine.

@@ -6,7 +6,7 @@ type Table = Record<string, string>;
 interface Pattern { re: RegExp; names: string[]; out: string }
 
 const STORE = 'formsculpt.language';
-const FILES = import.meta.glob<Table>(['../i18n/*.json', '../i18n/more/*.json'], { import: 'default' });
+const FILES = import.meta.glob<Table>(['../i18n/*.json', '../i18n/more2/*.json'], { import: 'default' });
 const listeners = new Set<() => void>();
 const tables = new Map<Lang, Table>([['en', {}]]);
 const patterns = new Map<Lang, Pattern[]>();
@@ -38,7 +38,7 @@ function compile(table: Table): Pattern[] {
 async function load(l: Lang): Promise<void> {
   for (const code of [LANG_PARENT[l], l]) {
     if (!code || code === 'en' || tables.has(code)) continue;
-    const parts = await Promise.all([`../i18n/${code}.json`, `../i18n/more/${code}.json`].map((path) => FILES[path]?.() ?? {}));
+    const parts = await Promise.all([`../i18n/${code}.json`, `../i18n/more2/${code}.json`].map((path) => FILES[path]?.() ?? {}));
     const table: Table = Object.assign({}, ...parts);
     tables.set(code, table);
     patterns.set(code, compile(table));

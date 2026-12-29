@@ -6,7 +6,7 @@
 English is the source and the key: every table frontend/src/i18n/<code>.json maps an English string to its
 translation. Regional variants (es-MX, fr-CA) keep only the words that differ from their parent.
 The shared dock (frontend/src/dock) is read from its STRINGS table, never by the patterns, whose matches there are key names.
-The shared Patina window's strings come from frontend/src/patina/strings.json. frontend/src/i18n/more/<code>.json
+The shared FormMaterials window's strings come from frontend/src/patina/strings.json. frontend/src/i18n/more2/<code>.json
 holds the translations added since 1.59.0, read after the main table.
 """
 
@@ -91,7 +91,7 @@ def check() -> int:
     for code in LANGS:
         path = OUT / f"{code}.json"
         table = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
-        beside = OUT / "more" / f"{code}.json"
+        beside = OUT / "more2" / f"{code}.json"
         table |= json.loads(beside.read_text(encoding="utf-8")) if beside.is_file() else {}
         have = sum(1 for s in strings if s in table)
         for en, tr in table.items():

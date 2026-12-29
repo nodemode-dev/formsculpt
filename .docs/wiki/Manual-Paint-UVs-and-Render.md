@@ -11,20 +11,20 @@ Colour and material on the surface, UV layouts and baked maps, and pictures and 
 - **Spotlight** holds images on a dial over the view for projection painting and sculpting.
 - A texture keeps paint per texel in UV space instead of per vertex, once the object has UVs.
 
-## Patina materials
+## FormMaterials
 
-Paint > Patina Materials (also in Object > Layers, and the Patina material button of the Layers panel) opens [Patina](https://github.com/Kim2091/patina-toolset), a material maker by Kim2091 under the Apache License 2.0. It draws bricks, boards, cloth, stone, rust and more from short text recipes.
+Paint > FormMaterials (also in Object > Layers, and the FormMaterials button of the Layers panel) opens 1,013 seamless material presets on 19 shelves: tiles, stone, wood, brick, plaster, streets, ground, plants, cloth, knitwear, leather, metal, paint, plastic, food, art, sci-fi and more.
 
-1. The first time, press **Download Patina** (about 170 MB). It is a separate program that every Form app on the computer shares, and it runs on your graphics card. **Remove Patina** at the bottom of the window takes it away again; your recipes stay.
-2. Choose a material. **Edit recipe** opens its text: Check finds mistakes, Preview draws it, and Save keeps it among your own. **From a picture** measures the colours and the layout of a photo and writes a recipe that starts from them.
+1. The first time, press **Download FormMaterials** (about 170 MB). It is a separate program that every Form app on the computer shares, and it runs on your graphics card. **Remove FormMaterials** at the bottom of the window takes it away again; your presets stay.
+2. Choose a shelf or search, then choose a preset. Change it with the controls under the picture: its own sliders, a swatch for every colour, Hue, Colour strength, Lighter or darker, Depth, Width in metres and **Shuffle the pattern**. Give it a name and press **Save as my preset** to keep it on the shelf **My presets**, which every Form app on the computer shares. **Share** saves a preset of yours as a `.formpreset` file and **Add a file** takes one from someone else. **Edit recipe** opens the text behind a preset, and **From a picture** writes one that starts from a photo.
 3. **Put on the active object** covers the object from three sides: the relief goes into a new sculpt layer, and colour, roughness and metalness go into a new paint layer. **Repeats** says how often it fits across the object, **Relief** how deep it is (1 as in reality, 0 for paint only, negative for inside out). Masked areas are left out. Fade the sculpt layer with its strength; one undo takes both away.
 4. **Add as a brush alpha** makes the material's height a brush alpha instead, to press it in by hand.
 
 Relief and paint live in the vertices, so a coarse mesh shows a coarse material. The window says so; undo, subdivide and put it on again.
 
-**Add > Patina Shapes** builds one of four detailed models, new or worn, and adds it as one object without its colours. The first build can take a minute or more.
+**Add > FormMaterials Shapes** builds one of four detailed models, new or worn, and adds it as one object without its colours. The first build can take a minute or more.
 
-Patina needs macOS, Windows or Linux with the engine service; Windows and Linux need a Vulkan driver. It is not on Android or in the browser without the service.
+FormMaterials needs macOS, Windows or Linux with the engine service; Windows and Linux need a Vulkan driver. It is not on Android or in the browser without the service. The program that draws is [Patina](https://github.com/Kim2091/patina-toolset) by Kim2091, under the Apache License 2.0; the 22 presets on the shelf Classics are its own.
 
 ## UVs
 

@@ -180,7 +180,7 @@ export const PANEL_CMDS: Record<string, Record<string, PanelCmd>> = {
     layer_apply: n('layer.apply', 'Apply Layer'),
     layer_delete: n('layer.delete', 'Delete Layer'),
     surface_noise: n('layer.surface_noise', 'Noise Layer'),
-    patina: c('patina.apply', 'Patina Materials...'),
+    patina: c('formmaterials.apply', 'FormMaterials...'),
     layer_offset: n('layer.offset_view', 'Offset Layer'),
     layer_bake: n('layer.bake_view', 'Bake Layer'),
     layer_extract: n('layer.extract_view', 'Extract Layer'),

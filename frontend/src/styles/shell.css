@@ -152,6 +152,7 @@ button { font: inherit; color: inherit; }
 .add-grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .add-grid.after-fields { margin-top: var(--space-3); }
 .add-grid .btn.wide { grid-column: 1 / -1; }
+.add-grid .btn[data-action="patina"] { grid-column: span 2; }
 /* A button's long name (in any language) wraps onto more lines and its row grows, rather than spilling out of the
    button or widening the panel. */
 .add-grid .btn { height: auto; min-height: 30px; padding-block: 4px; white-space: normal; line-height: 1.2; overflow-wrap: anywhere; }

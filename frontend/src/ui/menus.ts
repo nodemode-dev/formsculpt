@@ -44,7 +44,7 @@ const EDIT: MenuItem[] = [
 
 const ADD: MenuItem[] = [
   'add.sphere', 'add.quad_sphere', 'add.uv_sphere', 'add.icosahedron', 'add.female_toon', 'add.triplanar', 'add.cube', 'add.cylinder', 'add.cone', 'add.torus', 'add.plane', '-',
-  'add.apply_primitive', 'patina.shape', '-',
+  'add.apply_primitive', 'formmaterials.shape', '-',
   { label: 'Build', items: ['build.skeleton', 'build.lathe', 'build.text', 'build.shadow_box', 'build.clear_outlines', 'build.extrude_outline', 'sculpt.vdm_capture'] },
   { label: 'Array', items: ['build.array_line', 'build.array_radial', 'build.array_mirror', 'build.array_curve'] }, '-',
   ...tool('tube', 'insert', 'insert_brush', 'vdm'),
@@ -78,14 +78,14 @@ const OBJECT: MenuItem[] = [
   'object.union', 'object.difference', 'object.intersection', '-',
   'object.align', 'object.distribute', 'object.folder', 'object.isolate_folder', '-',
   'object.cloth_drape', 'object.pose', 'object.fibers', ...tool('pose_joint', 'groom_comb', 'groom_cut'), '-',
-  { label: 'Layers', items: ['layer.add', 'layer.apply', 'layer.delete', 'layer.surface_noise', 'patina.apply'] }, '-',
+  { label: 'Layers', items: ['layer.add', 'layer.apply', 'layer.delete', 'layer.surface_noise', 'formmaterials.apply'] }, '-',
   'object.hide', 'object.isolate', 'object.show_all', '-', 'object.delete',
 ];
 
 const PAINT: MenuItem[] = [
   ...tool('paint', 'weight'), 'paint.fill', 'paint.clear', '-',
   'paint.unwrap', 'paint.uv_pack', 'uv.unwrap', 'uv.rotate', 'uv.scale_up', 'uv.scale_down', 'uv.redraw', 'uv.relax_view', 'uv.equalize_view', 'uv.density_view', 'uv.sew_view', 'uv.cut_path', 'uv.straighten_path', 'uv.clear_marks', '-',
-  'paint.bake', 'paint.download_maps', 'paint.project', 'paint.project_tile', 'patina.apply', '-',
+  'paint.bake', 'paint.download_maps', 'paint.project', 'paint.project_tile', 'formmaterials.apply', '-',
   { label: 'Paint Layers', items: ['paint.layer_add', 'paint.layer_delete', 'paint.layer_merge', 'paint.layer_flatten', 'paint.layer_up', 'paint.layer_down'] },
 ];
 
