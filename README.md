@@ -142,6 +142,21 @@ FormSculpt for Android (Android 14 and newer, arm64) runs the same engine on the
 - **Android:** a Kotlin and Chaquopy shell (`android/`) around the same service and window.
 - **Tested:** engine suites, a service suite and a browser smoke test, run by `./formsculpt test`.
 
+<!-- formbench:start -->
+## FormBench
+
+<p>
+  <a href="https://formai.tools/benchmarks/formsculpt/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://formai.tools/benchmarks/formsculpt/score-dark.svg">
+      <img src="https://formai.tools/benchmarks/formsculpt/score.svg" alt="FormSculpt's current FormBench scores: Parity and Beyond" width="720">
+    </picture>
+  </a>
+</p>
+
+How FormSculpt compares with what it replaces and with its open rivals, check by check: [formai.tools/benchmarks/formsculpt](https://formai.tools/benchmarks/formsculpt/). The picture always shows the newest scores.
+<!-- formbench:end -->
+
 ## Download
 
 | Platform | Download | Release |
