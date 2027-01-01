@@ -72,7 +72,7 @@ A usual job, in order: `new_scene`, `import_mesh`, `mesh_check`, `fill_holes` or
 
 ## Stopping
 
-`POST /api/worker/stop`, a SIGTERM, the parent going away or the idle time all end it the same way: it finishes within five seconds, even in the middle of a job, and takes its key, its lock and `worker.json` with it. The exit code is 0. The packaged engine on Linux and macOS then clears the files it unpacked, so its process can stay a little longer; the folder is free for a new worker already.
+`POST /api/worker/stop`, a SIGTERM, the parent going away or the idle time all end it the same way: it finishes within five seconds, even in the middle of a job, and takes its key, its lock and `worker.json` with it. The exit code is 0. The packaged engine on Linux and macOS then clears the files it unpacked, so its process can stay a little longer; the folder is free for a new worker already. If you kill the process instead of asking, give it a few seconds before you start another worker on the same folder.
 
 ## Where it lives
 

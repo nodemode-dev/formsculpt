@@ -95,11 +95,17 @@ def _parent_of(pid: int) -> int:
         return 0
 
 
+def _unpacked() -> str:
+    """The folder a one-file build unpacked itself into, or an empty string."""
+    folder = getattr(sys, "_MEIPASS", "")
+    return folder if os.path.basename(folder).startswith("_MEI") else ""
+
+
 def starter() -> int:
     """The program that started the worker. A one-file build runs under its own unpacking process, so there it is that
     process's parent."""
     pid = os.getppid()
-    if os.name != "nt" and os.path.basename(getattr(sys, "_MEIPASS", "")).startswith("_MEI"):
+    if os.name != "nt" and _unpacked():
         pid = _parent_of(pid)
     return pid if pid > 1 else 0
 
@@ -248,6 +254,8 @@ def _serve(sock, data, folders, parent, idle, tell, log, info, finish, startup, 
             signal.signal(getattr(signal, name), lambda number, _frame: stop(f"signal {number}"))
     if parent:
         startup.watch(parent, lambda: stop(f"the program that started it is gone (process {parent})"))
+    if os.name != "nt" and _unpacked():
+        startup.watch(os.getppid(), lambda: stop("its own unpacking process was ended"))
     if idle:
         threading.Thread(target=watch_idle, name="formsculpt-worker-idle", daemon=True).start()
     server.run(sockets=[sock])
@@ -259,10 +267,9 @@ def _serve(sock, data, folders, parent, idle, tell, log, info, finish, startup, 
 
 
 def _leave() -> None:
-    unpacked = getattr(sys, "_MEIPASS", "")
-    if os.path.basename(unpacked).startswith("_MEI"):
+    if _unpacked():
         import shutil
 
-        shutil.rmtree(unpacked, ignore_errors=True)
+        shutil.rmtree(_unpacked(), ignore_errors=True)
     logging.shutdown()
     os._exit(0)
