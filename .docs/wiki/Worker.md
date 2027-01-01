@@ -27,7 +27,7 @@ Always give `--parent` from Windows, or when a script stands between your progra
 
 ## The answer
 
-The worker writes one line of JSON to its output, about a second after it starts, and nothing else there:
+The worker writes one line of JSON to its output when it is ready, and nothing else there. From source that is about a second. The packaged engine on Linux and macOS unpacks itself first and takes longer, so wait up to 90 seconds before you give up:
 
 ```json
 {"ready": true, "app": "formsculpt", "version": "1.62.0", "url": "http://127.0.0.1:41873", "mcp": "http://127.0.0.1:41873/mcp", "port": 41873, "pid": 5120, "data": "/full/path", "key_file": "/full/path/mcp-agent.key", "agent_folder": "/full/path/Agent", "folders": [], "parent": 1234, "idle_seconds": 900}
