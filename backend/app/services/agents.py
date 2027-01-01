@@ -4,6 +4,8 @@ import secrets
 import time
 import unicodedata
 
+from app.services import worker
+
 INAPP_HEADER = "x-formsculpt-inapp"
 INAPP_TOKEN = secrets.token_urlsafe(24)
 INAPP_VAR = "FSC_INAPP_TOKEN"
@@ -127,6 +129,8 @@ async def permit(tool: str, args: dict | None = None, *, inapp: bool = False, cl
     files = list(files or [])
     if not files and not changes:
         return None
+    if worker.on():
+        return worker.outside(tool, files)
     if time.monotonic() < _declined.get(_decline_key(tool, files), 0.0):
         return f"The person did not allow {tool} in the formsculpt window just now. Do not retry unless they ask you to."
     if not files and (inapp or (tool in ALWAYS_TOOLS and not no_always(tool))):

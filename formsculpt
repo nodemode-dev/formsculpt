@@ -29,6 +29,8 @@ usage: ./formsculpt [command] [options]
                       time the sculpting suite natively and in each browser engine build, side by side
   run mcp [--check]   formsculpt over MCP's stdio transport (starts the engine if it is not running); --check prints its name, version and tool count
   mcp                 the same as run mcp
+  worker --data FOLDER [--allow FOLDER].. [--parent PID] [--idle SECONDS] [--port N] [--packs FOLDER]
+                      the engine with no window, for another program to start, use and stop; it runs beside an open FormSculpt
   script FILE [JSON]  run a Python script with fsc.call(command, **args), on the running engine or its own
   i18n extract|check  collect the English interface strings, or report each language table's coverage
   packs [NAME..]      list form3d's data packs, or fetch some (basemeshes, groom, poses, bodies, gnm, ellie, anatomy, vision) into the data folder, checked against their records in native/; packs remove NAME deletes one
@@ -76,6 +78,11 @@ case "$cmd" in
     [ "${1:-}" = mcp ] || { usage; exit 2; }
     shift
     exec python3 setup/mcp_stdio.py "$@" ;;
+  worker)
+    py=backend/venv/bin/python
+    [ -x "$py" ] || py=backend/venv/Scripts/python
+    [ -x "$py" ] || { printf '[formsculpt] error: backend venv missing, run ./formsculpt install\n' >&2; exit 1; }
+    exec "$py" backend/formsculpt_engine.py worker "$@" ;;
   script)
     # Scripts are named relative to where the command was typed, before the cd above.
     py=python3

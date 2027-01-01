@@ -8,7 +8,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app import __version__
 from app.core import window_key
-from app.services import agent_calls, agent_paths, agents, engine, events
+from app.services import agent_calls, agent_paths, agents, engine, events, worker
 
 router = APIRouter()
 log = logging.getLogger(__name__)
@@ -83,7 +83,7 @@ def _listed(c: dict) -> dict | None:
 
 
 def tools() -> list[dict]:
-    return [t for t in (_listed(c) for c in (engine.declared() or engine.catalogue())["commands"]) if t is not None]
+    return [t for t in (_listed(c) for c in (engine.declared() or engine.catalogue())["commands"]) if t is not None and not worker.hidden(t["name"])]
 
 
 def _type_ok(value, spec: dict) -> bool:
@@ -142,6 +142,9 @@ def _refusal(text: str) -> dict:
 
 
 async def call_tool(name: str, args: dict, caller: str = "agent", client=None) -> dict:
+    windowless = worker.refusal(name, args)
+    if windowless:
+        return _refusal(windowless)
     spec = next((t for t in tools() if t["name"] == name), None)
     if spec is None:
         return _refusal(f"No tool named {name}.")
@@ -217,15 +220,16 @@ async def mcp(request: Request) -> Response:
     version = meta.get("io.modelcontextprotocol/protocolVersion") or request.headers.get("mcp-protocol-version") or "2025-11-25"
     modern = version == "2026-07-28"
     server = {"name": "formsculpt", "version": __version__}
+    instructions = worker.INSTRUCTIONS if worker.on() else INSTRUCTIONS
     if not engine.available() and (method == "tools/call" or method == "tools/list" and engine.declared() is None):
         out = _err(req_id, -32000, "The formsculpt engine module is not built; run ./formsculpt engine build in the formsculpt folder.")
     elif version not in VERSIONS and method != "initialize":
         out = _err(req_id, -32602, f"Unsupported protocol version {version}; supported: {', '.join(VERSIONS)}")
     elif method == "server/discover":
-        out = _ok(req_id, {"supportedVersions": VERSIONS, "capabilities": {"tools": {}, "prompts": {}}, "_meta": {"io.modelcontextprotocol/serverInfo": server}, "instructions": INSTRUCTIONS}, True, cacheable=True)
+        out = _ok(req_id, {"supportedVersions": VERSIONS, "capabilities": {"tools": {}, "prompts": {}}, "_meta": {"io.modelcontextprotocol/serverInfo": server}, "instructions": instructions}, True, cacheable=True)
     elif method == "initialize":
         asked = params.get("protocolVersion")
-        out = _ok(req_id, {"protocolVersion": asked if asked in VERSIONS else "2025-11-25", "capabilities": {"tools": {}, "prompts": {}}, "serverInfo": server, "instructions": INSTRUCTIONS}, False)
+        out = _ok(req_id, {"protocolVersion": asked if asked in VERSIONS else "2025-11-25", "capabilities": {"tools": {}, "prompts": {}}, "serverInfo": server, "instructions": instructions}, False)
     elif method == "ping":
         out = _ok(req_id, {}, modern)
     elif method == "prompts/list":
@@ -243,7 +247,7 @@ async def mcp(request: Request) -> Response:
         if not isinstance(args, dict):
             out = _err(req_id, -32602, "arguments must be an object")
         else:
-            out = _ok(req_id, await call_tool(name, args, caller, request.headers.get(CLIENT_HEADER)), modern) if isinstance(name, str) and name in names else _err(req_id, -32602, f"No tool named {name}")
+            out = _ok(req_id, await call_tool(name, args, caller, request.headers.get(CLIENT_HEADER)), modern) if isinstance(name, str) and (name in names or worker.hidden(name)) else _err(req_id, -32602, f"No tool named {name}")
     else:
         out = _err(req_id, -32601, f"Method not found: {method}")
     return Response(content=json.dumps(out), media_type="application/json")

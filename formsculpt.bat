@@ -23,6 +23,7 @@ if /i "%CMD%"=="bench" goto bench
 if /i "%CMD%"=="mcp" goto mcp
 if /i "%CMD%"=="--mcp" goto mcp
 if /i "%CMD%"=="run" if /i "%SUB%"=="mcp" goto runmcp
+if /i "%CMD%"=="worker" goto worker
 if /i "%CMD%"=="script" goto script
 if /i "%CMD%"=="i18n" goto i18n
 if /i "%CMD%"=="packs" goto packs
@@ -263,6 +264,10 @@ exit /b %errorlevel%
 :runmcp
 python setup\mcp_stdio.py %3 %4 %5 %6 %7 %8 %9
 exit /b %errorlevel%
+:worker
+if not exist backend\venv\Scripts\python.exe ( echo [formsculpt] backend venv missing, run formsculpt install 1>&2 & exit /b 1 )
+backend\venv\Scripts\python.exe backend\formsculpt_engine.py %*
+exit /b %errorlevel%
 :script
 set "FSC_CWD=%CALLER_DIR%"
 set "PY=python"
@@ -290,6 +295,7 @@ exit /b 0
 echo usage: formsculpt [command]
 echo   boot ^| install ^| install-desktop ^| backend ^| frontend ^| build ^| serve ^| freeze
 echo   engine [build^|check^|wasm] ^| desktop dev^|build ^| app [flags] ^| doctor ^| test [all^|engine^|service^|e2e] ^| bench [level]
+echo   worker --data FOLDER [--allow FOLDER] [--parent PID] [--idle SECONDS] [--port N] [--packs FOLDER]
 echo   run mcp [--check] ^| mcp ^| script FILE [JSON] ^| i18n extract^|check ^| packs [remove] [basemeshes^|groom^|poses^|bodies^|gnm^|ellie^|anatomy^|vision] ^| agents sync^|check^|install ^| clean [--all] ^| help
 :end
 endlocal

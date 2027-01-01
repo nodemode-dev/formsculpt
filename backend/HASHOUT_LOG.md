@@ -7,6 +7,7 @@ Living log for the engine service side, _v0.1.0. Read the map and the TOC first;
 ```text
 backend/
   formsculpt_engine.py   PyInstaller entry for the desktop sidecar, --selfcheck
+  engine_worker.py         `worker`: the engine with no window, its words, ready line and ways to stop
   boot_backend             dev server with reload on 127.0.0.1:8260
   oc_install               venv and requirements (macOS reads its own file)
   requirements.txt         pinned
@@ -15,6 +16,8 @@ backend/
   .env.example             FSC_PORT, FSC_CORS_ORIGINS
   app/__init__.py          __version__, a version site
   app/main.py              FastAPI app, middleware, routers, static mount
+  app/worker_app.py        the worker's own small service and key guard
+  app/services/worker.py   what a worker allows, silent until start()
   app/core/config.py       names, ports, dist_dir, is_desktop, cors_origins
   app/core/isolation.py    CrossOriginIsolation ASGI middleware
   app/routers/system.py    /api/health, /api/version, /api/capabilities (engine status from the module), /api/integrations/blender
@@ -947,3 +950,23 @@ Every preset drawn at 512 px, exported and its join compared with the inside of 
 1,987 more presets, so the window lists 3,000 with Patina's 22. A colour is one slider away, so a recolour does not count as a preset: each was compared with all the others by the shape in its picture, at any shift, and by its look. 256 of the first 991 were another one in a different colour or nearly so; each has a build of its own and keeps its id. What the comparison still names are 16 pairs of different things with the same simple ground, such as bamboo poles and striped cotton.
 `index.json` holds shelf, id and line of every preset; `_ours` read 3,000 recipe files each time the window opened to get the same lines. `told("recipes")` answers full lines up to 60 found, ids up to 400, and the shelves with their numbers above that. Every picture is 400 px wide at quality 32, which looked the same as 50 side by side; presets and pictures are 28.4 MB in all.
 Every new and rebuilt preset drawn at 512 px, exported and its join compared with the inside of the tile, and every slider drawn at both ends, on a software Vulkan driver. The join test names 25 where a joint of the pattern lies on the tile's edge; those were looked at and have no seam. The slider ends were drawn without error but mostly not looked at. Not run: Windows, macOS, a graphics card, the frozen engine.
+
+## formsculpt 1.62.0 · the worker, the engine with no window
+
+### engine_worker.py, formsculpt_engine.py, app/worker_app.py, app/services/worker.py · a private engine for another program
+- refers-to: engine_worker.py (new) :: words, own_data, allowed, starter, bind, run, _serve, _leave; formsculpt_engine.py :: main; app/worker_app.py (new) :: Use, KeyGuard, ROUTES, build; app/services/worker.py (new) :: NEEDS_WINDOW, refusal, outside; app/routers/mcp.py :: tools, call_tool, mcp; app/services/agents.py :: permit; app/services/agent_paths.py :: granted
+- kind: decision
+- logged: v1.62.0 · 2027-01-01
+FormCharacter needs sculpt jobs without opening FormSculpt's window, and a tool call from the installed app's MCP entry opens it. FormRig's `formrig-engine mcp` answers from its own process over standard input; FormShot's `serve --headless` is a service with a port, a key and folder rules. This follows FormShot, because a worker holds a big scene over many calls and FormCharacter's connector already speaks HTTP MCP with the key from `mcp-agent.key`. Two things differ from FormShot. The folder, port and lock are always the worker's own: FormSculpt's data folder, anything inside it and port 8260 are refused, since the MCP bridge, the Blender add-on and scripts take whatever answers on 8260 for the app. And it is a small app of its own, not `app.main` with a switch, so terminals, providers, the library, autosave and the window's files are not there at all.
+`services/worker.py` answers nothing until `start()` runs, and only `engine_worker.py` runs it. With it on, `agents.permit` no longer waits for a window: whoever holds the key started the worker, so its changes run, and a path outside its folders is refused, since nobody is there to ask. `bridge_send`, `bridge_sync` and `gof_send` keep files in step for the window; the three DNA commands need a person to accept a warning for each call; `character_pack` downloads only when a person asks. Those answer one sentence and the six whole commands are left out of `tools/list`. `--packs` reads packs the person already downloaded.
+The ready line goes to standard output once, after the socket listens, and uvicorn's own output is turned to standard error so the line stays alone. The socket is bound before uvicorn starts and handed over, so no other program can take the port in between. uvicorn raises a caught signal again after it stops, which would end the process before the lock and the key are gone, so the worker installs its own handlers.
+A worker ends by the stop call, a signal, its parent, or the idle time; all set the same flag. Engine calls run with the interpreter lock released, so the watchers keep working in the middle of a long one, and five seconds later `_leave` ends the process whatever it does. In a one-file build the direct parent is PyInstaller's own process, so `starter` takes that one's parent.
+Every `FSC_` variable is dropped before the worker reads any, so what a person set for the app does not reach it.
+Run on Linux from source and as the one-file engine, with a second instance on 8260: import, hole filling, voxel, quad and field remesh, smoothing, decimation, repair, unwrap, GLB, OBJ and `.fsc` out and in again; the app's scene and files the same afterwards; a wrong key, the app's key, a path outside, every refusal, and each way to stop, in the middle of a path render too. Not run: Windows, macOS.
+
+### app/services/agent_paths.py · reading and writing where a folder has no handle
+- refers-to: app/services/agent_paths.py :: BINARY, NO_HANDLE, _parent_fd, _at, _shut, read_checked, folder_pictures, publish_file, publish
+- kind: fix
+- logged: v1.62.0 · 2027-01-01
+Windows cannot open a file through a folder's handle, so an agent's writes are refused there and the person saves from the window. A worker has no window and its folders belong to the program that started it, so there it repeats the checks on the folder by path and identity and then creates the file, still never over an existing one. The app keeps its refusal.
+`os.open` on Windows opens in text mode without `O_BINARY`, and `os.read` then turns CR LF into LF and stops at a Ctrl+Z, so an agent's import of a binary file could arrive damaged. The flag is added to the three opens. Checked on Linux with the folder handles taken away; not run on Windows.

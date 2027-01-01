@@ -11,6 +11,7 @@ if sys.stderr is None:
 
 import engine_mcp
 import engine_start
+import engine_worker
 
 LOG_NAME = "formsculpt-engine.log"
 LOG_BYTES = 1_048_576
@@ -255,6 +256,8 @@ def mcp() -> int:
 def main() -> int:
     if engine_start.prepare():
         return mcp()
+    if sys.argv[1:2] == [engine_worker.WORD]:
+        return engine_worker.main(sys.argv[2:], start_log, release, log_config)
     if "--selfcheck" in sys.argv:
         return selfcheck()
     try:

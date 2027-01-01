@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app.core import config, prefs
+from app.services import worker
 
 SETTING = "agentFolders"
 AGENT_FOLDER = "Agent"
@@ -14,6 +15,8 @@ MAX_FOLDERS = 50
 NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
 CLOEXEC = getattr(os, "O_CLOEXEC", 0)
 DIRECTORY = getattr(os, "O_DIRECTORY", 0)
+BINARY = getattr(os, "O_BINARY", 0)
+NO_HANDLE = -1
 F_GETPATH = 50
 MAXPATHLEN = 1024
 
@@ -60,7 +63,7 @@ def granted() -> list[Path]:
         extra = valid_folders(named) if named else []
     except ValueError:
         extra = []
-    return [agent_dir(), *[Path(p) for p in extra]]
+    return [agent_dir(), *[Path(p) for p in extra], *worker.folders()]
 
 
 def real(path) -> str:
@@ -172,7 +175,7 @@ def read_checked(t: Target) -> bytes:
     """Reads the file the person was asked about: no link followed, a regular file with one name, the same file as when
     it was asked about."""
     try:
-        fd = os.open(t.given, os.O_RDONLY | NOFOLLOW | CLOEXEC)
+        fd = os.open(t.given, os.O_RDONLY | NOFOLLOW | CLOEXEC | BINARY)
     except OSError as err:
         raise PathRefused(f"{t.arg}: {t.given} could not be opened ({err.strerror}).") from None
     try:
@@ -190,6 +193,12 @@ def read_checked(t: Target) -> bytes:
 
 
 def _parent_fd(folder: str, expected: str, identity: tuple[int, int] | None = None) -> int:
+    """The folder's own handle. Where the system has none (Windows), a worker gets NO_HANDLE after the same checks,
+    since its folders belong to the program that started it."""
+    if os.open not in os.supports_dir_fd and worker.on():
+        if real(folder) != expected or (identity is not None and _identity(folder) != identity):
+            raise PathRefused(f"{folder} changed while the call ran; formsculpt did not write there.")
+        return NO_HANDLE
     if os.open not in os.supports_dir_fd:
         raise PathRefused("formsculpt cannot write files for an agent safely on this system; save from the window instead.")
     try:
@@ -205,13 +214,24 @@ def _parent_fd(folder: str, expected: str, identity: tuple[int, int] | None = No
     return fd
 
 
+def _at(pfd: int, folder: str, name: str) -> tuple[str, dict]:
+    """How to name an entry of the folder: through its handle, or by its full path when there is no handle."""
+    return (os.path.join(folder, name), {}) if pfd == NO_HANDLE else (name, {"dir_fd": pfd})
+
+
+def _shut(pfd: int) -> None:
+    if pfd != NO_HANDLE:
+        os.close(pfd)
+
+
 def publish_file(data: bytes, folder: str, expected_folder: str, name: str, identity: tuple[int, int] | None = None) -> None:
     """Writes a new file into the folder the person was asked about, through the folder's own handle: never a link,
     never over an existing file, and only if the folder is still the one resolved after the person's answer."""
     pfd = _parent_fd(folder, expected_folder, identity)
     try:
+        entry, at = _at(pfd, folder, name)
         try:
-            fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | NOFOLLOW | CLOEXEC, 0o644, dir_fd=pfd)
+            fd = os.open(entry, os.O_WRONLY | os.O_CREAT | os.O_EXCL | NOFOLLOW | CLOEXEC | BINARY, 0o644, **at)
         except FileExistsError:
             raise PathRefused(f"{os.path.join(folder, name)} already exists; formsculpt does not replace a file for an agent.") from None
         except OSError as err:
@@ -219,7 +239,7 @@ def publish_file(data: bytes, folder: str, expected_folder: str, name: str, iden
         with os.fdopen(fd, "wb") as out:
             out.write(data)
     finally:
-        os.close(pfd)
+        _shut(pfd)
 
 
 def folder_pictures(t: Target, limit: int, max_bytes: int) -> list[tuple[str, bytes]]:
@@ -228,9 +248,10 @@ def folder_pictures(t: Target, limit: int, max_bytes: int) -> list[tuple[str, by
     pfd = _parent_fd(t.given, t.real, t.identity)
     try:
         found = []
-        for name in sorted(n for n in os.listdir(pfd) if n.lower().endswith(".png"))[:limit]:
+        for name in sorted(n for n in os.listdir(t.given if pfd == NO_HANDLE else pfd) if n.lower().endswith(".png"))[:limit]:
+            entry, at = _at(pfd, t.given, name)
             try:
-                fd = os.open(name, os.O_RDONLY | NOFOLLOW | CLOEXEC, dir_fd=pfd)
+                fd = os.open(entry, os.O_RDONLY | NOFOLLOW | CLOEXEC | BINARY, **at)
             except OSError:
                 continue
             try:
@@ -245,7 +266,7 @@ def folder_pictures(t: Target, limit: int, max_bytes: int) -> list[tuple[str, by
                 os.close(fd)
         return found
     finally:
-        os.close(pfd)
+        _shut(pfd)
 
 
 def outputs(staged: Path, t: Target) -> list[str]:
@@ -277,10 +298,11 @@ def publish(staged: Path, t: Target, allowed: set[str] | None = None) -> list[st
     if not existed:
         parent, name = os.path.split(t.given)
         pfd = _parent_fd(parent, os.path.dirname(t.real), t.identity)
+        entry, at = _at(pfd, parent, name)
         try:
-            os.mkdir(name, 0o755, dir_fd=pfd)
+            os.mkdir(entry, 0o755, **at)
         finally:
-            os.close(pfd)
+            _shut(pfd)
     written = []
     for item in sorted(staged.rglob("*")):
         rel = item.relative_to(staged)
@@ -288,10 +310,11 @@ def publish(staged: Path, t: Target, allowed: set[str] | None = None) -> list[st
             sub = os.path.join(t.given, str(rel))
             if not os.path.isdir(sub):
                 pfd = _parent_fd(os.path.dirname(sub), os.path.dirname(os.path.join(t.real, str(rel))))
+                entry, at = _at(pfd, os.path.dirname(sub), os.path.basename(sub))
                 try:
-                    os.mkdir(os.path.basename(sub), 0o755, dir_fd=pfd)
+                    os.mkdir(entry, 0o755, **at)
                 finally:
-                    os.close(pfd)
+                    _shut(pfd)
             continue
         folder = os.path.join(t.given, str(rel.parent)) if str(rel.parent) != "." else t.given
         expected = os.path.join(t.real, str(rel.parent)) if str(rel.parent) != "." else t.real
