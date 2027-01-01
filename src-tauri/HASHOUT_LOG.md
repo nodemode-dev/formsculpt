@@ -7,6 +7,7 @@ Living log for the desktop shell and its engine start, _v0.1.0. Entries are anch
 ```text
 src-tauri/
   src/main.rs            the shell: splash, engine start, main window, exit gate
+  src/packaged.rs        `formsculpt worker`, handed to the engine with no window
   src/reveal.rs          splash and window reveal
   src/system_wayland.rs  Linux AppImage: start again with the system's Wayland libraries
   src/text_edit.rs       native text edit menu
@@ -70,3 +71,9 @@ On Linux and Windows the main window is built with `decorations(false)` and the 
 - kind: fix
 - logged: v1.58.0 · 2026-12-21
 The web view keeps localStorage per address, port included, so when another program held 8260 the theme, the panel sizes and the dock tour's flag were gone. `window_store.rs` is FormPath's: it keeps a copy in `window-store.json` in the app's config folder and puts it back before any page script. One change: the copy is made when the window is built, so a reload would have put older values over newer ones; it is now put back once per window session. No key or token is in that storage (the window key is in sessionStorage).
+
+### src/packaged.rs, src/main.rs · `formsculpt worker` is handed to the engine
+- refers-to: src/packaged.rs (new) :: command_line, hand_over, run; src/main.rs :: main
+- kind: feat
+- logged: v1.62.0 · 2027-01-01
+The worker (backend log, 1.62.0) is a word of the engine program, which another program can start directly in the deb, the macOS bundle and the Windows folder. In an AppImage only the app's own program can be reached, so that one takes the word too, as FormFabric's `packaged.rs` does. It runs before the splash, the single-instance check and the Wayland restart, so an open window never hears of it. On Linux and macOS it becomes the engine (`exec`), keeping the process id and the parent; on Windows it waits for the engine and returns its exit code. Any other first argument goes on as before.

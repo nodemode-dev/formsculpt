@@ -12,6 +12,7 @@ use tauri_plugin_updater::UpdaterExt;
 #[cfg(target_os = "linux")]
 mod desktop_entry;
 mod engine_start;
+mod packaged;
 mod reveal;
 #[cfg(target_os = "linux")]
 mod system_wayland;
@@ -442,6 +443,9 @@ fn single_instance() -> tauri::plugin::TauriPlugin<tauri::Wry> {
 }
 
 fn main() {
+    if let Some(code) = packaged::command_line() {
+        std::process::exit(code);
+    }
     reveal::mark_launch();
     #[cfg(target_os = "linux")]
     system_wayland::use_system_wayland();
