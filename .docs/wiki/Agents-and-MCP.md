@@ -24,6 +24,7 @@ Agents sculpt in formsculpt through the same command registry the window uses: e
 - **Anywhere**: `./formsculpt agents install` registers formsculpt for your user account with Claude Code (`claude mcp add --scope user`, and copies the modeling skill), Codex (the config under `.codex` in your home), Cursor (under `.cursor`), Antigravity (under `.gemini`) and Grok Build (under `.grok`, or `GROK_HOME`). It keeps every other entry, backs up a file it changes, changes nothing on a second run and leaves alone a `formsculpt` server it did not write. `--dry-run` says what it would do.
 - **OpenCode** runs in the dock connected to formsculpt's tools; `agents install` does not register it outside the dock.
 - **The installed app**: the bundled engine is an MCP server on stdio: `formsculpt-engine run mcp` (`mcp` and `--mcp` do the same). It lists its tools with no window open and opens FormSculpt when a tool is called; `formsculpt-engine run mcp --check` prints its name, version and tool count as one line of JSON. From a checkout the same words are `./formsculpt run mcp` and `./formsculpt run mcp --check`.
+- **Another program, with no window**: `./formsculpt worker --data FOLDER` (`formsculpt-engine worker` in the installed app) runs a private engine with its own folder, port and key beside an open formsculpt; see [[Worker]].
 
 ## Keys and consent
 
@@ -43,4 +44,4 @@ After changing the registry: `./formsculpt agents sync` regenerates the modeling
 
 The stdio bridge and the agent programs inside the app are not on Android. Agents there run inside Termux (Claude Code, Codex, OpenCode, Grok Build); `EngineProvider` gives other Form apps signed with the same key the engine's MCP path. See [[Android]].
 
-Related: [[Architecture]] · [[Engine-and-Commands]] · [[Engine-Service]]
+Related: [[Architecture]] · [[Engine-and-Commands]] · [[Engine-Service]] · [[Worker]]

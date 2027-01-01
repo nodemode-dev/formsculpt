@@ -11,6 +11,8 @@ Real failure modes from `CHANGELOG.md`, the HASHOUT logs and the code, each with
 | `?engine=wasm` does nothing | Build the browser engine first with `./formsculpt engine wasm`. It uses every core only when the page is cross-origin isolated (the dev server sends the headers); elsewhere it runs on one. |
 | The window smoke test fails to start | It needs `./formsculpt boot` running in another terminal and Python Playwright with Chromium; `./formsculpt test` without `window` skips it. |
 | An agent gets refused by `/mcp` | It needs the agent key: connect through `./formsculpt mcp`, or run `./formsculpt agents install`. |
+| A worker does not start | Its first line of output holds the reason as a sentence. Most often `--data` names a folder another engine or FormSculpt itself uses. See [[Worker]]. |
+| A worker stopped by itself | The program it watches is gone, or nobody called it for 15 minutes. Give the right `--parent`, or a longer `--idle`. `Logs/formsculpt-engine.log` in its data folder says which. |
 | `./formsculpt agents check` fails in CI | The skill's tool reference or `agents/manifest.json` is behind the registry: run `./formsculpt agents sync`. |
 | `npm audit` failed CI | Vite 8.3.8 (GHSA-p4f5-76q4-ffq7) is on `main` since the Vite fix merged after v1.42.1. |
 

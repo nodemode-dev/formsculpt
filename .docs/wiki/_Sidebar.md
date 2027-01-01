@@ -24,6 +24,7 @@
 - [[Window-and-Viewport]]
 - [[Engine-Service]]
 - [[Agents-and-MCP]]
+- [[Worker]]
 - [[Desktop]]
 - [[Android]]
 

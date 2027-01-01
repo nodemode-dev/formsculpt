@@ -11,6 +11,7 @@
 | `src-tauri/src/reveal.rs` | The splash and the main window's reveal |
 | `src-tauri/src/system_wayland.rs` | Linux AppImage: start again with the system's Wayland libraries |
 | `src-tauri/src/desktop_entry.rs` | Linux AppImage: the applications menu entry |
+| `src-tauri/src/packaged.rs` | `formsculpt worker ...`: hands over to the engine with no window; see [[Worker]] |
 | `src-tauri/src/text_edit.rs` | The native text edit menu |
 | `src-tauri/tauri.conf.json` | Windows, bundle and sidecar; the `version` formcompiler reads |
 | `backend/formsculpt_engine.py`, `setup/freeze_backend` | The engine's frozen entry and its PyInstaller build |

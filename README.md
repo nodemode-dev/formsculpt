@@ -11,12 +11,12 @@
 </p>
 
 <p align="center">
-  <img alt="version 1.61.1" src="https://img.shields.io/badge/version-1.61.1-eef0f4?style=flat-square">
+  <img alt="version 1.62.0" src="https://img.shields.io/badge/version-1.62.0-eef0f4?style=flat-square">
   <img alt="Rust" src="https://img.shields.io/badge/rust-1.99.1-f97316?style=flat-square&logo=rust&logoColor=white">
   <img alt="TypeScript" src="https://img.shields.io/badge/typescript-vite-3178c6?style=flat-square">
   <img alt="macOS, Windows, Linux" src="https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-native-2f7bf5?style=flat-square">
   <img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache--2.0-3a3a3a?style=flat-square">
-  <img alt="Status: Live - v1.61.1" src="https://img.shields.io/badge/status-Live%20--%20v1.61.1-2ea043?style=flat-square">
+  <img alt="Status: Live - v1.62.0" src="https://img.shields.io/badge/status-Live%20--%20v1.62.0-2ea043?style=flat-square">
 </p>
 
 <p align="center">
@@ -118,6 +118,14 @@ FormSculpt opens on **Home**: your recent sculpts with previews, ten starting me
 ```
 
 `install` keeps every other entry in each program's settings, changes nothing on a second run and leaves alone a server named `formsculpt` it did not write. `.mcp.json` (read by Claude Code and Grok), `.codex/config.toml` and `.cursor/mcp.json` are already wired in this repo. See [`AGENTS.md`](AGENTS.md).
+
+Another program on your computer can run its own FormSculpt with no window, give it jobs and stop it, while the one you have open stays as it is:
+
+```sh
+./formsculpt worker --data /path/to/its/folder --allow /path/to/its/files   # formsculpt-engine worker in the installed app
+```
+
+It prints one line of JSON with its address and where its key is, answers the same commands over MCP on 127.0.0.1, and stops when that program goes away or after 15 quiet minutes. The wiki's [Worker page](.docs/wiki/Worker.md) has the details.
 
 The terminal dock under the viewport (Cmd or Ctrl+J; its side button moves it to a column at the viewport's right in every layout, and back) runs a shell, Chat, the Assistant, and the real Claude Code, Codex, OpenCode, Grok Build, Cursor and Antigravity programs in tabs, each already connected to FormSculpt's MCP server with a token made for that tab that ends when the tab closes, and Ollama with the model chosen for the Ollama provider. A program that is not installed gets an Install button in the dock's More agents menu, which runs its maker's own installer in a new tab with the command shown, then opens the program; the install line is shown there too.
 

@@ -20,6 +20,7 @@
 | `backend/app/routers/system.py` | Health, version, capabilities, notices and the integration downloads |
 | `backend/app/services/` | The work: engine, library, autosave, scripting, agents and agent programs, Claude Code, terminals, providers, keys, events |
 | `backend/app/core/` | Config, the window key, the agent key, sealed secrets, the local guard, cross-origin isolation, preferences, startup |
+| `backend/engine_worker.py`, `backend/app/worker_app.py` | The worker: the engine with no window, for another program; see [[Worker]] |
 | `backend/tests/` | The service suite (pytest) |
 | `backend/HASHOUT_LOG.md` | Decisions for the service |
 
@@ -34,4 +35,4 @@ Environment variables, all optional: `FSC_PORT`, `FSC_DATA_DIR` (default the For
 3. A plugin is the person's own file and runs in the service's process, as it would from the command line.
 4. Anything that cannot run on Android answers with one sentence there (`not_on_android` in `backend/app/core/config.py`).
 
-Related: [[Architecture]] · [[Engine-and-Commands]] · [[Agents-and-MCP]]
+Related: [[Architecture]] · [[Engine-and-Commands]] · [[Agents-and-MCP]] · [[Worker]]

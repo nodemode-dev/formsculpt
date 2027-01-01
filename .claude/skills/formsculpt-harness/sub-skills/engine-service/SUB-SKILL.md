@@ -21,7 +21,8 @@ State at 0.9.0: routers `system`, `engine` (dispatch, mesh, stroke socket, impor
 4. `backend/formsculpt_engine.py` is the PyInstaller sidecar entry. The desktop shell starts it with port 0 and reads the uvicorn port line from its output; do not change that line format without updating `sub-skills/desktop-shell/SUB-SKILL.md`.
 5. The mcp router implements the contract in `sub-skills/agent-substrate/SUB-SKILL.md`.
 6. Rationale goes to `backend/HASHOUT_LOG.md`.
-7. Tasks run through the root dispatcher: `./formsculpt backend`, `serve`, `engine build`, `freeze`, `doctor`.
+7. Tasks run through the root dispatcher: `./formsculpt backend`, `serve`, `worker`, `engine build`, `freeze`, `doctor`.
+8. The worker (`./formsculpt worker`, 1.62.0) is the engine with no window for another program: `backend/engine_worker.py` starts it, `app/worker_app.py` is its own small app (never `app.main`), `app/services/worker.py` says what needs a window. A new route reaches a worker only when it is added to `worker_app.ROUTES`. `.docs/wiki/Worker.md` is the contract: add to it, never rename.
 
 ## Gate
 
