@@ -2,6 +2,24 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.62.0 · 2027-01-01
+
+FormSculpt can work for another program with no window.
+
+### Added
+
+- `./formsculpt worker --data FOLDER`, and `formsculpt-engine worker` in the installed app, run the engine with no window. Another program on your computer, such as FormCharacter, can start one, give it sculpt jobs and stop it. It has its own folder, port and key, so a FormSculpt you have open is never touched.
+- A worker repairs, remeshes, simplifies, smooths, unwraps and exports as the app does, with 250 of the 256 commands. The six that need you or a window say so in one sentence.
+- It reads and writes only in the folders it was started with, answers only on your computer and only with its key, and stops when the program that started it goes away or after 15 quiet minutes.
+
+### Fixed
+
+- On Windows, a file an agent opened could be read wrongly, because it was read as text. It is read byte for byte now.
+
+### Checked
+
+- On Linux, from source and as the packaged engine: a mesh with holes opened, closed, remeshed, smoothed, simplified, unwrapped and saved as GLB, OBJ and `.fsc`, with a second FormSculpt running beside it whose sculpt and files did not change. Not run: Windows and macOS.
+
 ## 1.61.1 · 2027-01-01
 
 Bringing a model in part by part no longer fills the memory.

@@ -24,6 +24,7 @@ State: built at 0.3.0. The tool list always comes from the engine's catalogue (`
 7. Every mutating command is one undo step on either path.
 8. Agent configs and skills: `./formsculpt agents install` and `agents sync`. The operator skill `formsculpt-modeling` is generated; never hand-edit its tools.md.
 9. Treat all tool arguments as untrusted input: `mcp.bad_args` refuses unknown, missing, mistyped and out-of-enum arguments as a tool error before anything runs, and `mcp.tool` refuses at load any tool without a title, four boolean hints, read-only and destructive both set, or `additionalProperties` other than false.
+10. In a worker (`services/worker.py`, `on()` true only after its `start()`) nobody can be asked: the key holder's changes run, a path outside the `Agent` folder and the folders it was started with is refused, and the commands in `NEEDS_WINDOW` are left out of `tools/list` and answer one sentence. A new command that needs a person's answer goes there too.
 
 ## The dock
 

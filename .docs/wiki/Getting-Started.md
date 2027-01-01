@@ -44,6 +44,7 @@ For the desktop app: `./formsculpt install-desktop`, then `./formsculpt desktop 
 | `./formsculpt test [engine, service or window]` | The test suites |
 | `./formsculpt bench perf small 3` | The sculpting benchmark |
 | `./formsculpt mcp`, `./formsculpt agents install`, `./formsculpt agents sync`, `./formsculpt agents check` | MCP over stdio and the agent setup (see [[Agents-and-MCP]]) |
+| `./formsculpt worker --data FOLDER` | The engine with no window, for another program (see [[Worker]]) |
 | `./formsculpt script FILE` | Runs a Python script against the engine |
 | `./formsculpt i18n extract` | Collects the interface strings |
 | `./formsculpt doctor`, `./formsculpt clean` | Checks the toolchain and ports; removes build output |
