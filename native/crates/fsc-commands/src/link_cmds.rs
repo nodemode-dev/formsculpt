@@ -104,9 +104,10 @@ pub(crate) fn link_push(s: &mut Session, args: &Value) -> Result<Value, CommandE
         let indices = indices.ok_or_else(|| bad("a new object needs indices"))?;
         let mesh = checked(positions, indices)?;
         let base = args.get("name").and_then(Value::as_str).unwrap_or("Blender");
-        s.history.push(Edit::Scene { label: "Blender Link".into(), objects: s.scene.objects.clone(), active: s.scene.active });
+        let (active, index) = (s.scene.active, s.scene.objects.len());
         let unique = s.scene.unique_name(base);
         let id = s.scene.add(unique, mesh);
+        s.history.push(Edit::Many { label: "Blender Link".into(), edits: vec![Edit::Active { active }, Edit::Add { id, index, parked: None }] });
         let object = s.scene.get(id).expect("added");
         return Ok(json!({"object": summary(object), "revision": object.revision, "created": true, "topology": true}));
     };

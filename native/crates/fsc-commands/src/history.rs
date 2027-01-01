@@ -54,6 +54,8 @@ pub enum Edit {
     Level { object: ObjectId, from: usize, to: usize },
     Levels { label: String, object: ObjectId, multires: Option<Multires> },
     Scene { label: String, objects: Vec<Object>, active: Option<ObjectId> },
+    /// The active object before a step that adds objects: first in an Edit::Many, so undo brings the choice back last.
+    Active { active: Option<ObjectId> },
     Rename { object: ObjectId, name: String },
     LayerState { label: String, object: ObjectId, layers: Layers, positions: Vec<[f32; 3]>, paint: Vec<Paint>, mask: Vec<f32> },
     LayerStroke { label: String, object: ObjectId, layer: usize, edit: VertexEdit },
@@ -105,6 +107,7 @@ impl Edit {
             | Edit::Character { label, .. }
             | Edit::Channels { label, .. } => label.clone(),
             Edit::Linked { inner, .. } => inner.label(),
+            Edit::Active { .. } => "Select".into(),
             Edit::Rename { .. } => "Rename".into(),
             Edit::Material { .. } => "Material".into(),
             Edit::Divide { .. } => "Divide".into(),
@@ -133,7 +136,7 @@ impl Edit {
             Edit::Add { parked, .. } | Edit::Delete { parked, .. } => parked.as_ref().map_or(0, weigh::object),
             Edit::Clear { parked, .. } | Edit::Scene { objects: parked, .. } => parked.iter().map(weigh::object).sum(),
             Edit::Divide { parked, .. } => parked.iter().map(|(m, s)| weigh::mesh(m) + weigh::stencil(s)).sum(),
-            Edit::Level { .. } => 0,
+            Edit::Level { .. } | Edit::Active { .. } => 0,
             Edit::Levels { multires, .. } => weigh::multires(multires),
             Edit::Rename { name, .. } => name.len(),
             Edit::LayerState { layers, positions, paint, mask, .. } => {
@@ -231,6 +234,7 @@ impl Edit {
                     scene.reserve(top);
                 }
             }
+            Edit::Active { active } => std::mem::swap(&mut scene.active, active),
             Edit::Rename { object, name } => {
                 let o = scene.get_mut(*object).ok_or("the edited object no longer exists")?;
                 std::mem::swap(&mut o.name, name);

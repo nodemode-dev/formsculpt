@@ -2,6 +2,14 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 1.61.1 · 2027-01-01
+
+Bringing a model in part by part no longer fills the memory.
+
+### Fixed
+
+- Importing a file, or getting a new object from Blender over the link, keeps only that object for undo. Before, every import kept a copy of the whole scene as well, so a character brought in as 21 files left almost 3 GB of undo behind. On a computer with 8 GB that could end the engine in the middle of a render, and with the 2 GB undo limit it pushed earlier steps out of the history.
+
 ## 1.61.0 · 2026-12-29
 
 FormMaterials: 3,000 material presets, each a surface of its own.

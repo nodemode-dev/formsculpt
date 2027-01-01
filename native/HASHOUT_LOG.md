@@ -1579,3 +1579,17 @@ Checked through the service: closed, every edge between two faces, mirrored in x
 - kind: change
 - logged: 2026-12-29
 The line of `formmaterials.info` tells an agent that `recipes` answers shelves with numbers, and materials for words in `name`, as the service does since 3,000 presets.
+
+## formsculpt 1.61.1 · an import keeps itself in the undo history, not the scene
+
+### history.rs, file_cmds.rs, link_cmds.rs · Edit::Active, the import and link steps
+- refers-to: crates/fsc-commands/src/history.rs :: Edit::Active, Edit::Add, Edit::Scene; crates/fsc-commands/src/file_cmds.rs :: import_resolved; crates/fsc-commands/src/link_cmds.rs :: link_push
+- kind: change
+- logged: 2027-01-01
+An import pushed `Edit::Scene` with a clone of every object already there, so bringing a model in part by part kept the scene once per part. 21 OBJ files of a clothed character (101 MB on disk) left 2,950 MB of undo, and the service was killed for lack of memory during the pictures that followed. The step is now an `Edit::Many` of one `Edit::Add` per object, which holds nothing until it is undone. `link_push` did the same for each new object and is changed the same way. Removed from both:
+```rust
+s.history.push(Edit::Scene { label: "Import".into(), objects: s.scene.objects.clone(), active: s.scene.active });
+```
+`Edit::Active` stands first in the list and swaps the active object, because `Scene::remove` makes the last object active and undoing an import has always brought back the one that was chosen before.
+
+Still whole-scene steps: instance, un-instance, array, repeats, folders, align, merge, split and booleans. They change objects that were there, or were not part of this fault.

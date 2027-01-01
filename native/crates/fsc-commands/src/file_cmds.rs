@@ -130,7 +130,7 @@ fn import_resolved(s: &mut Session, file_name: &str, bytes: &[u8], name: Option<
         let joined = fsc_topo::merge(&parts);
         meshes = vec![(String::new(), joined, None)];
     }
-    s.history.push(Edit::Scene { label: "Import".into(), objects: s.scene.objects.clone(), active: s.scene.active });
+    let mut edits = vec![Edit::Active { active: s.scene.active }];
     let stem = Path::new(file_name).file_stem().and_then(|x| x.to_str()).unwrap_or("Imported").to_string();
     let single = meshes.len() == 1;
     let mut added = Vec::new();
@@ -142,12 +142,15 @@ fn import_resolved(s: &mut Session, file_name: &str, bytes: &[u8], name: Option<
             (None, false) => part,
         };
         let unique = s.scene.unique_name(&base);
+        let index = s.scene.objects.len();
         let id = s.scene.add(unique, mesh);
+        edits.push(Edit::Add { id, index, parked: None });
         let o = s.scene.get_mut(id).expect("added");
         o.rig = rig.filter(|r| r.fits(o.mesh.vertex_count())).map(Box::new);
         rigs_dropped -= o.rig.is_some() as usize;
         added.push(summary(o));
     }
+    s.history.push(Edit::Many { label: "Import".into(), edits });
     Ok(json!({"objects": added, "rigs_dropped": rigs_dropped}))
 }
 
